@@ -230,6 +230,13 @@ export default function Employees() {
     return str;
   };
 
+  const getCommissionBaseLabel = (value: unknown): string => {
+    const normalized = String(value || '').trim().toLowerCase();
+    if (normalized === 'company_profit') return 'Company Profit';
+    if (normalized === 'own_business') return 'Own Business';
+    return 'No Commission';
+  };
+
   // Form fields
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -2522,7 +2529,7 @@ export default function Employees() {
                     onChange={(e) => setCommissionBase(e.target.value as 'company_profit' | 'own_business' | '')}
                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
                   >
-                    <option value="">Select Commission Base</option>
+                    <option value="">No Commission</option>
                     <option value="company_profit">Company Profit</option>
                     <option value="own_business">Own Business</option>
                   </select>
@@ -3002,7 +3009,7 @@ export default function Employees() {
                       </span>
                     </div>
                     <div><strong>Basic Salary:</strong> LKR {profileEmployee.basic_salary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                    {profileEmployee.commission && <div><strong>Commission:</strong> {profileEmployee.commission}% ({profileEmployee.commission_base})</div>}
+                    {profileEmployee.commission && <div><strong>Commission:</strong> {profileEmployee.commission}% ({getCommissionBaseLabel(profileEmployee.commission_base)})</div>}
                     <div><strong>Monthly Target:</strong> {profileEmployee.monthly_target != null ? `LKR ${Number(profileEmployee.monthly_target).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}</div>
                     <div><strong>EPF Employee (%):</strong> {profileEmployee.epf_employee_contribution ?? 0}%</div>
                     <div><strong>EPF Employer (%):</strong> {profileEmployee.epf_employer_contribution ?? 0}%</div>

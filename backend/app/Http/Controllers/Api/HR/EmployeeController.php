@@ -396,7 +396,17 @@ class EmployeeController extends Controller
             return false;
         }
 
-        return $user->isSystemAdmin() || $user->hasPermission($permission);
+        if ($user->isSystemAdmin() || $user->hasPermission($permission)) {
+            return true;
+        }
+
+        // Branch/Regional managers need employee create access for branch operations
+        // even when legacy role-permission mappings are incomplete.
+        if ($permission === 'create_employees' && $this->hasWalletApprovalManagerAccess($user)) {
+            return true;
+        }
+
+        return false;
     }
 
     private function findDesignationWidgetTemplateUser(int $designationId, ?int $excludeUserId = null): ?User

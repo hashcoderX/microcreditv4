@@ -17,6 +17,7 @@ class LoanPenaltyRule extends Model
         'penalty_type',
         'value_mode',
         'amount_or_rate',
+        'penalty_base',
         'is_active',
         'display_order',
     ];

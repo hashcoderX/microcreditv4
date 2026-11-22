@@ -417,7 +417,8 @@ const SECTION_TABS: { key: SettingsSection; label: string; icon: typeof Building
 ];
 
 type PenaltyApplicableFor = 'microfinance' | 'finance' | 'mortgage';
-type PenaltyType = 'fixed_daily' | 'daily_percentage' | 'one_time' | 'monthly_percentage';
+type PenaltyType = 'fixed_daily' | 'daily_percentage' | 'fixed_weekly' | 'weekly_percentage' | 'one_time' | 'monthly_percentage';
+type PenaltyBase = 'installment_amount' | 'arrears_amount' | 'loan_amount';
 
 type PenaltyRule = {
   id: string;
@@ -426,6 +427,7 @@ type PenaltyRule = {
   penalty_type: PenaltyType;
   value_mode: 'amount' | 'percentage';
   amount_or_rate: number;
+  penalty_base: PenaltyBase;
   is_active: boolean;
 };
 
@@ -436,12 +438,15 @@ type PenaltyForm = {
   penalty_type: PenaltyType;
   value_mode: 'amount' | 'percentage';
   amount_or_rate: string;
+  penalty_base: PenaltyBase;
   is_active: boolean;
 };
 
 const PENALTY_TYPE_OPTIONS: Array<{ value: PenaltyType; label: string; mode: 'amount' | 'rate' }> = [
   { value: 'fixed_daily', label: 'Fixed Daily Penalty', mode: 'amount' },
   { value: 'daily_percentage', label: 'Daily Percentage', mode: 'rate' },
+  { value: 'fixed_weekly', label: 'Fixed Weekly Penalty', mode: 'amount' },
+  { value: 'weekly_percentage', label: 'Weekly Percentage', mode: 'rate' },
   { value: 'one_time', label: 'One-time Penalty', mode: 'amount' },
   { value: 'monthly_percentage', label: 'Monthly Percentage Penalty', mode: 'rate' },
 ];
@@ -636,6 +641,7 @@ export default function CompanySettingsPage() {
     penalty_type: 'fixed_daily',
     value_mode: 'amount',
     amount_or_rate: '',
+    penalty_base: 'installment_amount',
     is_active: true,
   });
   const [bulkPenaltyProduct, setBulkPenaltyProduct] = useState<PenaltyApplicableFor>('microfinance');
@@ -819,12 +825,13 @@ export default function CompanySettingsPage() {
       penalty_type: 'fixed_daily',
       value_mode: 'amount',
       amount_or_rate: '',
+      penalty_base: 'installment_amount',
       is_active: true,
     });
   };
 
   const defaultValueModeForPenaltyType = (type: PenaltyType): 'amount' | 'percentage' => {
-    if (type === 'daily_percentage' || type === 'monthly_percentage') return 'percentage';
+    if (type === 'daily_percentage' || type === 'weekly_percentage' || type === 'monthly_percentage') return 'percentage';
     return 'amount';
   };
 
@@ -886,17 +893,20 @@ export default function CompanySettingsPage() {
             id: idRaw || `rule_${Date.now()}_${index}`,
             identification: identification || `Rule ${index + 1}`,
             applicable_for: ['microfinance', 'finance', 'mortgage'].includes(applicableFor) ? applicableFor : 'microfinance',
-            penalty_type: ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'].includes(penaltyType)
+            penalty_type: ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'].includes(penaltyType)
               ? penaltyType
               : 'fixed_daily',
             value_mode: ['amount', 'percentage'].includes(String(row.value_mode || '').trim())
               ? (String(row.value_mode || '').trim() as 'amount' | 'percentage')
               : defaultValueModeForPenaltyType(
-                  ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'].includes(penaltyType)
+                  ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'].includes(penaltyType)
                     ? (penaltyType as PenaltyType)
                     : 'fixed_daily'
                 ),
             amount_or_rate: Number.isFinite(amount) ? Math.max(amount, 0) : 0,
+            penalty_base: ['installment_amount', 'arrears_amount', 'loan_amount'].includes(String(row.penalty_base || '').trim())
+              ? (String(row.penalty_base || '').trim() as PenaltyBase)
+              : 'installment_amount',
             is_active: Boolean(row.is_active ?? true),
           };
         });
@@ -2143,6 +2153,7 @@ export default function CompanySettingsPage() {
       penalty_type: penaltyForm.penalty_type,
       value_mode: penaltyForm.value_mode,
       amount_or_rate: Number(amount.toFixed(4)),
+      penalty_base: penaltyForm.penalty_base,
       is_active: penaltyForm.is_active,
     };
 
@@ -2166,6 +2177,7 @@ export default function CompanySettingsPage() {
       penalty_type: rule.penalty_type,
       value_mode: rule.value_mode,
       amount_or_rate: String(rule.amount_or_rate),
+      penalty_base: rule.penalty_base,
       is_active: rule.is_active,
     });
   };
@@ -2193,6 +2205,7 @@ export default function CompanySettingsPage() {
             penalty_type: rule.penalty_type,
             value_mode: rule.value_mode,
             amount_or_rate: rule.amount_or_rate,
+            penalty_base: rule.penalty_base,
             is_active: rule.is_active,
           })),
         },
@@ -3099,6 +3112,7 @@ export default function CompanySettingsPage() {
                                 ...penaltyForm,
                                 penalty_type: nextType,
                                 value_mode: defaultValueModeForPenaltyType(nextType),
+                                penalty_base: penaltyForm.penalty_base,
                               });
                             }}
                             className={inputClass}
@@ -3121,6 +3135,22 @@ export default function CompanySettingsPage() {
                             <option value="amount">Amount</option>
                             <option value="percentage">Percentage (%)</option>
                           </select>
+                        </div>
+
+                        <div>
+                          <label className={labelClass}>Penalty base</label>
+                          <select
+                            value={penaltyForm.penalty_base}
+                            onChange={(e) => setPenaltyForm({ ...penaltyForm, penalty_base: e.target.value as PenaltyBase })}
+                            className={inputClass}
+                          >
+                            <option value="installment_amount">Installment Amount</option>
+                            <option value="arrears_amount">Arrears Amount</option>
+                            <option value="loan_amount">Initial Loan Amount</option>
+                          </select>
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            For percentage rules, penalty can be calculated from installment, arrears, or initial loan amount.
+                          </p>
                         </div>
 
                         <div>
@@ -3198,6 +3228,7 @@ export default function CompanySettingsPage() {
                                   <th className="px-3 py-2">Applicable</th>
                                   <th className="px-3 py-2">Panelty type</th>
                                   <th className="px-3 py-2">Unit</th>
+                                  <th className="px-3 py-2">Base</th>
                                   <th className="px-3 py-2 text-right">Amount/Rate</th>
                                   <th className="px-3 py-2">Status</th>
                                   <th className="px-3 py-2 text-right">Action</th>
@@ -3210,6 +3241,13 @@ export default function CompanySettingsPage() {
                                     <td className="px-3 py-2 font-semibold text-slate-900">{penaltyScopeLabel(rule.applicable_for)}</td>
                                     <td className="px-3 py-2">{penaltyTypeLabel(rule.penalty_type)}</td>
                                     <td className="px-3 py-2">{rule.value_mode === 'percentage' ? 'Percentage (%)' : 'Amount'}</td>
+                                    <td className="px-3 py-2">
+                                      {rule.penalty_base === 'arrears_amount'
+                                        ? 'Arrears Amount'
+                                        : rule.penalty_base === 'loan_amount'
+                                          ? 'Initial Loan Amount'
+                                          : 'Installment Amount'}
+                                    </td>
                                     <td className="px-3 py-2 text-right font-semibold tabular-nums">
                                       {rule.amount_or_rate.toLocaleString(undefined, { maximumFractionDigits: 4 })}
                                       {rule.value_mode === 'percentage' ? '%' : ''}

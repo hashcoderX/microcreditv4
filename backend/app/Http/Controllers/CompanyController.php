@@ -50,8 +50,9 @@ class CompanyController extends Controller
         {
             $normalized = [];
             $allowedApplicableFor = ['microfinance', 'finance', 'mortgage'];
-            $allowedPenaltyTypes = ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'];
+            $allowedPenaltyTypes = ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'];
             $allowedValueModes = ['amount', 'percentage'];
+            $allowedPenaltyBases = ['installment_amount', 'arrears_amount', 'loan_amount'];
 
             foreach ($rules as $index => $rule) {
                 if (!is_array($rule)) {
@@ -64,7 +65,7 @@ class CompanyController extends Controller
                     continue;
                 }
 
-                $defaultValueMode = in_array($penaltyType, ['daily_percentage', 'monthly_percentage'], true)
+                $defaultValueMode = in_array($penaltyType, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
                     ? 'percentage'
                     : 'amount';
                 $valueMode = strtolower(trim((string) ($rule['value_mode'] ?? $defaultValueMode)));
@@ -80,6 +81,10 @@ class CompanyController extends Controller
                 $idRaw = trim((string) ($rule['id'] ?? ''));
                 $id = $idRaw !== '' ? substr($idRaw, 0, 64) : ('rule_' . ($index + 1));
                 $amountOrRate = round(max((float) ($rule['amount_or_rate'] ?? 0), 0), 4);
+                $penaltyBase = strtolower(trim((string) ($rule['penalty_base'] ?? 'installment_amount')));
+                if (!in_array($penaltyBase, $allowedPenaltyBases, true)) {
+                    $penaltyBase = 'installment_amount';
+                }
 
                 $normalized[] = [
                     'id' => $id,
@@ -88,6 +93,7 @@ class CompanyController extends Controller
                     'penalty_type' => $penaltyType,
                     'value_mode' => $valueMode,
                     'amount_or_rate' => $amountOrRate,
+                    'penalty_base' => $penaltyBase,
                     'is_active' => (bool) ($rule['is_active'] ?? true),
                 ];
             }
@@ -115,6 +121,7 @@ class CompanyController extends Controller
                     'penalty_type',
                     'value_mode',
                     'amount_or_rate',
+                    'penalty_base',
                     'is_active',
                 ])
                 ->map(static function ($row): array {
@@ -125,6 +132,7 @@ class CompanyController extends Controller
                         'penalty_type' => (string) ($row->penalty_type ?? ''),
                         'value_mode' => (string) ($row->value_mode ?? ''),
                         'amount_or_rate' => (float) ($row->amount_or_rate ?? 0),
+                        'penalty_base' => (string) ($row->penalty_base ?? 'installment_amount'),
                         'is_active' => (bool) ($row->is_active ?? true),
                     ];
                 })
@@ -154,6 +162,7 @@ class CompanyController extends Controller
                         'penalty_type' => (string) ($rule['penalty_type'] ?? 'fixed_daily'),
                         'value_mode' => (string) ($rule['value_mode'] ?? 'amount'),
                         'amount_or_rate' => (float) ($rule['amount_or_rate'] ?? 0),
+                        'penalty_base' => (string) ($rule['penalty_base'] ?? 'installment_amount'),
                         'is_active' => (bool) ($rule['is_active'] ?? true),
                         'display_order' => $index,
                     ]);
@@ -725,9 +734,10 @@ class CompanyController extends Controller
                 'rules.*.id' => ['nullable', 'string', 'max:64'],
                 'rules.*.identification' => ['required', 'string', 'max:120'],
                 'rules.*.applicable_for' => ['required', Rule::in(['microfinance', 'finance', 'mortgage'])],
-                'rules.*.penalty_type' => ['required', Rule::in(['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'])],
+                'rules.*.penalty_type' => ['required', Rule::in(['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'])],
                 'rules.*.value_mode' => ['nullable', Rule::in(['amount', 'percentage'])],
                 'rules.*.amount_or_rate' => ['required', 'numeric', 'min:0', 'max:999999999'],
+                'rules.*.penalty_base' => ['nullable', Rule::in(['installment_amount', 'arrears_amount', 'loan_amount'])],
                 'rules.*.is_active' => ['nullable', 'boolean'],
             ]);
 
@@ -1872,40 +1882,52 @@ class CompanyController extends Controller
         try {
             @set_time_limit(0);
 
-            $preservedDepartments = Department::query()->get()->map(function ($department): array {
-                return [
-                    'tenant_id' => $department->tenant_id,
-                    'branch_id' => $department->branch_id,
-                    'name' => $department->name,
-                    'description' => $department->description,
-                    'is_active' => (bool) $department->is_active,
-                    'created_at' => $department->created_at,
-                    'updated_at' => $department->updated_at,
-                ];
-            })->all();
+            $preservedDepartments = Schema::hasTable('departments')
+                ? Department::query()->get()->map(function ($department): array {
+                    return [
+                        'tenant_id' => $department->tenant_id,
+                        'branch_id' => $department->branch_id,
+                        'name' => $department->name,
+                        'description' => $department->description,
+                        'is_active' => (bool) $department->is_active,
+                        'created_at' => $department->created_at,
+                        'updated_at' => $department->updated_at,
+                    ];
+                })->all()
+                : [];
 
-            $preservedDesignations = Designation::query()->get()->map(function ($designation): array {
-                return [
-                    'tenant_id' => $designation->tenant_id,
-                    'branch_id' => $designation->branch_id,
-                    'name' => $designation->name,
-                    'description' => $designation->description,
-                    'salary_range_min' => $designation->salary_range_min,
-                    'salary_range_max' => $designation->salary_range_max,
-                    'is_active' => (bool) $designation->is_active,
-                    'created_at' => $designation->created_at,
-                    'updated_at' => $designation->updated_at,
-                ];
-            })->all();
+            $preservedDesignations = Schema::hasTable('designations')
+                ? Designation::query()->get()->map(function ($designation): array {
+                    return [
+                        'tenant_id' => $designation->tenant_id,
+                        'branch_id' => $designation->branch_id,
+                        'name' => $designation->name,
+                        'description' => $designation->description,
+                        'salary_range_min' => $designation->salary_range_min,
+                        'salary_range_max' => $designation->salary_range_max,
+                        'is_active' => (bool) $designation->is_active,
+                        'created_at' => $designation->created_at,
+                        'updated_at' => $designation->updated_at,
+                    ];
+                })->all()
+                : [];
 
-            $preservedSuperAdmin = User::query()
-                ->where('email', $superAdminEmail)
-                ->first();
+            $preservedSuperAdmin = Schema::hasTable('users')
+                ? User::query()
+                    ->where('email', $superAdminEmail)
+                    ->first()
+                : null;
 
             $this->clearPublicStorageData();
 
             Artisan::call('migrate:fresh', ['--force' => true]);
-            Artisan::call('db:seed', ['--force' => true]);
+            try {
+                Artisan::call('db:seed', ['--force' => true]);
+            } catch (Throwable $seedException) {
+                Log::warning('System reset db:seed failed, continuing with minimal bootstrap', [
+                    'error' => $seedException->getMessage(),
+                ]);
+            }
 
             foreach ($preservedDepartments as $departmentData) {
                 $payload = $this->filterColumns('departments', $departmentData);
@@ -1988,7 +2010,9 @@ class CompanyController extends Controller
 
             $this->setSystemOnlineValue(true);
 
-            DB::table('personal_access_tokens')->truncate();
+            if (Schema::hasTable('personal_access_tokens')) {
+                DB::table('personal_access_tokens')->truncate();
+            }
 
             return response()->json([
                 'message' => 'System reset completed successfully.',

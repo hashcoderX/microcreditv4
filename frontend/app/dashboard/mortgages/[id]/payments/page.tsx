@@ -10,22 +10,14 @@ import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import {
   ArrowLeft,
   Banknote,
-  CalendarDays,
   ChevronRight,
   FileText,
   Download,
   History,
-  LayoutGrid,
   List,
-  PercentCircle,
   Receipt,
   RefreshCw,
-  Sparkles,
-  TrendingDown,
-  Wallet,
 } from 'lucide-react';
-
-type ViewMode = 'table' | 'cards';
 
 type AuthUser = {
   id?: number;
@@ -84,7 +76,6 @@ export default function MortgagePayments() {
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState<any[]>([]);
   const [mortgage, setMortgage] = useState<any>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<Set<string>>(new Set());
   const [widgetNotice, setWidgetNotice] = useState('');
   const [downloadingCsv, setDownloadingCsv] = useState(false);
@@ -222,10 +213,6 @@ export default function MortgagePayments() {
     }
   }, [hiddenWidgetKeys, saveWidgetPreference]);
 
-  const totalPaid = useMemo(() => {
-    return payments.reduce((sum, p) => sum + toNumber(p.amount), 0);
-  }, [payments]);
-
   const parseFileNameFromHeader = (headerValue: string | null, fallback: string): string => {
     if (!headerValue) return fallback;
     const utfMatch = headerValue.match(/filename\*=UTF-8''([^;]+)/i);
@@ -360,41 +347,11 @@ export default function MortgagePayments() {
     return { rows, principalAfter: runningPrincipal, arrears };
   }, [payments, mortgage, principal, monthlyRate]);
 
-  const totalInterestPaid = useMemo(
-    () => enriched.rows.reduce((sum, p) => sum + toNumber(p.interest_paid), 0),
-    [enriched.rows]
-  );
-
-  const totalPrincipalApplied = useMemo(
-    () => enriched.rows.reduce((sum, p) => sum + toNumber(p.principal_applied), 0),
-    [enriched.rows]
-  );
-
   const customerName = useMemo(() => {
     const c = mortgage?.customer;
     if (!c) return '—';
     return `${c.first_name || ''} ${c.last_name || ''}`.trim() || '—';
   }, [mortgage]);
-
-  const snapshotCards = mortgage
-    ? [
-        { key: 'snapshot_approved', icon: Wallet, label: 'Approved', value: formatAmount(mortgage.approved_amount ?? mortgage.requested_amount), tone: 'text-indigo-700', bg: 'from-indigo-500/10 to-violet-500/5' },
-        { key: 'snapshot_interest', icon: PercentCircle, label: 'Interest', value: `${mortgage.interest_rate}% (${mortgage.interest_type})`, tone: 'text-violet-700', bg: 'from-violet-500/10 to-purple-500/5' },
-        { key: 'snapshot_tenure', icon: CalendarDays, label: 'Tenure', value: `${mortgage.tenure_months} months`, tone: 'text-slate-700', bg: 'from-slate-500/10 to-gray-500/5' },
-        { key: 'snapshot_status', icon: Sparkles, label: 'Status', value: String(mortgage.status || '—'), tone: 'text-cyan-700', bg: 'from-cyan-500/10 to-blue-500/5' },
-      ]
-    : [];
-  const visibleSnapshotCards = snapshotCards.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
-
-  const paymentStatsCards = [
-    { key: 'payment_stats_count', icon: Receipt, label: 'Payments', value: payments.length, tone: 'text-indigo-700', bg: 'from-indigo-500/10 to-violet-500/5' },
-    { key: 'payment_stats_collected', icon: Banknote, label: 'Total Collected', value: formatAmount(totalPaid), tone: 'text-emerald-700', bg: 'from-emerald-500/10 to-green-500/5' },
-    { key: 'payment_stats_interest_paid', icon: PercentCircle, label: 'Interest Paid', value: formatAmount(totalInterestPaid), tone: 'text-violet-700', bg: 'from-violet-500/10 to-purple-500/5' },
-    { key: 'payment_stats_principal', icon: TrendingDown, label: 'Principal Applied', value: formatAmount(totalPrincipalApplied), tone: 'text-blue-700', bg: 'from-blue-500/10 to-cyan-500/5' },
-    { key: 'payment_stats_outstanding', icon: Wallet, label: 'Outstanding', value: mortgage ? formatAmount(enriched.principalAfter) : '—', tone: 'text-slate-700', bg: 'from-slate-500/10 to-gray-500/5' },
-    { key: 'payment_stats_arrears', icon: History, label: 'Interest Arrears', value: formatAmount(enriched.arrears), tone: 'text-rose-700', bg: 'from-rose-500/10 to-red-500/5' },
-  ];
-  const visiblePaymentStatsCards = paymentStatsCards.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
 
   const paymentTableColumns = [
     { key: 'paid_date', label: 'Paid Date', render: (p: any) => formatDate(p.paid_date), className: 'text-sm font-semibold text-slate-900' },
@@ -410,13 +367,9 @@ export default function MortgagePayments() {
   const visiblePaymentTableColumns = paymentTableColumns.filter((column) => !hiddenWidgetKeys.has(`${widgetPrefix}table_column_${column.key}`));
 
   const showHeroWidget = !hiddenWidgetKeys.has(`${widgetPrefix}hero`);
-  const showSnapshotWidget = !hiddenWidgetKeys.has(`${widgetPrefix}snapshot_section`);
-  const showPaymentStatsWidget = !hiddenWidgetKeys.has(`${widgetPrefix}payment_stats_section`);
   const showPaymentHistoryWidget = !hiddenWidgetKeys.has(`${widgetPrefix}payment_history`);
   const showAnyWidget =
     showHeroWidget ||
-    (showSnapshotWidget && visibleSnapshotCards.length > 0) ||
-    (showPaymentStatsWidget && visiblePaymentStatsCards.length > 0) ||
     showPaymentHistoryWidget;
 
   const pageFallback = (
@@ -616,80 +569,6 @@ export default function MortgagePayments() {
           </section>
           ) : null}
 
-          {/* Loan snapshot */}
-          {mortgage && showSnapshotWidget ? (
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {visibleSnapshotCards.map((item) => (
-                <div
-                  key={item.label}
-                  className={`relative rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-4 shadow-sm backdrop-blur`}
-                >
-                  <WidgetCloseGate>
-                    <button
-                      type="button"
-                      onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                      className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white/85 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
-                      aria-label={`Hide ${item.label} widget`}
-                    >
-                      ×
-                    </button>
-                  </WidgetCloseGate>
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{item.label}</p>
-                      <p className={`mt-2 text-lg font-black capitalize ${item.tone}`}>{item.value}</p>
-                    </div>
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 shadow-sm">
-                      <item.icon className="h-5 w-5 text-slate-600" />
-                    </div>
-                  </div>
-                </div>
-              ))}
-              {visibleSnapshotCards.length === 0 ? (
-                <div className="sm:col-span-2 xl:col-span-4 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
-                  All snapshot widgets are hidden.
-                </div>
-              ) : null}
-            </section>
-          ) : null}
-
-          {/* Payment stats */}
-          {showPaymentStatsWidget ? (
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-            {visiblePaymentStatsCards.map((item) => (
-              <div
-                key={item.label}
-                className={`group relative overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-4 shadow-[0_16px_40px_-28px_rgba(79,70,229,0.45)] transition hover:-translate-y-0.5`}
-              >
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                    className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white/85 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
-                    aria-label={`Hide ${item.label} widget`}
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{item.label}</p>
-                    <p className={`mt-2 text-xl font-black ${item.tone}`}>{item.value}</p>
-                  </div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 shadow-sm">
-                    <item.icon className="h-5 w-5 text-slate-600" />
-                  </div>
-                </div>
-              </div>
-            ))}
-            {visiblePaymentStatsCards.length === 0 ? (
-              <div className="sm:col-span-2 xl:col-span-3 2xl:col-span-6 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
-                All payment stats widgets are hidden.
-              </div>
-            ) : null}
-          </section>
-          ) : null}
-
           {/* Payments list */}
           {showPaymentHistoryWidget ? (
           <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_24px_60px_-34px_rgba(79,70,229,0.45)] backdrop-blur-xl">
@@ -709,27 +588,9 @@ export default function MortgagePayments() {
                 <p className="text-sm text-slate-500">{enriched.rows.length} transaction{enriched.rows.length === 1 ? '' : 's'} recorded</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('cards')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      viewMode === 'cards' ? 'bg-white text-indigo-800 shadow-sm' : 'text-slate-600'
-                    }`}
-                  >
-                    <LayoutGrid className="h-3.5 w-3.5" />
-                    Cards
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('table')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      viewMode === 'table' ? 'bg-white text-indigo-800 shadow-sm' : 'text-slate-600'
-                    }`}
-                  >
-                    <List className="h-3.5 w-3.5" />
-                    Table
-                  </button>
+                <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                  <List className="h-3.5 w-3.5" />
+                  Table
                 </div>
                 <button
                   type="button"
@@ -783,53 +644,6 @@ export default function MortgagePayments() {
                   <Banknote className="h-4 w-4" />
                   Go to Collections
                 </button>
-              </div>
-            ) : viewMode === 'cards' ? (
-              <div className="grid grid-cols-1 gap-4 p-5 lg:grid-cols-2">
-                {enriched.rows.map((p, index) => (
-                  <article
-                    key={p.id ?? index}
-                    className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white to-indigo-50/30 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg"
-                  >
-                    <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-500" />
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Payment #{p.id ?? index + 1}</p>
-                        <p className="mt-1 text-xl font-black text-slate-900">{formatAmount(p.amount)}</p>
-                        <p className="mt-1 text-sm text-slate-600">{formatDate(p.paid_date)}</p>
-                      </div>
-                      <Badge label={capitalizeMethod(p.payment_method)} variant="info" />
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                      <div className="rounded-xl border border-violet-100 bg-violet-50/50 p-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wide text-violet-800">Interest Due</p>
-                        <p className="mt-1 font-bold text-violet-700">{formatAmount(p.interest_due)}</p>
-                      </div>
-                      <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Interest Paid</p>
-                        <p className="mt-1 font-bold text-emerald-700">{formatAmount(p.interest_paid)}</p>
-                      </div>
-                      <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wide text-blue-800">Principal Applied</p>
-                        <p className="mt-1 font-bold text-blue-700">{formatAmount(p.principal_applied)}</p>
-                      </div>
-                      <div className="rounded-xl border border-rose-100 bg-rose-50/50 p-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wide text-rose-800">Arrears After</p>
-                        <p className="mt-1 font-bold text-rose-700">{formatAmount(p.arrears_after)}</p>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 text-xs text-slate-600">
-                      <span>
-                        Last paid: <span className="font-semibold text-slate-900">{formatDate(p.last_paid_date)}</span>
-                      </span>
-                      <span>
-                        Balance: <span className="font-semibold text-slate-900">{formatAmount(p.principal_balance_after)}</span>
-                      </span>
-                    </div>
-                  </article>
-                ))}
               </div>
             ) : (
               <div className="overflow-x-auto">

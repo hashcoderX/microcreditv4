@@ -27,7 +27,7 @@ class LoanCollectionController extends Controller
     private ?array $activeHolidayLookup = null;
 
     /**
-     * @return array{scheme:string,value_mode:string,amount_or_rate:float}
+     * @return array{scheme:string,value_mode:string,amount_or_rate:float,penalty_base:string}
      */
     private function resolveMicrofinancePenaltyRule(?string $scheme): array
     {
@@ -45,11 +45,11 @@ class LoanCollectionController extends Controller
 
                 if ($rule) {
                     $type = strtolower(trim((string) ($rule->penalty_type ?? 'daily_percentage')));
-                    if (!in_array($type, ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'], true)) {
+                    if (!in_array($type, ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'], true)) {
                         $type = 'daily_percentage';
                     }
 
-                    $defaultMode = in_array($type, ['daily_percentage', 'monthly_percentage'], true)
+                    $defaultMode = in_array($type, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
                         ? 'percentage'
                         : 'amount';
                     $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultMode)));
@@ -61,16 +61,19 @@ class LoanCollectionController extends Controller
                         'scheme' => $type,
                         'value_mode' => $valueMode,
                         'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+                        'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                            ? (string) $rule->penalty_base
+                            : 'installment_amount',
                     ];
                 }
             }
         }
 
-        if (!in_array($normalizedScheme, ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'], true)) {
+        if (!in_array($normalizedScheme, ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'], true)) {
             $normalizedScheme = 'daily_percentage';
         }
 
-        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'monthly_percentage'], true)
+        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
             ? 'percentage'
             : 'amount';
 
@@ -87,6 +90,7 @@ class LoanCollectionController extends Controller
                 'scheme' => $normalizedScheme,
                 'value_mode' => $defaultValueMode,
                 'amount_or_rate' => 0.0,
+                'penalty_base' => 'installment_amount',
             ];
         }
 
@@ -99,17 +103,31 @@ class LoanCollectionController extends Controller
             'scheme' => $normalizedScheme,
             'value_mode' => $valueMode,
             'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+            'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                ? (string) $rule->penalty_base
+                : 'installment_amount',
         ];
     }
 
+    private function resolvePenaltyBaseAmount(string $penaltyBase, float $installmentAmount, float $arrearsAmount, float $loanAmount): float
+    {
+        return match ($penaltyBase) {
+            'arrears_amount' => max($arrearsAmount, 0),
+            'loan_amount' => max($loanAmount, 0),
+            default => max($installmentAmount, 0),
+        };
+    }
+
     /**
-     * @return array{penalty_amount:float,late_days:int,rate_or_amount:float,value_mode:string,scheme:string}
+     * @return array{penalty_amount:float,late_days:int,rate_or_amount:float,value_mode:string,scheme:string,penalty_base:string,base_amount:float}
      */
     private function calculatePenaltyByScheme(
         ?string $dueDate,
         string $collectionDate,
         int $graceDays,
         float $installmentAmount,
+        float $arrearsAmount,
+        float $loanAmount,
         ?string $penaltyScheme
     ): array {
         $lateDays = 0;
@@ -126,30 +144,51 @@ class LoanCollectionController extends Controller
         $rateOrAmount = max((float) ($rule['amount_or_rate'] ?? 0), 0);
         $valueMode = (string) ($rule['value_mode'] ?? 'amount');
         $scheme = (string) ($rule['scheme'] ?? 'daily_percentage');
+        $penaltyBase = (string) ($rule['penalty_base'] ?? 'installment_amount');
+        $baseAmount = $this->resolvePenaltyBaseAmount($penaltyBase, $installmentAmount, $arrearsAmount, $loanAmount);
 
-        if ($lateDays <= 0 || $rateOrAmount <= 0 || $installmentAmount <= 0) {
+        if ($lateDays <= 0 || $rateOrAmount <= 0) {
             return [
                 'penalty_amount' => 0.0,
                 'late_days' => max($lateDays, 0),
                 'rate_or_amount' => $rateOrAmount,
                 'value_mode' => $valueMode,
                 'scheme' => $scheme,
+                'penalty_base' => $penaltyBase,
+                'base_amount' => $baseAmount,
+            ];
+        }
+
+        if ($valueMode === 'percentage' && $baseAmount <= 0) {
+            return [
+                'penalty_amount' => 0.0,
+                'late_days' => max($lateDays, 0),
+                'rate_or_amount' => $rateOrAmount,
+                'value_mode' => $valueMode,
+                'scheme' => $scheme,
+                'penalty_base' => $penaltyBase,
+                'base_amount' => $baseAmount,
             ];
         }
 
         $penaltyAmount = 0.0;
         if ($scheme === 'one_time') {
             $penaltyAmount = $valueMode === 'percentage'
-                ? ($installmentAmount * $rateOrAmount) / 100
+                ? ($baseAmount * $rateOrAmount) / 100
                 : $rateOrAmount;
+        } elseif ($scheme === 'fixed_weekly' || $scheme === 'weekly_percentage') {
+            $lateWeeks = $lateDays / 7;
+            $penaltyAmount = $valueMode === 'percentage'
+                ? ($baseAmount * $rateOrAmount * $lateWeeks) / 100
+                : ($rateOrAmount * $lateWeeks);
         } elseif ($scheme === 'monthly_percentage') {
             $lateMonths = $lateDays / 30;
             $penaltyAmount = $valueMode === 'percentage'
-                ? ($installmentAmount * $rateOrAmount * $lateMonths) / 100
+                ? ($baseAmount * $rateOrAmount * $lateMonths) / 100
                 : ($rateOrAmount * $lateMonths);
         } else {
             $penaltyAmount = $valueMode === 'percentage'
-                ? ($installmentAmount * $rateOrAmount * $lateDays) / 100
+                ? ($baseAmount * $rateOrAmount * $lateDays) / 100
                 : ($rateOrAmount * $lateDays);
         }
 
@@ -159,6 +198,8 @@ class LoanCollectionController extends Controller
             'rate_or_amount' => $rateOrAmount,
             'value_mode' => $valueMode,
             'scheme' => $scheme,
+            'penalty_base' => $penaltyBase,
+            'base_amount' => $baseAmount,
         ];
     }
 
@@ -990,6 +1031,8 @@ class LoanCollectionController extends Controller
             (string) $validated['collection_date'],
             $graceDays,
             $installmentAmount,
+            $arrearsOutstandingBefore,
+            $loanAmount,
             (string) ($loanRequest->penalty_scheme ?? 'daily_percentage')
         );
         $lateDays = (int) ($penaltyBreakdown['late_days'] ?? 0);

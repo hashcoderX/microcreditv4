@@ -16,6 +16,31 @@ use Illuminate\Validation\Rule;
 
 class CompanyAccountController extends Controller
 {
+    private function ensureMainAccountRecord(int $companyId, ?int $actorUserId = null): CompanyAccount
+    {
+        $existingMain = CompanyAccount::query()
+            ->where('company_id', $companyId)
+            ->where('account_type', CompanyAccount::TYPE_MAIN)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($existingMain) {
+            return $existingMain;
+        }
+
+        return CompanyAccount::create([
+            'company_id' => $companyId,
+            'account_type' => CompanyAccount::TYPE_MAIN,
+            'account_name' => CompanyAccount::defaultAccountName(CompanyAccount::TYPE_MAIN),
+            'account_code' => CompanyAccount::defaultAccountCode(CompanyAccount::TYPE_MAIN),
+            'opening_balance' => 0,
+            'current_balance' => 0,
+            'is_active' => true,
+            'notes' => 'Auto-created main account to keep accounting balances aligned.',
+            'created_by' => $actorUserId,
+        ]);
+    }
+
     private function pickPreferredAccount($accounts, string $type): ?CompanyAccount
     {
         $typed = $accounts->where('account_type', $type);
@@ -38,6 +63,8 @@ class CompanyAccountController extends Controller
 
     public function index(Company $company): JsonResponse
     {
+        $this->ensureMainAccountRecord((int) $company->id, request()->user()?->id);
+
         $accounts = CompanyAccount::query()
             ->where('company_id', $company->id)
             ->orderByRaw("FIELD(account_type, 'main', 'cash', 'bank')")
@@ -143,29 +170,8 @@ class CompanyAccountController extends Controller
         }
 
         $account = DB::transaction(function () use ($company, $accountType, $accountName, $validated, $openingBalance, $request) {
-            if (in_array($accountType, [CompanyAccount::TYPE_CASH, CompanyAccount::TYPE_BANK], true) && $openingBalance > 0) {
-                $mainAccount = CompanyAccount::query()
-                    ->where('company_id', (int) $company->id)
-                    ->where('account_type', CompanyAccount::TYPE_MAIN)
-                    ->where('is_active', true)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$mainAccount) {
-                    abort(response()->json([
-                        'message' => 'Main account is required before creating cash or bank balances.',
-                    ], 422));
-                }
-
-                $mainBalance = round((float) ($mainAccount->current_balance ?? 0), 2);
-                if ($openingBalance > $mainBalance) {
-                    abort(response()->json([
-                        'message' => 'Main account has insufficient balance for this opening allocation.',
-                    ], 422));
-                }
-
-                $mainAccount->current_balance = round($mainBalance - $openingBalance, 2);
-                $mainAccount->save();
+            if (in_array($accountType, [CompanyAccount::TYPE_CASH, CompanyAccount::TYPE_BANK], true)) {
+                $this->ensureMainAccountRecord((int) $company->id, $request->user()?->id);
             }
 
             return CompanyAccount::create([

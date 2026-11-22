@@ -13,14 +13,11 @@ import {
   Banknote,
   Briefcase,
   Building2,
-  CalendarRange,
   Car,
   CheckCircle2,
-  Clock3,
   Eye,
   Gem,
   Home,
-  LayoutGrid,
   List,
   Printer,
   ReceiptText,
@@ -28,8 +25,6 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
-  TrendingUp,
-  Wallet,
   X,
 } from 'lucide-react';
 
@@ -42,6 +37,17 @@ type MortgageRow = {
   id: number;
   start_date?: string | null;
   due_date?: string | null;
+  mortgage_end_date?: string | null;
+  loan_end_date?: string | null;
+  end_date?: string | null;
+  maturity_date?: string | null;
+  last_payment_date?: string | null;
+  last_paid_date?: string | null;
+  last_paid_at?: string | null;
+  next_collection_date?: string | null;
+  next_payment_date?: string | null;
+  refund_frequency?: string | null;
+  refund_option?: string | null;
   penalty_scheme?: string | null;
   penalty_scheme_type?: string | null;
   penalty_value_mode?: 'amount' | 'percentage' | string | null;
@@ -62,6 +68,18 @@ type MortgageRow = {
   interest_type?: string | null;
   tenure_months?: number | string | null;
   status?: string | null;
+  vehicle_reg_no?: string | null;
+  vehicle_no?: string | null;
+  engine_no?: string | null;
+  engine_number?: string | null;
+  chassis_no?: string | null;
+  chassis_number?: string | null;
+  chessis_no?: string | null;
+  deed_no?: string | null;
+  land_name?: string | null;
+  plot_no?: string | null;
+  lot_no?: string | null;
+  land_location?: string | null;
   customer?: {
     first_name?: string;
     last_name?: string;
@@ -70,7 +88,19 @@ type MortgageRow = {
   } | null;
   asset?: {
     deed_number?: string | null;
+    deed_no?: string | null;
     vehicle_reg_no?: string | null;
+    vehicle_no?: string | null;
+    engine_no?: string | null;
+    engine_number?: string | null;
+    chassis_no?: string | null;
+    chassis_number?: string | null;
+    chessis_no?: string | null;
+    land_name?: string | null;
+    plot_no?: string | null;
+    lot_no?: string | null;
+    location?: string | null;
+    address?: string | null;
     description?: string | null;
   } | null;
 };
@@ -118,6 +148,65 @@ function formatDate(v: unknown): string {
   }).format(date);
 }
 
+function resolveLastPayDate(row: MortgageRow): string | null {
+  return row.last_payment_date || row.last_paid_date || row.last_paid_at || null;
+}
+
+function normalizeRefundFrequencyToken(row: MortgageRow): string {
+  const raw = String(row.refund_frequency || row.refund_option || row.installment_frequency || '').trim().toLowerCase();
+  if (raw === 'day') return 'daily';
+  if (raw === 'week') return 'weekly';
+  if (raw === 'month') return 'monthly';
+  return raw;
+}
+
+function addCollectionInterval(baseDate: Date, frequency: string): Date {
+  const next = new Date(baseDate.getTime());
+  if (frequency === 'daily') {
+    next.setDate(next.getDate() + 1);
+    return next;
+  }
+
+  if (frequency === 'weekly') {
+    next.setDate(next.getDate() + 7);
+    return next;
+  }
+
+  if (frequency === 'quarterly') {
+    next.setMonth(next.getMonth() + 3);
+    return next;
+  }
+
+  if (frequency === 'yearly') {
+    next.setFullYear(next.getFullYear() + 1);
+    return next;
+  }
+
+  next.setMonth(next.getMonth() + 1);
+  return next;
+}
+
+function resolveUpcomingCollectionDateValue(row: MortgageRow): string | Date | null {
+  const explicitDate = row.next_collection_date || row.next_payment_date;
+  if (explicitDate) return explicitDate;
+
+  const baseDate = parseDateValue(resolveLastPayDate(row) || row.start_date);
+  if (!baseDate) return row.due_date || null;
+
+  const normalizedFrequency = normalizeRefundFrequencyToken(row);
+  if (!normalizedFrequency) return row.due_date || null;
+
+  return addCollectionInterval(baseDate, normalizedFrequency);
+}
+
+function resolveNextCollectionDate(row: MortgageRow): string | Date | null {
+  return resolveUpcomingCollectionDateValue(row);
+}
+
+function resolveMortgageEndDate(row: MortgageRow): string | null {
+  return row.mortgage_end_date || row.loan_end_date || row.end_date || row.maturity_date || row.due_date || null;
+}
+
 function frequencyLabel(frequency: unknown): string {
   const f = String(frequency || 'monthly').toLowerCase();
   if (f === 'daily') return 'Daily';
@@ -126,6 +215,94 @@ function frequencyLabel(frequency: unknown): string {
   if (f === 'quarterly') return 'Quarterly';
   if (f === 'yearly') return 'Yearly';
   return 'Monthly';
+}
+
+function resolveRefundFrequencyLabel(row: MortgageRow): string {
+  const raw = normalizeRefundFrequencyToken(row);
+  if (!raw) return '—';
+
+  return frequencyLabel(raw);
+}
+
+function resolvePenaltySchemeLabel(row: MortgageRow): string {
+  const raw = String(row.penalty_scheme_type || row.penalty_scheme || '').trim();
+  if (!raw) return '—';
+
+  const normalized = raw
+    .replace(/^rule_\d+$/i, 'Custom Rule')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+
+  return normalized.replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function firstNonEmpty(...values: Array<unknown>): string {
+  for (const value of values) {
+    const normalized = String(value ?? '').trim();
+    if (normalized !== '') return normalized;
+  }
+  return '—';
+}
+
+function resolveAssetDetailLines(row: MortgageRow): Array<{ label: string; value: string }> {
+  const type = String(row.mortgage_type || '').trim().toLowerCase();
+
+  if (type === 'vehicle') {
+    return [
+      {
+        label: 'Vehicle No',
+        value: firstNonEmpty(
+          row.asset?.vehicle_reg_no,
+          row.asset?.vehicle_no,
+          row.vehicle_reg_no,
+          row.vehicle_no
+        ),
+      },
+      {
+        label: 'Engine No',
+        value: firstNonEmpty(
+          row.asset?.engine_no,
+          row.asset?.engine_number,
+          row.engine_no,
+          row.engine_number
+        ),
+      },
+      {
+        label: 'Chassis No',
+        value: firstNonEmpty(
+          row.asset?.chassis_no,
+          row.asset?.chassis_number,
+          row.asset?.chessis_no,
+          row.chassis_no,
+          row.chassis_number,
+          row.chessis_no
+        ),
+      },
+    ];
+  }
+
+  if (type === 'land') {
+    return [
+      {
+        label: 'Deed No',
+        value: firstNonEmpty(row.asset?.deed_number, row.asset?.deed_no, row.deed_no),
+      },
+      {
+        label: 'Land Name',
+        value: firstNonEmpty(row.asset?.land_name, row.land_name),
+      },
+      {
+        label: 'Plot/Lot No',
+        value: firstNonEmpty(row.asset?.plot_no, row.asset?.lot_no, row.plot_no, row.lot_no),
+      },
+      {
+        label: 'Land Location',
+        value: firstNonEmpty(row.asset?.location, row.asset?.address, row.land_location, row.asset?.description),
+      },
+    ];
+  }
+
+  return [];
 }
 
 function daysOverdue(dueDate: string | null | undefined): number | null {
@@ -243,7 +420,7 @@ export default function MortgageCollectionsPage() {
   const [query, setQuery] = useState('');
   const [dueFrom, setDueFrom] = useState('');
   const [dueTo, setDueTo] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('cards');
+  const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<Set<string>>(new Set());
@@ -765,17 +942,6 @@ export default function MortgageCollectionsPage() {
     </div>
   );
 
-  const statsCards = [
-    { key: 'stat_accounts', icon: Wallet, label: 'Accounts', value: stats.total, tone: 'text-emerald-700', bg: 'from-emerald-500/10 to-teal-500/5' },
-    { key: 'stat_arrears', icon: AlertTriangle, label: 'Arrears', value: stats.arrearsAccounts, tone: 'text-rose-700', bg: 'from-rose-500/10 to-red-500/5' },
-    { key: 'stat_installment_book', icon: TrendingUp, label: 'Installment Book', value: formatAmount(stats.installmentBook), tone: 'text-cyan-700', bg: 'from-cyan-500/10 to-blue-500/5' },
-    { key: 'stat_total_paid', icon: ReceiptText, label: 'Total Paid', value: formatAmount(stats.totalPaid), tone: 'text-violet-700', bg: 'from-violet-500/10 to-purple-500/5' },
-    { key: 'stat_due_principal', icon: Banknote, label: 'Due Principal', value: formatAmount(stats.totalDuePrincipal), tone: 'text-slate-700', bg: 'from-slate-500/10 to-gray-500/5' },
-    { key: 'stat_due_interest', icon: Clock3, label: 'Due Interest', value: formatAmount(stats.totalDueInterest), tone: 'text-amber-700', bg: 'from-amber-500/10 to-orange-500/5' },
-    { key: 'stat_overdue', icon: CalendarRange, label: 'Overdue', value: stats.overdueCount, tone: 'text-orange-700', bg: 'from-orange-500/10 to-amber-500/5' },
-  ];
-  const visibleStatsCards = statsCards.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
-
   const tableColumns: Array<{
     key: string;
     label: string;
@@ -813,6 +979,25 @@ export default function MortgageCollectionsPage() {
           <div className="text-sm">
             <p className="font-semibold text-slate-900">{customerName}</p>
             <p className="text-xs text-slate-500">{row.customer?.phone || '—'}</p>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'mortgage_amount',
+      label: 'Mortgage Amount',
+      tdClassName: 'text-sm font-bold text-sky-700',
+      render: (row) => {
+        const approved = toNumber(row.approved_amount);
+        const requested = toNumber(row.requested_amount);
+        const primaryAmount = Number.isFinite(approved) ? approved : requested;
+
+        return (
+          <div>
+            <p>{formatAmount(primaryAmount)}</p>
+            {Number.isFinite(requested) && Number.isFinite(approved) && requested !== approved ? (
+              <p className="text-xs font-medium text-slate-500">Requested: {formatAmount(requested)}</p>
+            ) : null}
           </div>
         );
       },
@@ -877,12 +1062,10 @@ export default function MortgageCollectionsPage() {
   const visibleTableColumns = tableColumns.filter((column) => !hiddenWidgetKeys.has(`${widgetPrefix}table_column_${column.key}`));
 
   const showHeroWidget = !hiddenWidgetKeys.has(`${widgetPrefix}hero`);
-  const showStatsWidget = !hiddenWidgetKeys.has(`${widgetPrefix}stats_section`);
   const showFiltersWidget = !hiddenWidgetKeys.has(`${widgetPrefix}filters`);
   const showListWidget = !hiddenWidgetKeys.has(`${widgetPrefix}list`);
   const showAnyWidget =
     showHeroWidget ||
-    (showStatsWidget && visibleStatsCards.length > 0) ||
     showFiltersWidget ||
     showListWidget;
 
@@ -1040,43 +1223,6 @@ export default function MortgageCollectionsPage() {
           </section>
           ) : null}
 
-          {/* Stats */}
-          {showStatsWidget ? (
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-            {visibleStatsCards.map((item) => (
-              <div
-                key={item.label}
-                className={`group relative overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-4 shadow-[0_16px_40px_-28px_rgba(6,95,70,0.5)] backdrop-blur transition hover:-translate-y-0.5`}
-              >
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                    className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white/85 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
-                    aria-label={`Hide ${item.label} widget`}
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{item.label}</p>
-                    <p className={`mt-2 text-2xl font-black ${item.tone}`}>{item.value}</p>
-                  </div>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/80 text-slate-700 shadow-sm">
-                    <item.icon className="h-5 w-5" />
-                  </div>
-                </div>
-              </div>
-            ))}
-            {visibleStatsCards.length === 0 ? (
-              <div className="sm:col-span-2 xl:col-span-3 2xl:col-span-6 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
-                All summary cards are hidden.
-              </div>
-            ) : null}
-          </section>
-          ) : null}
-
           {/* Filters */}
           {showFiltersWidget ? (
           <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_22px_55px_-34px_rgba(6,95,70,0.45)] backdrop-blur-xl">
@@ -1167,20 +1313,8 @@ export default function MortgageCollectionsPage() {
               <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
                 <button
                   type="button"
-                  onClick={() => setViewMode('cards')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'cards' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600'
-                  }`}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  Cards
-                </button>
-                <button
-                  type="button"
                   onClick={() => setViewMode('table')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'table' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600'
-                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-sm"
                 >
                   <List className="h-3.5 w-3.5" />
                   Table
@@ -1353,17 +1487,26 @@ export default function MortgageCollectionsPage() {
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                   {[
                     { label: 'Status', value: detailsRow.status || '—', tone: 'text-slate-900' },
-                    { label: 'Due Date', value: formatDate(detailsRow.due_date), tone: 'text-slate-900' },
+                    { label: 'Due Date', value: formatDate(resolveUpcomingCollectionDateValue(detailsRow)), tone: 'text-slate-900' },
+                    { label: 'Mortgage End Date', value: formatDate(resolveMortgageEndDate(detailsRow)), tone: 'text-slate-900' },
+                    { label: 'Last Pay Date', value: formatDate(resolveLastPayDate(detailsRow)), tone: 'text-slate-900' },
+                    { label: 'Next Collection Date', value: formatDate(resolveNextCollectionDate(detailsRow)), tone: 'text-emerald-700' },
+                    { label: 'Refund Frequency', value: resolveRefundFrequencyLabel(detailsRow), tone: 'text-slate-900' },
                     { label: 'Arrears', value: formatAmount(detailsRow.arrears_amount ?? 0), tone: 'text-rose-700' },
-                    { label: 'Due Principal', value: formatAmount(detailsRow.due_amount ?? 0), tone: 'text-slate-900' },
-                    { label: 'Due Interest', value: formatAmount(detailsRow.due_interest_amount ?? 0), tone: 'text-amber-700' },
+                    { label: 'Refundable Amount', value: formatAmount(refundAmountValue(detailsRow)), tone: 'text-cyan-700' },
                     { label: 'Paid Amount', value: formatAmount(detailsRow.total_paid_amount ?? 0), tone: 'text-violet-800' },
                     { label: 'Installment', value: formatAmount(detailsRow.installment_amount), tone: 'text-emerald-700' },
-                    { label: 'Penalty', value: formatPenaltyValue(detailsRow), tone: 'text-amber-800' },
+                    {
+                      label: 'Penalty Scheme',
+                      value: resolvePenaltySchemeLabel(detailsRow),
+                      tone: 'text-slate-900',
+                      subValue: `Penalty: ${formatPenaltyValue(detailsRow)}`,
+                    },
                   ].map((item) => (
                     <div key={item.label} className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{item.label}</p>
                       <p className={`mt-1 text-sm font-bold capitalize ${item.tone}`}>{item.value}</p>
+                      {item.subValue ? <p className="mt-1 text-xs font-semibold text-amber-700">{item.subValue}</p> : null}
                     </div>
                   ))}
                 </div>
@@ -1387,6 +1530,16 @@ export default function MortgageCollectionsPage() {
                       Interest: {Number.isFinite(toNumber(detailsRow.interest_rate)) ? `${toNumber(detailsRow.interest_rate).toFixed(2)}%` : '—'} ({detailsRow.interest_type || '—'})
                     </p>
                     <p className="text-sm text-slate-700">Tenure: {detailsRow.tenure_months || '—'} months</p>
+                    {resolveAssetDetailLines(detailsRow).length > 0 ? (
+                      <div className="mt-2 space-y-1.5 border-t border-slate-200 pt-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Asset Details</p>
+                        {resolveAssetDetailLines(detailsRow).map((item) => (
+                          <p key={item.label} className="text-sm text-slate-700">
+                            {item.label}: {item.value}
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">

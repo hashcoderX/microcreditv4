@@ -117,6 +117,8 @@ export default function MicrofinanceDashboard() {
     monthProfit: 0,
   });
   const [statsLoading, setStatsLoading] = useState(false);
+  const [statsLoadingProgress, setStatsLoadingProgress] = useState(0);
+  const [statsLoadingLabel, setStatsLoadingLabel] = useState('Preparing summary metrics...');
   const [actionCenterTotalCount, setActionCenterTotalCount] = useState(0);
   const [chargesByOfficer, setChargesByOfficer] = useState<ChargeByOfficerRow[]>([]);
   const [selectedChargeOfficer, setSelectedChargeOfficer] = useState('all');
@@ -688,6 +690,14 @@ export default function MicrofinanceDashboard() {
     if (!token) return;
 
     const loadDashboardStats = async () => {
+      const updateLoadingProgress = async (progress: number, label: string) => {
+        setStatsLoadingProgress(progress);
+        setStatsLoadingLabel(label);
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      };
+
       let hasUsableCache = false;
       let cacheAgeMs = Number.POSITIVE_INFINITY;
       const cachedRaw = localStorage.getItem(MF_DASHBOARD_STATS_CACHE_KEY);
@@ -719,13 +729,22 @@ export default function MicrofinanceDashboard() {
       }
 
       setStatsLoading(!hasUsableCache);
+      if (!hasUsableCache) {
+        await updateLoadingProgress(12, 'Preparing summary metrics...');
+      }
 
       if (hasUsableCache && cacheAgeMs <= MF_DASHBOARD_STATS_NETWORK_COOLDOWN_MS) {
         setStatsLoading(false);
+        setStatsLoadingProgress(100);
+        setStatsLoadingLabel('Summary metrics ready');
         return;
       }
 
       try {
+        if (!hasUsableCache) {
+          await updateLoadingProgress(34, 'Fetching loan and collection data...');
+        }
+
         const [loanRes, collectionRes] = await Promise.all([
           axios.get('/api/microfinance/loan-requests', {
             headers: {
@@ -747,6 +766,10 @@ export default function MicrofinanceDashboard() {
 
         const allLoans: LoanStatRow[] = Array.isArray(loanRes.data) ? loanRes.data : [];
         const allCollections: CollectionStatRow[] = Array.isArray(collectionRes.data) ? collectionRes.data : [];
+
+        if (!hasUsableCache) {
+          await updateLoadingProgress(62, 'Calculating summary totals...');
+        }
 
         // Backend already applies user/branch access rules. Keep dashboard metrics
         // aligned across roles by using the returned dataset directly.
@@ -940,6 +963,10 @@ export default function MicrofinanceDashboard() {
           monthProfit,
         });
 
+        if (!hasUsableCache) {
+          await updateLoadingProgress(88, 'Finalizing live snapshot...');
+        }
+
         localStorage.setItem(
           MF_DASHBOARD_STATS_CACHE_KEY,
           JSON.stringify({
@@ -962,6 +989,10 @@ export default function MicrofinanceDashboard() {
             chargesByOfficer: nextChargeRows,
           } satisfies DashboardStatsCache)
         );
+
+        if (!hasUsableCache) {
+          await updateLoadingProgress(100, 'Summary metrics ready');
+        }
       } catch {
         if (!hasUsableCache) {
           setStats({
@@ -981,6 +1012,8 @@ export default function MicrofinanceDashboard() {
           });
           setChargesByOfficer([]);
           setSelectedChargeOfficer('all');
+          setStatsLoadingLabel('Unable to load summary metrics');
+          setStatsLoadingProgress(100);
         }
       } finally {
         setStatsLoading(false);
@@ -1303,6 +1336,20 @@ export default function MicrofinanceDashboard() {
               <h4 className="text-lg font-bold text-slate-900">Summary Report</h4>
               <span className="text-xs font-semibold text-cyan-700 rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1">Live Snapshot</span>
             </div>
+            {statsLoading && (
+              <div className="mb-4 rounded-xl border border-cyan-100 bg-cyan-50/70 px-3 py-2">
+                <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-cyan-800">
+                  <span>{statsLoadingLabel}</span>
+                  <span>{Math.max(0, Math.min(100, Math.round(statsLoadingProgress)))}%</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-cyan-100" aria-label="Summary report calculation progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(statsLoadingProgress)))}>
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-blue-500 to-emerald-500 transition-all duration-300 ease-out"
+                    style={{ width: `${Math.max(6, Math.min(100, statsLoadingProgress))}%` }}
+                  />
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {visibleSummaryReportCards.map((item) => (
                 <div key={item.key} className="relative rounded-xl border border-cyan-100 bg-white p-4">

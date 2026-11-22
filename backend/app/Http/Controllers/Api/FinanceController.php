@@ -66,11 +66,11 @@ class FinanceController extends Controller
      */
     private function supportedFinancePenaltySchemeTypes(): array
     {
-        return ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'];
+        return ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'];
     }
 
     /**
-     * @return array{scheme:string,value_mode:string,amount_or_rate:float}|null
+     * @return array{scheme:string,value_mode:string,amount_or_rate:float,penalty_base:string}|null
      */
     private function resolveActiveFinancePenaltyRule(?string $scheme): ?array
     {
@@ -92,7 +92,7 @@ class FinanceController extends Controller
                         $type = 'daily_percentage';
                     }
 
-                    $defaultMode = in_array($type, ['daily_percentage', 'monthly_percentage'], true)
+                    $defaultMode = in_array($type, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
                         ? 'percentage'
                         : 'amount';
                     $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultMode)));
@@ -104,6 +104,9 @@ class FinanceController extends Controller
                         'scheme' => $type,
                         'value_mode' => $valueMode,
                         'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+                        'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                            ? (string) $rule->penalty_base
+                            : 'installment_amount',
                     ];
                 }
             }
@@ -113,7 +116,7 @@ class FinanceController extends Controller
             $normalizedScheme = 'daily_percentage';
         }
 
-        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'monthly_percentage'], true)
+        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
             ? 'percentage'
             : 'amount';
 
@@ -138,6 +141,9 @@ class FinanceController extends Controller
             'scheme' => $normalizedScheme,
             'value_mode' => $valueMode,
             'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+            'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                ? (string) $rule->penalty_base
+                : 'installment_amount',
         ];
     }
 
@@ -164,13 +170,16 @@ class FinanceController extends Controller
         $schemeType = (string) ($rule['scheme'] ?? $fallbackScheme);
         $valueMode = in_array((string) ($rule['value_mode'] ?? ''), ['amount', 'percentage'], true)
             ? (string) $rule['value_mode']
-            : (in_array($schemeType, ['daily_percentage', 'monthly_percentage'], true) ? 'percentage' : 'amount');
+            : (in_array($schemeType, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true) ? 'percentage' : 'amount');
 
         $repaymentPlan['penalty_scheme'] = $rawScheme !== '' ? $rawScheme : $schemeType;
         $repaymentPlan['penalty_scheme_type'] = $schemeType;
         $repaymentPlan['penalty_type'] = $schemeType;
         $repaymentPlan['penalty_value_mode'] = $valueMode;
         $repaymentPlan['penalty_amount_or_rate'] = $amountOrRate;
+        $repaymentPlan['penalty_base'] = in_array((string) ($rule['penalty_base'] ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+            ? (string) $rule['penalty_base']
+            : 'installment_amount';
         $repaymentPlan['penalty_rate_percent'] = $valueMode === 'percentage' ? $amountOrRate : 0;
 
         return $repaymentPlan;

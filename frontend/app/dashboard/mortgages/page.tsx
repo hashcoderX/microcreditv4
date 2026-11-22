@@ -10,17 +10,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Banknote,
   BarChart3,
   CheckCircle2,
   ChevronRight,
-  ClipboardList,
   FileText,
-  Home,
   Plus,
   RefreshCw,
   Sparkles,
-  TrendingUp,
   Wallet,
 } from 'lucide-react';
 
@@ -301,16 +297,6 @@ export default function MortgagesDashboard() {
     []
   );
 
-  const statsCards = [
-    { key: 'stat_total_accounts', icon: ClipboardList, label: 'Total Accounts', value: loading ? '—' : stats.total, tone: 'text-slate-700', bg: 'from-slate-500/10 to-gray-500/5' },
-    { key: 'stat_draft', icon: FileText, label: 'Draft', value: loading ? '—' : stats.draft, tone: 'text-slate-600', bg: 'from-slate-400/10 to-zinc-500/5' },
-    { key: 'stat_submitted', icon: TrendingUp, label: 'Submitted', value: loading ? '—' : stats.submitted, tone: 'text-amber-700', bg: 'from-amber-500/10 to-orange-500/5' },
-    { key: 'stat_approved', icon: CheckCircle2, label: 'Approved', value: loading ? '—' : stats.approved, tone: 'text-cyan-700', bg: 'from-cyan-500/10 to-blue-500/5' },
-    { key: 'stat_running_book', icon: Banknote, label: 'Running Book', value: loading ? '—' : stats.active + stats.arrears + stats.released, tone: 'text-emerald-700', bg: 'from-emerald-500/10 to-green-500/5' },
-    { key: 'stat_arrears', icon: AlertTriangle, label: 'Arrears', value: loading ? '—' : stats.arrears, tone: 'text-rose-700', bg: 'from-rose-500/10 to-red-500/5' },
-    { key: 'stat_settled', icon: Home, label: 'Settled', value: loading ? '—' : stats.settled, tone: 'text-indigo-700', bg: 'from-indigo-500/10 to-violet-500/5' },
-    { key: 'stat_released', icon: Wallet, label: 'Released', value: loading ? '—' : stats.released, tone: 'text-teal-700', bg: 'from-teal-500/10 to-cyan-500/5' },
-  ] as const;
   const quickActions = [
     {
       key: 'quick_start_application',
@@ -338,14 +324,12 @@ export default function MortgagesDashboard() {
     },
   ] as const;
   const showHeroWidget = !hiddenWidgetKeys.has(`${widgetPrefix}hero`);
-  const visibleStatsCards = statsCards.filter((card) => !hiddenWidgetKeys.has(`${widgetPrefix}${card.key}`));
   const visibleQuickActions = quickActions.filter((action) => !hiddenWidgetKeys.has(`${widgetPrefix}${action.key}`));
   const visibleModules = modules.filter((module) => !hiddenWidgetKeys.has(`${widgetPrefix}module_${module.path.replace(/\//g, '_')}`));
   const showWorkspacesWidget = !hiddenWidgetKeys.has(`${widgetPrefix}workspaces`);
   const showChargePreviewWidget = !hiddenWidgetKeys.has(`${widgetPrefix}charge_preview`);
   const isAnyWidgetVisible =
     showHeroWidget ||
-    visibleStatsCards.length > 0 ||
     visibleQuickActions.length > 0 ||
     showWorkspacesWidget ||
     showChargePreviewWidget;
@@ -572,37 +556,6 @@ export default function MortgagesDashboard() {
                 ))}
               </div>
             </div>
-          </section>
-          ) : null}
-
-          {visibleStatsCards.length > 0 ? (
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
-            {visibleStatsCards.map((item) => (
-              <div
-                key={item.key}
-                className={`relative overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5`}
-              >
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                    className="absolute right-2 top-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700"
-                    aria-label={`Hide ${item.label} widget`}
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{item.label}</p>
-                    <p className={`mt-2 text-2xl font-black ${item.tone}`}>{item.value}</p>
-                  </div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 shadow-sm">
-                    <item.icon className="h-5 w-5 text-slate-600" />
-                  </div>
-                </div>
-              </div>
-            ))}
           </section>
           ) : null}
 

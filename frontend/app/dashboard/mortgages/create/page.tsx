@@ -215,6 +215,8 @@ export default function CreateMortgage() {
   const [loadingCustomerSuggestions, setLoadingCustomerSuggestions] = useState(false);
   const [customerSuggestions, setCustomerSuggestions] = useState<FinanceCustomerSearchMatch[]>([]);
   const [showCustomerSuggestions, setShowCustomerSuggestions] = useState(false);
+  const [loadingSelectedCustomerProfile, setLoadingSelectedCustomerProfile] = useState(false);
+  const [hydratedCustomerId, setHydratedCustomerId] = useState<number | null>(null);
   const [responsibleManagerUserId, setResponsibleManagerUserId] = useState<number | null>(null);
   const [responsibleManagerName, setResponsibleManagerName] = useState("");
   const [resolvingResponsibleManager, setResolvingResponsibleManager] = useState(false);
@@ -297,7 +299,7 @@ export default function CreateMortgage() {
   >("monthly");
   const [interestCalculationFrequency, setInterestCalculationFrequency] = useState<
     "daily" | "weekly" | "monthly" | "yearly"
-  >("monthly");
+  >("yearly");
   const [processingFee, setProcessingFee] = useState("");
   const [documentCharges, setDocumentCharges] = useState("");
   const [stampCharges, setStampCharges] = useState("");
@@ -674,6 +676,54 @@ export default function CreateMortgage() {
 
     return () => window.clearTimeout(timeout);
   }, [token, step, customerSearchBy, customerSearchValue, loadCustomerSuggestions]);
+
+  useEffect(() => {
+    if (!token || !selectedCustomerId) {
+      setHydratedCustomerId(null);
+      setLoadingSelectedCustomerProfile(false);
+      return;
+    }
+
+    if (hydratedCustomerId === selectedCustomerId) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadSelectedCustomerProfile = async () => {
+      try {
+        setLoadingSelectedCustomerProfile(true);
+        const response = await axios.get(`${getApiBaseUrl()}/customers/${selectedCustomerId}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+          },
+        });
+
+        if (cancelled) return;
+
+        const customerPayload = response.data?.data ?? response.data;
+        if (isCustomerDetail(customerPayload)) {
+          applyCustomerDetailToForm(customerPayload, selectedInvestmentAccountNo || null);
+          setHydratedCustomerId(selectedCustomerId);
+        }
+      } catch {
+        if (!cancelled) {
+          setHydratedCustomerId(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingSelectedCustomerProfile(false);
+        }
+      }
+    };
+
+    void loadSelectedCustomerProfile();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, selectedCustomerId, hydratedCustomerId, applyCustomerDetailToForm, selectedInvestmentAccountNo]);
 
   useEffect(() => {
     if (!token) return;
@@ -1074,7 +1124,7 @@ export default function CreateMortgage() {
             : 12;
 
     const totalInstallments = tenure > 0
-      ? Math.max(Math.round((tenure / 12) * periodsPerYear), 1)
+      ? Math.max(Math.ceil((tenure / 12) * periodsPerYear), 1)
       : 0;
 
     const processing = Math.max(parseNumericInput(processingFee), 0);
@@ -1091,18 +1141,19 @@ export default function CreateMortgage() {
     let yearlyInterestEstimate = 0;
 
     if (principal > 0 && totalInstallments > 0) {
-      const periodicRate = annualInterestRate / 100;
+      const annualRateDecimal = annualInterestRate / 100;
       if (interestType === "fixed") {
-        const calcPeriodsInTenure = Math.max(Math.round((tenure / 12) * calcPeriodsPerYear), 1);
-        loanOnlyInterest = principal * periodicRate * calcPeriodsInTenure;
+        const calcPeriodsInTenure = Math.max(Math.ceil((tenure / 12) * calcPeriodsPerYear), 1);
+        const calcPeriodRate = calcPeriodsPerYear > 0 ? annualRateDecimal / calcPeriodsPerYear : 0;
+        loanOnlyInterest = principal * calcPeriodRate * calcPeriodsInTenure;
         loanOnlyRepayable = principal + loanOnlyInterest;
         installmentExcludingFees = loanOnlyRepayable / totalInstallments;
 
-        const interestPerCalcPeriod = principal * periodicRate;
+        const interestPerCalcPeriod = principal * calcPeriodRate;
         monthlyInterestEstimate = calcPeriodsPerYear > 0 ? interestPerCalcPeriod * (calcPeriodsPerYear / 12) : 0;
         yearlyInterestEstimate = interestPerCalcPeriod * calcPeriodsPerYear;
       } else {
-        const calcPeriodRate = periodicRate;
+        const calcPeriodRate = calcPeriodsPerYear > 0 ? annualRateDecimal / calcPeriodsPerYear : 0;
         const effectiveAnnualRate = calcPeriodsPerYear > 0
           ? Math.pow(1 + calcPeriodRate, calcPeriodsPerYear) - 1
           : calcPeriodRate;
@@ -1571,6 +1622,7 @@ export default function CreateMortgage() {
                   <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                     Existing customer selected. Mortgage will be created under this customer account.
                     {selectedInvestmentAccountNo ? ` Investment Account: ${selectedInvestmentAccountNo}` : ""}
+                    {loadingSelectedCustomerProfile ? " Loading saved profile data..." : ""}
                   </div>
                 ) : null}
               </div>

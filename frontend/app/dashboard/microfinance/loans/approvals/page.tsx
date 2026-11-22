@@ -94,6 +94,7 @@ type LoanRequest = {
   interest_type: 'flat' | 'reducing';
   interest_rate: string | number;
   terms_count: number;
+  penalty_scheme?: string | null;
   refund_option: 'day' | 'week' | 'month';
   assumed_month_days?: number | null;
   status: string;
@@ -151,6 +152,7 @@ type EditLoanForm = {
   loan_amount: string;
   interest_rate: string;
   terms_count: string;
+  penalty_scheme: string;
   refundable_amount: string;
   installment_amount: string;
   document_charges: string;
@@ -180,6 +182,24 @@ type EditLoanForm = {
     relationship: string;
   }>;
 };
+
+type PenaltySchemeOption = {
+  value: string;
+  label: string;
+  penalty_type?: string | null;
+  value_mode?: 'amount' | 'percentage' | null;
+  amount_or_rate?: number | null;
+  penalty_base?: string | null;
+};
+
+const FALLBACK_PENALTY_SCHEME_OPTIONS: PenaltySchemeOption[] = [
+  { value: 'daily_percentage', label: 'Daily Percentage' },
+  { value: 'fixed_daily', label: 'Fixed Daily Penalty' },
+  { value: 'one_time', label: 'One-time Penalty' },
+  { value: 'monthly_percentage', label: 'Monthly Percentage Penalty' },
+  { value: 'fixed_weekly', label: 'Fixed Weekly Penalty' },
+  { value: 'weekly_percentage', label: 'Weekly Percentage' },
+];
 
 const API_BASE = getApiBaseUrl();
 
@@ -703,6 +723,7 @@ export default function LoanApprovalsPage() {
       loan_amount: '0',
       interest_rate: '0',
       terms_count: '1',
+      penalty_scheme: 'daily_percentage',
       refundable_amount: '0',
       installment_amount: '0',
       document_charges: '0',
@@ -729,6 +750,7 @@ export default function LoanApprovalsPage() {
     activeStep: 1,
     saving: false,
   });
+  const [penaltySchemeOptions, setPenaltySchemeOptions] = useState<PenaltySchemeOption[]>([]);
   const [documentViewerLoading, setDocumentViewerLoading] = useState(false);
   const [documentViewer, setDocumentViewer] = useState<{
     open: boolean;
@@ -1859,6 +1881,7 @@ export default function LoanApprovalsPage() {
         loan_amount: String(Number(loan.loan_amount || 0)),
         interest_rate: String(Number(loan.interest_rate || 0)),
         terms_count: String(Math.max(Number(loan.terms_count || 1), 1)),
+        penalty_scheme: String(loan.penalty_scheme || 'daily_percentage').trim() || 'daily_percentage',
         refundable_amount: String(Number(loan.refundable_amount || 0)),
         installment_amount: String(Number(loan.installment_amount || 0)),
         document_charges: String(Number(loan.document_charges || 0)),
@@ -1908,6 +1931,15 @@ export default function LoanApprovalsPage() {
   );
 
   const editLoanProgress = (editLoanModal.activeStep / editLoanSteps.length) * 100;
+  const penaltySchemeSelectOptions = useMemo(() => {
+    const selectedValue = String(editLoanModal.form.penalty_scheme || '').trim();
+    const source = penaltySchemeOptions.length > 0 ? penaltySchemeOptions : FALLBACK_PENALTY_SCHEME_OPTIONS;
+    if (!selectedValue || source.some((scheme) => scheme.value === selectedValue)) {
+      return source;
+    }
+
+    return [{ value: selectedValue, label: selectedValue }, ...source];
+  }, [editLoanModal.form.penalty_scheme, penaltySchemeOptions]);
 
   const setEditLoanField = <K extends keyof EditLoanForm>(field: K, value: EditLoanForm[K]) => {
     setEditLoanModal((prev) => ({
@@ -1999,6 +2031,7 @@ export default function LoanApprovalsPage() {
       if (loanAmount <= 0) return 'Loan amount must be greater than 0.';
       if (interestRate < 0) return 'Interest rate cannot be negative.';
       if (termsCount < 1) return 'Terms count must be at least 1.';
+      if (!String(form.penalty_scheme || '').trim()) return 'Penalty scheme is required.';
       if (refundableAmount < 0) return 'Refundable amount cannot be negative.';
       if (installmentAmount < 0) return 'Installment amount cannot be negative.';
       return null;
@@ -2110,6 +2143,7 @@ export default function LoanApprovalsPage() {
           interest_type: form.interest_type,
           interest_rate: interestRate,
           terms_count: termsCount,
+          penalty_scheme: String(form.penalty_scheme || '').trim() || 'daily_percentage',
           refundable_amount: refundableAmount,
           installment_amount: installmentAmount,
           document_charges: Math.max(documentCharges, 0),
@@ -2571,6 +2605,39 @@ export default function LoanApprovalsPage() {
     setRequests(rows);
   };
 
+  const loadPenaltySchemes = async (authHeaders: { Authorization: string; Accept: string }) => {
+    try {
+      const response = await axios.get(`${API_BASE}/microfinance/loan-requests/penalty-schemes`, {
+        headers: authHeaders,
+      });
+
+      const rows = Array.isArray(response.data?.schemes) ? response.data.schemes : [];
+      const normalized = rows
+        .map((row: any) => {
+          const value = String(row?.value || '').trim();
+          const label = String(row?.label || '').trim();
+          if (!value) return null;
+          return {
+            value,
+            label: label || value,
+            penalty_type: row?.penalty_type ? String(row.penalty_type) : null,
+            value_mode: row?.value_mode === 'percentage' || row?.value_mode === 'amount' ? row.value_mode : null,
+            amount_or_rate: Number.isFinite(Number(row?.amount_or_rate)) ? Number(row.amount_or_rate) : null,
+            penalty_base: row?.penalty_base ? String(row.penalty_base) : null,
+          } as PenaltySchemeOption;
+        })
+        .filter((item: PenaltySchemeOption | null): item is PenaltySchemeOption => Boolean(item));
+
+      if (normalized.length > 0) {
+        setPenaltySchemeOptions(normalized);
+      } else {
+        setPenaltySchemeOptions(FALLBACK_PENALTY_SCHEME_OPTIONS);
+      }
+    } catch {
+      setPenaltySchemeOptions(FALLBACK_PENALTY_SCHEME_OPTIONS);
+    }
+  };
+
   useEffect(() => {
     if (!token) return;
 
@@ -2587,6 +2654,11 @@ export default function LoanApprovalsPage() {
 
     run();
   }, [token, headers, isCollectionOfficer, preferredOfficerName]);
+
+  useEffect(() => {
+    if (!token) return;
+    void loadPenaltySchemes(headers);
+  }, [token, headers]);
 
   const scopedRequests = useMemo(() => {
     if (!isCollectionOfficer) {
@@ -5981,6 +6053,20 @@ export default function LoanApprovalsPage() {
                           <select className="input" value={editLoanModal.form.interest_type} onChange={(e) => setEditLoanField('interest_type', e.target.value as EditLoanForm['interest_type'])}>
                             <option value="flat">Flat</option>
                             <option value="reducing">Reducing</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="fieldLabel">Penalty Scheme *</label>
+                          <select
+                            className="input"
+                            value={editLoanModal.form.penalty_scheme}
+                            onChange={(e) => setEditLoanField('penalty_scheme', e.target.value)}
+                          >
+                            {penaltySchemeSelectOptions.map((scheme) => (
+                              <option key={scheme.value} value={scheme.value}>
+                                {scheme.label}
+                              </option>
+                            ))}
                           </select>
                         </div>
                         <div>

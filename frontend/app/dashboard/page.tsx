@@ -798,11 +798,19 @@ export default function Dashboard() {
   };
 
   const displayName = String(authUser?.name || authUser?.email || 'User').trim();
-  const primaryRoleRaw =
-    authUser?.roles?.[0]?.name ||
-    authUser?.role ||
+  const roleLabelCandidates = [
+    String(authUser?.designation?.name || '').trim(),
+    String(authUser?.role || '').trim(),
+    ...((authUser?.roles || []).map((role) => String(role?.name || '').trim())),
+  ].filter(Boolean);
+  const blockedGenericRoleLabels = new Set(['user', 'users', 'employee']);
+  const preferredRoleLabel = roleLabelCandidates.find((label) => {
+    const normalized = normalizeText(label);
+    return normalized !== '' && !blockedGenericRoleLabels.has(normalized);
+  });
+  const primaryRoleName =
+    preferredRoleLabel ||
     (roleNames.some((roleName) => roleName.includes('admin')) ? 'Super Admin' : 'User');
-  const primaryRoleName = String(primaryRoleRaw || 'User').trim();
   const resolvedBranchName = String(
     authUser?.branch?.name ||
     authUser?.employee?.branch?.name ||

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import Badge from '../_components/Badge';
@@ -10,7 +10,6 @@ import ClientMountGate from '@/app/components/ClientMountGate';
 import { getApiBaseUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import {
-  AlertTriangle,
   ArrowLeft,
   Banknote,
   Briefcase,
@@ -18,25 +17,21 @@ import {
   Car,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Eye,
   Gem,
   Home,
-  LayoutGrid,
   List,
   Plus,
   Receipt,
   RefreshCw,
   Search,
   Sparkles,
-  TrendingUp,
-  Wallet,
 } from 'lucide-react';
 
 const inputClass =
   'w-full rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/70';
 
-type ViewMode = 'table' | 'cards';
+type ViewMode = 'table';
 
 type AuthUser = {
   id?: number;
@@ -48,8 +43,12 @@ type AuthUser = {
 
 interface Mortgage {
   id: number;
+  branch_id?: number | null;
+  customer_no?: string | null;
+  reference_no?: string | null;
   start_date?: string | null;
   due_date?: string | null;
+  next_payment_date?: string | null;
   last_paid_date?: string | null;
   total_paid_amount?: number | string | null;
   arrears_amount?: number | string | null;
@@ -59,6 +58,7 @@ interface Mortgage {
   mortgage_type: 'land' | 'house' | 'vehicle' | 'gold' | 'other';
   requested_amount: number | string;
   approved_amount?: number | string | null;
+  refund_amount?: number | string | null;
   interest_rate: number | string;
   interest_type: 'fixed' | 'reducing';
   tenure_months: number | string;
@@ -73,6 +73,7 @@ interface Mortgage {
   status: 'draft' | 'submitted' | 'approved' | 'active' | 'arrears' | 'settled' | 'released';
   created_at: string;
   customer?: {
+    customer_code?: string;
     first_name?: string;
     last_name?: string;
     phone?: string;
@@ -80,11 +81,50 @@ interface Mortgage {
   };
   asset?: {
     asset_type?: string;
+    owner_name?: string | null;
     deed_number?: string | null;
+    survey_plan_number?: string | null;
+    registration_office?: string | null;
+    land_size_or_area?: string | null;
     vehicle_reg_no?: string | null;
+    engine_no?: string | null;
+    chassis_no?: string | null;
+    address?: string | null;
     description?: string | null;
   } | null;
+  valuation?: {
+    market_value?: number | string | null;
+    forced_sale_value?: number | string | null;
+    valuation_date?: string | null;
+    notes?: string | null;
+    [key: string]: unknown;
+  } | null;
+  guarantors?: Array<{
+    name?: string | null;
+    nic?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    [key: string]: unknown;
+  }>;
 }
+
+type MortgageScheduleRow = {
+  id?: number;
+  installment_no?: number;
+  due_date?: string | null;
+  principal?: number | string | null;
+  interest?: number | string | null;
+  total_amount?: number | string | null;
+  paid_amount?: number | string | null;
+  status?: string | null;
+};
+
+type DueSnapshot = {
+  dueDate: string | null;
+  nextPaymentDate: string | null;
+  duePrincipal: number;
+  dueInterest: number;
+};
 
 function formatAmount(v: number | string | null | undefined) {
   const n = typeof v === 'number' ? v : v != null ? parseFloat(String(v)) : NaN;
@@ -167,6 +207,93 @@ function mortgageEndDate(mortgage: Mortgage): string {
   return formatDate(end);
 }
 
+function textOrDash(value: unknown): string {
+  const normalized = String(value ?? '').trim();
+  return normalized === '' ? '—' : normalized;
+}
+
+function deriveDueSnapshotFromSchedule(rows: MortgageScheduleRow[]): DueSnapshot | null {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+
+  const nextRow = rows.find((row) => {
+    const total = toNumber(row.total_amount);
+    const paid = toNumber(row.paid_amount);
+    const remaining = (Number.isFinite(total) ? total : 0) - (Number.isFinite(paid) ? paid : 0);
+    const status = String(row.status || '').toLowerCase();
+
+    if (remaining > 0.01) return true;
+    return ['pending', 'partially_paid', 'overdue'].includes(status);
+  });
+
+  if (!nextRow) return null;
+
+  const principal = Math.max(toNumber(nextRow.principal), 0);
+  const interest = Math.max(toNumber(nextRow.interest), 0);
+  const total = Math.max(toNumber(nextRow.total_amount), 0);
+  const paid = Math.max(toNumber(nextRow.paid_amount), 0);
+  const remaining = Math.max(total - paid, 0);
+
+  const ratio = total > 0 ? Math.min(Math.max(remaining / total, 0), 1) : 1;
+  const duePrincipal = Number.isFinite(principal) ? principal * ratio : 0;
+  const dueInterest = Number.isFinite(interest) ? interest * ratio : 0;
+
+  return {
+    dueDate: nextRow.due_date || null,
+    nextPaymentDate: nextRow.due_date || null,
+    duePrincipal: Math.max(Number(duePrincipal.toFixed(2)), 0),
+    dueInterest: Math.max(Number(dueInterest.toFixed(2)), 0),
+  };
+}
+
+function addDateByFrequency(baseDate: Date, frequency: string | null | undefined): Date {
+  const next = new Date(baseDate.getTime());
+  const normalized = String(frequency || 'monthly').toLowerCase();
+
+  if (normalized === 'daily') {
+    next.setDate(next.getDate() + 1);
+    return next;
+  }
+
+  if (normalized === 'weekly') {
+    next.setDate(next.getDate() + 7);
+    return next;
+  }
+
+  if (normalized === 'quarterly') {
+    next.setMonth(next.getMonth() + 3);
+    return next;
+  }
+
+  if (normalized === 'yearly') {
+    next.setFullYear(next.getFullYear() + 1);
+    return next;
+  }
+
+  next.setMonth(next.getMonth() + 1);
+  return next;
+}
+
+function deriveDueSnapshotFromMortgageFallback(mortgage: Mortgage): DueSnapshot {
+  const installmentRaw = toNumber(mortgage.installment_amount);
+  const computed = computeInstallmentFigures(mortgage);
+  const installmentAmount = Number.isFinite(installmentRaw)
+    ? Math.max(installmentRaw, 0)
+    : Math.max(Number.isFinite(computed.installmentAmount) ? computed.installmentAmount : 0, 0);
+  const dueInterest = Math.max(Number.isFinite(computed.interestAmount) ? computed.interestAmount : 0, 0);
+  const duePrincipal = Math.max(installmentAmount - dueInterest, 0);
+
+  const explicitNext = parseDateValue(mortgage.next_payment_date);
+  const baseDate = parseDateValue(mortgage.last_paid_date || mortgage.start_date);
+  const nextDate = explicitNext || (baseDate ? addDateByFrequency(baseDate, mortgage.installment_frequency) : null);
+
+  return {
+    dueDate: nextDate ? nextDate.toISOString().slice(0, 10) : (mortgage.next_payment_date || null),
+    nextPaymentDate: nextDate ? nextDate.toISOString().slice(0, 10) : (mortgage.next_payment_date || null),
+    duePrincipal: Math.max(Number(duePrincipal.toFixed(2)), 0),
+    dueInterest: Math.max(Number(dueInterest.toFixed(2)), 0),
+  };
+}
+
 function mortgageTypeMeta(type: string) {
   const key = String(type || 'other').toLowerCase();
   if (key === 'vehicle') return { icon: Car, color: 'from-sky-500 to-blue-600', label: 'Vehicle' };
@@ -220,6 +347,33 @@ function computeInstallmentFigures(m: Mortgage) {
   }
 }
 
+function resolveRefundAmountValue(mortgage: Mortgage): number {
+  const explicitRefund = toNumber(mortgage.refund_amount);
+  if (Number.isFinite(explicitRefund)) {
+    return Math.max(explicitRefund, 0);
+  }
+
+  const installmentRaw = toNumber(mortgage.installment_amount);
+  const computed = computeInstallmentFigures(mortgage);
+  const installmentAmount = Number.isFinite(installmentRaw)
+    ? Math.max(installmentRaw, 0)
+    : Math.max(Number.isFinite(computed.installmentAmount) ? computed.installmentAmount : 0, 0);
+
+  const months = Math.round(toNumber(mortgage.tenure_months));
+  if (Number.isFinite(months) && months > 0 && installmentAmount > 0) {
+    const installmentsPerYear = getFrequencyPerYear(mortgage.installment_frequency);
+    const installmentCount = Math.max(1, Math.round((months / 12) * installmentsPerYear));
+    return Math.max(Number((installmentAmount * installmentCount).toFixed(2)), 0);
+  }
+
+  const principal = toNumber(mortgage.approved_amount ?? mortgage.requested_amount);
+  if (Number.isFinite(principal) && Number.isFinite(computed.totalInterest)) {
+    return Math.max(Number((principal + computed.totalInterest).toFixed(2)), 0);
+  }
+
+  return NaN;
+}
+
 export default function Mortgages() {
   const [token, setToken] = useState('');
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
@@ -231,12 +385,13 @@ export default function Mortgages() {
   const [totalRows, setTotalRows] = useState(0);
   const [perPage, setPerPage] = useState(20);
   const [branchFilter, setBranchFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [searchNic, setSearchNic] = useState('');
   const [searchId, setSearchId] = useState('');
   const [searchMobile, setSearchMobile] = useState('');
   const [searchVehicle, setSearchVehicle] = useState('');
   const [searchDeed, setSearchDeed] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('cards');
+  const [viewMode] = useState<ViewMode>('table');
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<Set<string>>(new Set());
   const [widgetNotice, setWidgetNotice] = useState('');
@@ -268,36 +423,6 @@ export default function Mortgages() {
 
   const displayName = String(authUser?.name || authUser?.email || 'User').trim();
   const roleName = String(authUser?.designation?.name || authUser?.roles?.[0]?.name || 'Staff').trim();
-
-  const stats = useMemo(() => {
-    const totalAccounts = mortgages.length;
-    const totalApprovedAmount = mortgages.reduce((sum, mortgage) => {
-      const amount = toNumber(mortgage.approved_amount ?? mortgage.requested_amount);
-      return sum + (Number.isFinite(amount) ? amount : 0);
-    }, 0);
-    const averageInstallment = totalAccounts
-      ? mortgages.reduce((sum, mortgage) => {
-          const amount = toNumber(mortgage.installment_amount);
-          return sum + (Number.isFinite(amount) ? amount : 0);
-        }, 0) / totalAccounts
-      : 0;
-    const averageRate = totalAccounts
-      ? mortgages.reduce((sum, mortgage) => {
-          const rate = toNumber(mortgage.interest_rate);
-          return sum + (Number.isFinite(rate) ? rate : 0);
-        }, 0) / totalAccounts
-      : 0;
-
-    let overdueCount = 0;
-    let totalArrears = 0;
-    mortgages.forEach((mortgage) => {
-      const arrears = toNumber(mortgage.arrears_amount);
-      if (Number.isFinite(arrears)) totalArrears += arrears;
-      if ((daysOverdue(mortgage.due_date) ?? 0) > 0) overdueCount += 1;
-    });
-
-    return { totalAccounts, totalApprovedAmount, averageInstallment, averageRate, overdueCount, totalArrears };
-  }, [mortgages]);
 
   const chargePreview = useMemo(() => {
     const totalProcessingCharges = mortgages.reduce((sum, mortgage) => {
@@ -401,17 +526,40 @@ export default function Mortgages() {
     }
   }, [hiddenWidgetKeys, saveWidgetPreference]);
 
-  const fetchMortgages = async (authToken: string, page: number = 1) => {
+  const fetchMortgages = async (
+    authToken: string,
+    page: number = 1,
+    filterOverrides?: Partial<{
+      statusFilter: string;
+      branchFilter: string;
+      searchId: string;
+      searchNic: string;
+      searchMobile: string;
+      searchVehicle: string;
+      searchDeed: string;
+    }>
+  ) => {
     try {
       setLoading(true);
       const params: any = {};
-      params.status = 'approved';
-      if (branchFilter) params.branch_id = branchFilter;
-      if (searchId) params.id = searchId;
-      if (searchNic) params.nic = searchNic;
-      if (searchMobile) params.mobile = searchMobile;
-      if (searchVehicle) params.vehicle_no = searchVehicle;
-      if (searchDeed) params.deed_no = searchDeed;
+      const effectiveStatusFilter = String(filterOverrides?.statusFilter ?? statusFilter).trim().toLowerCase();
+
+      const effectiveBranchFilter = String(filterOverrides?.branchFilter ?? branchFilter).trim();
+      const effectiveSearchId = String(filterOverrides?.searchId ?? searchId).trim();
+      const effectiveSearchNic = String(filterOverrides?.searchNic ?? searchNic).trim();
+      const effectiveSearchMobile = String(filterOverrides?.searchMobile ?? searchMobile).trim();
+      const effectiveSearchVehicle = String(filterOverrides?.searchVehicle ?? searchVehicle).trim();
+      const effectiveSearchDeed = String(filterOverrides?.searchDeed ?? searchDeed).trim();
+
+      if (effectiveStatusFilter && effectiveStatusFilter !== 'all') {
+        params.status = effectiveStatusFilter;
+      }
+      if (effectiveBranchFilter) params.branch_id = effectiveBranchFilter;
+      if (effectiveSearchId) params.id = effectiveSearchId;
+      if (effectiveSearchNic) params.nic = effectiveSearchNic;
+      if (effectiveSearchMobile) params.mobile = effectiveSearchMobile;
+      if (effectiveSearchVehicle) params.vehicle_no = effectiveSearchVehicle;
+      if (effectiveSearchDeed) params.deed_no = effectiveSearchDeed;
       params.with_payment_totals = 1;
 
       const res = await axios.get(`${getApiBaseUrl()}/mortgages`, {
@@ -441,6 +589,12 @@ export default function Mortgages() {
       setLoading(false);
     }
   };
+
+  // Details modal state
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsMortgage, setDetailsMortgage] = useState<Mortgage | null>(null);
+  const [detailsDueSnapshot, setDetailsDueSnapshot] = useState<DueSnapshot | null>(null);
 
   // Collect Payment modal state
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -509,32 +663,114 @@ export default function Mortgages() {
   };
 
   const clearFilters = () => {
+    setStatusFilter('all');
     setBranchFilter('');
     setSearchId('');
     setSearchNic('');
     setSearchMobile('');
     setSearchVehicle('');
     setSearchDeed('');
-    if (token) fetchMortgages(token, 1);
+    if (token) {
+      void fetchMortgages(token, 1, {
+        statusFilter: 'all',
+        branchFilter: '',
+        searchId: '',
+        searchNic: '',
+        searchMobile: '',
+        searchVehicle: '',
+        searchDeed: '',
+      });
+    }
+  };
+
+  const applyFilters = useCallback(() => {
+    if (!token) return;
+    void fetchMortgages(token, 1);
+  }, [token, statusFilter, branchFilter, searchId, searchNic, searchMobile, searchVehicle, searchDeed]);
+
+  const activeFilterCount = useMemo(() => {
+    const values = [
+      statusFilter !== 'all' ? statusFilter : '',
+      branchFilter,
+      searchId,
+      searchNic,
+      searchMobile,
+      searchVehicle,
+      searchDeed,
+    ];
+    return values.filter((value) => String(value || '').trim() !== '').length;
+  }, [statusFilter, branchFilter, searchId, searchNic, searchMobile, searchVehicle, searchDeed]);
+
+  const handleFilterFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    applyFilters();
+  };
+
+  const openDetailsModal = async (id: number) => {
+    const base = mortgages.find((item) => item.id === id) || null;
+    setDetailsMortgage(base);
+    setDetailsDueSnapshot(null);
+    setDetailsOpen(true);
+
+    if (!token) return;
+
+    try {
+      setDetailsLoading(true);
+      const [detailsResponse, scheduleResponse] = await Promise.all([
+        axios.get(`${getApiBaseUrl()}/mortgages/${id}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+          },
+        }),
+        axios.get(`${getApiBaseUrl()}/mortgages/${id}/schedule`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+          },
+        }),
+      ]);
+
+      if (detailsResponse.data) {
+        const incoming = detailsResponse.data as Mortgage;
+        const fallback = base;
+        const merged: Mortgage = {
+          ...(fallback || {}),
+          ...incoming,
+          customer: incoming.customer || fallback?.customer,
+          asset: incoming.asset || fallback?.asset,
+          guarantors: Array.isArray(incoming.guarantors)
+            ? incoming.guarantors
+            : (fallback?.guarantors || []),
+        };
+        setDetailsMortgage(merged);
+
+        const scheduleRows = Array.isArray(scheduleResponse.data?.data)
+          ? (scheduleResponse.data.data as MortgageScheduleRow[])
+          : [];
+        const scheduleSnapshot = deriveDueSnapshotFromSchedule(scheduleRows);
+        setDetailsDueSnapshot(scheduleSnapshot || deriveDueSnapshotFromMortgageFallback(merged));
+      }
+    } catch (error) {
+      console.error('Failed to fetch mortgage details:', error);
+      if (base) {
+        setDetailsDueSnapshot(deriveDueSnapshotFromMortgageFallback(base));
+      }
+    } finally {
+      setDetailsLoading(false);
+    }
   };
 
   const renderMortgageActions = (id: number, compact = false) => (
     <div className={`flex ${compact ? 'flex-col gap-2' : 'flex-wrap items-center gap-2'}`}>
       <button
         type="button"
-        onClick={() => router.push(`/dashboard/mortgages/${id}`)}
+        onClick={() => void openDetailsModal(id)}
         className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-100"
       >
         <Eye className="h-3.5 w-3.5" />
         View
-      </button>
-      <button
-        type="button"
-        onClick={() => openPaymentModal(id)}
-        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-3 py-2 text-xs font-semibold text-white shadow-md transition hover:from-emerald-600 hover:to-teal-700"
-      >
-        <Banknote className="h-3.5 w-3.5" />
-        Collect
       </button>
       <button
         type="button"
@@ -546,16 +782,6 @@ export default function Mortgages() {
       </button>
     </div>
   );
-
-  const statsCards = [
-    { key: 'stat_accounts', icon: Briefcase, label: 'Accounts', value: stats.totalAccounts, tone: 'text-cyan-700', bg: 'from-cyan-500/10 to-blue-500/5' },
-    { key: 'stat_portfolio_value', icon: Wallet, label: 'Portfolio Value', value: formatAmount(stats.totalApprovedAmount), tone: 'text-emerald-700', bg: 'from-emerald-500/10 to-green-500/5' },
-    { key: 'stat_avg_installment', icon: TrendingUp, label: 'Avg Installment', value: formatAmount(stats.averageInstallment), tone: 'text-indigo-700', bg: 'from-indigo-500/10 to-violet-500/5' },
-    { key: 'stat_avg_rate', icon: Clock, label: 'Avg Rate', value: `${stats.averageRate.toFixed(2)}%`, tone: 'text-slate-700', bg: 'from-slate-500/10 to-gray-500/5' },
-    { key: 'stat_overdue', icon: AlertTriangle, label: 'Overdue', value: stats.overdueCount, tone: 'text-rose-700', bg: 'from-rose-500/10 to-red-500/5' },
-    { key: 'stat_total_arrears', icon: Banknote, label: 'Total Arrears', value: formatAmount(stats.totalArrears), tone: 'text-amber-700', bg: 'from-amber-500/10 to-orange-500/5' },
-  ];
-  const visibleStatsCards = statsCards.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
 
   const tableColumns: Array<{
     key: string;
@@ -603,81 +829,25 @@ export default function Mortgages() {
     { key: 'collateral', label: 'Collateral', tdClassName: 'text-sm text-slate-700', render: (m) => m.asset?.vehicle_reg_no || m.asset?.deed_number || m.asset?.description || '—' },
     { key: 'principal', label: 'Principal', tdClassName: 'text-sm font-bold text-cyan-700', render: (m) => formatAmount(m.approved_amount ?? m.requested_amount) },
     {
-      key: 'rate',
-      label: 'Rate',
-      tdClassName: 'text-sm text-slate-700',
-      render: (m) => (
-        <>
-          {m.interest_rate}% <span className="text-xs">({m.interest_type})</span>
-          <div className="text-xs text-slate-500">{m.tenure_months} mo</div>
-        </>
-      ),
-    },
-    {
-      key: 'penalty',
-      label: 'Penalty',
-      tdClassName: 'text-sm font-semibold text-amber-800',
-      render: (m) => {
-        const penalty = toNumber(m.penalty_rate);
-        return Number.isFinite(penalty) ? `${penalty.toFixed(2)}%` : '—';
-      },
-    },
-    {
-      key: 'start_date',
-      label: 'Start Date',
-      tdClassName: 'text-sm text-slate-800',
-      render: (m) => formatDate(m.start_date),
-    },
-    {
       key: 'due_date',
       label: 'Due Date',
       tdClassName: 'text-sm',
       render: (m) => {
-        const overdueDays = daysOverdue(m.due_date);
+        const nextCollectionDate = deriveDueSnapshotFromMortgageFallback(m).nextPaymentDate || m.next_payment_date || null;
+        const overdueDays = daysOverdue(nextCollectionDate);
         return (
           <>
-            <p className="font-semibold text-slate-900">{formatDate(m.due_date)}</p>
-            {(overdueDays ?? 0) > 0 ? (
+            <p className="font-semibold text-slate-900">{formatDate(nextCollectionDate)}</p>
+            {nextCollectionDate && (overdueDays ?? 0) > 0 ? (
               <p className="text-xs font-semibold text-rose-600">{overdueDays}d overdue</p>
             ) : (
-              <p className="text-xs text-emerald-600">On schedule</p>
+              <p className="text-xs text-emerald-600">{nextCollectionDate ? 'On schedule' : 'No upcoming due'}</p>
             )}
           </>
         );
       },
     },
-    {
-      key: 'end_date',
-      label: 'End Date',
-      tdClassName: 'text-sm text-slate-800 font-semibold',
-      render: (m) => mortgageEndDate(m),
-    },
-    {
-      key: 'last_pay_date',
-      label: 'Last Pay Date',
-      tdClassName: 'text-sm text-slate-800 font-semibold',
-      render: (m) => formatDate(m.last_paid_date),
-    },
-    {
-      key: 'total_paid_amount',
-      label: 'Total Paid',
-      tdClassName: 'text-sm font-semibold text-emerald-700',
-      render: (m) => formatAmount(m.total_paid_amount ?? 0),
-    },
     { key: 'arrears', label: 'Arrears', tdClassName: 'text-sm font-semibold text-rose-700', render: (m) => formatAmount(m.arrears_amount ?? 0) },
-    { key: 'due_principal', label: 'Due Principal', tdClassName: 'text-sm font-semibold text-slate-800', render: (m) => formatAmount(m.due_amount ?? 0) },
-    { key: 'due_interest', label: 'Due Interest', tdClassName: 'text-sm font-semibold text-slate-800', render: (m) => formatAmount(m.due_interest_amount ?? 0) },
-    {
-      key: 'outstanding_amount',
-      label: 'Outstanding Amount',
-      tdClassName: 'text-sm font-semibold text-cyan-800',
-      render: (m) => {
-        const duePrincipal = toNumber(m.due_amount);
-        const dueInterest = toNumber(m.due_interest_amount);
-        const outstanding = (Number.isFinite(duePrincipal) ? duePrincipal : 0) + (Number.isFinite(dueInterest) ? dueInterest : 0);
-        return formatAmount(outstanding);
-      },
-    },
     {
       key: 'installment',
       label: 'Installment',
@@ -698,13 +868,11 @@ export default function Mortgages() {
   const visibleTableColumns = tableColumns.filter((column) => !hiddenWidgetKeys.has(`${widgetPrefix}table_column_${column.key}`));
 
   const showHeroWidget = !hiddenWidgetKeys.has(`${widgetPrefix}hero`);
-  const showStatsWidget = !hiddenWidgetKeys.has(`${widgetPrefix}stats`);
   const showFiltersWidget = !hiddenWidgetKeys.has(`${widgetPrefix}filters`);
   const showChargePreviewWidget = !hiddenWidgetKeys.has(`${widgetPrefix}charge_preview`);
   const showPortfolioWidget = !hiddenWidgetKeys.has(`${widgetPrefix}portfolio_list`);
   const showAnyWidget =
     showHeroWidget ||
-    (showStatsWidget && visibleStatsCards.length > 0) ||
     showFiltersWidget ||
     showChargePreviewWidget ||
     showPortfolioWidget;
@@ -855,54 +1023,9 @@ export default function Mortgages() {
                     <ArrowLeft className="h-4 w-4" />
                     Back
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => router.push('/dashboard/mortgages/create')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/30 transition hover:brightness-110"
-                  >
-                    <Plus className="h-4 w-4" />
-                    New Mortgage
-                  </button>
                 </div>
               </div>
             </div>
-          </section>
-          ) : null}
-
-          {/* Stats */}
-          {showStatsWidget ? (
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-            {visibleStatsCards.map((item) => (
-              <div
-                key={item.label}
-                className={`group relative overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-4 shadow-[0_16px_40px_-28px_rgba(14,116,144,0.55)] backdrop-blur transition hover:-translate-y-0.5 hover:shadow-[0_22px_50px_-24px_rgba(14,116,144,0.6)]`}
-              >
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                    className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white/85 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
-                    aria-label={`Hide ${item.label} widget`}
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{item.label}</p>
-                    <p className={`mt-2 text-2xl font-black ${item.tone}`}>{item.value}</p>
-                  </div>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/80 text-slate-700 shadow-sm">
-                    <item.icon className="h-5 w-5" />
-                  </div>
-                </div>
-              </div>
-            ))}
-            {visibleStatsCards.length === 0 ? (
-              <div className="sm:col-span-2 xl:col-span-3 2xl:col-span-6 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
-                All portfolio stat cards are hidden.
-              </div>
-            ) : null}
           </section>
           ) : null}
 
@@ -935,53 +1058,67 @@ export default function Mortgages() {
 
             {filtersOpen && (
               <div className="space-y-4 p-5">
+                <div className="rounded-xl border border-cyan-100 bg-cyan-50/60 px-3 py-2 text-xs font-medium text-cyan-900">
+                  {activeFilterCount > 0
+                    ? `${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'} applied in search form.`
+                    : 'No active filters. Press Enter inside any field or click Apply Filters to search.'}
+                </div>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                   <div>
                     <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Status</label>
-                    <select value="approved" disabled className={`${inputClass} bg-cyan-50/60`}>
+                    <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputClass}>
+                      <option value="all">All Status</option>
                       <option value="approved">Approved</option>
+                      <option value="active">Active</option>
+                      <option value="released">Released</option>
+                      <option value="arrears">Arrears</option>
+                      <option value="submitted">Submitted</option>
+                      <option value="draft">Draft</option>
+                      <option value="settled">Settled</option>
                     </select>
                   </div>
                   <div>
                     <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Branch ID</label>
-                    <input value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} placeholder="e.g. 1" className={inputClass} />
+                    <input value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} onKeyDown={handleFilterFieldKeyDown} placeholder="e.g. 1" className={inputClass} />
                   </div>
                   <div>
                     <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Mortgage ID</label>
-                    <input value={searchId} onChange={(e) => setSearchId(e.target.value)} placeholder="e.g. 2" className={inputClass} />
+                    <input value={searchId} onChange={(e) => setSearchId(e.target.value)} onKeyDown={handleFilterFieldKeyDown} placeholder="e.g. 2" className={inputClass} />
                   </div>
                   <div>
                     <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Customer NIC</label>
-                    <input value={searchNic} onChange={(e) => setSearchNic(e.target.value)} placeholder="e.g. 992233445V" className={inputClass} />
+                    <input value={searchNic} onChange={(e) => setSearchNic(e.target.value)} onKeyDown={handleFilterFieldKeyDown} placeholder="e.g. 992233445V" className={inputClass} />
                   </div>
                   <div>
                     <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Mobile</label>
-                    <input value={searchMobile} onChange={(e) => setSearchMobile(e.target.value)} placeholder="e.g. 0771234567" className={inputClass} />
+                    <input value={searchMobile} onChange={(e) => setSearchMobile(e.target.value)} onKeyDown={handleFilterFieldKeyDown} placeholder="e.g. 0771234567" className={inputClass} />
                   </div>
                   <div>
                     <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Vehicle Reg No</label>
-                    <input value={searchVehicle} onChange={(e) => setSearchVehicle(e.target.value)} placeholder="e.g. CA-1234" className={inputClass} />
+                    <input value={searchVehicle} onChange={(e) => setSearchVehicle(e.target.value)} onKeyDown={handleFilterFieldKeyDown} placeholder="e.g. CA-1234" className={inputClass} />
                   </div>
                   <div>
                     <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Deed No</label>
-                    <input value={searchDeed} onChange={(e) => setSearchDeed(e.target.value)} placeholder="e.g. D123" className={inputClass} />
+                    <input value={searchDeed} onChange={(e) => setSearchDeed(e.target.value)} onKeyDown={handleFilterFieldKeyDown} placeholder="e.g. D123" className={inputClass} />
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={clearFilters}
+                    disabled={loading}
                     className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
                     Clear
                   </button>
                   <button
                     type="button"
-                    onClick={() => token && fetchMortgages(token, 1)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 transition hover:from-cyan-700 hover:to-blue-700"
+                    onClick={applyFilters}
+                    disabled={loading}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 transition hover:from-cyan-700 hover:to-blue-700 disabled:opacity-60"
                   >
                     <Search className="h-4 w-4" />
-                    Apply Filters
+                    {loading ? 'Applying...' : 'Apply Filters'}
                   </button>
                 </div>
               </div>
@@ -1059,20 +1196,7 @@ export default function Mortgages() {
                 <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
                   <button
                     type="button"
-                    onClick={() => setViewMode('cards')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      viewMode === 'cards' ? 'bg-white text-cyan-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <LayoutGrid className="h-3.5 w-3.5" />
-                    Cards
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('table')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      viewMode === 'table' ? 'bg-white text-cyan-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-cyan-800 shadow-sm"
                   >
                     <List className="h-3.5 w-3.5" />
                     Table
@@ -1111,77 +1235,10 @@ export default function Mortgages() {
                   Create Mortgage
                 </button>
               </div>
-            ) : viewMode === 'cards' ? (
-              <div className="grid grid-cols-1 gap-4 p-5 lg:grid-cols-2">
-                {mortgages.map((m) => {
-                  const overdueDays = daysOverdue(m.due_date);
-                  const typeMeta = mortgageTypeMeta(m.mortgage_type);
-                  const TypeIcon = typeMeta.icon;
-                  const { installmentAmount, interestAmount } = computeInstallmentFigures(m);
-                  const customerName = `${m.customer?.first_name || ''} ${m.customer?.last_name || ''}`.trim() || '—';
-                  const isOverdue = (overdueDays ?? 0) > 0;
-
-                  return (
-                    <article
-                      key={m.id}
-                      className="group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/80 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-[0_20px_45px_-28px_rgba(14,116,144,0.55)]"
-                    >
-                      <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${typeMeta.color}`} />
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3">
-                          <div className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${typeMeta.color} text-white shadow-md`}>
-                            <TypeIcon className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">#{m.id} • {typeMeta.label}</p>
-                            <h3 className="mt-1 text-lg font-extrabold text-slate-900">{customerName}</h3>
-                            <p className="text-sm text-slate-500">{m.customer?.phone || '—'} • {m.customer?.nic_passport || '—'}</p>
-                          </div>
-                        </div>
-                        <Badge label={m.status} variant={statusTone(m.status)} />
-                      </div>
-
-                      <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                        <div className="rounded-xl border border-slate-100 bg-white/80 p-3">
-                          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Principal</p>
-                          <p className="mt-1 font-bold text-cyan-700">{formatAmount(m.approved_amount ?? m.requested_amount)}</p>
-                        </div>
-                        <div className="rounded-xl border border-slate-100 bg-white/80 p-3">
-                          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Installment</p>
-                          <p className="mt-1 font-bold text-indigo-700">
-                            {formatAmount(installmentAmount)} <span className="text-xs font-medium text-slate-500">({frequencyLabel(m.installment_frequency)})</span>
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-slate-100 bg-white/80 p-3">
-                          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Due Date</p>
-                          <p className="mt-1 font-bold text-slate-900">{formatDate(m.due_date)}</p>
-                          <p className={`mt-0.5 text-xs font-semibold ${isOverdue ? 'text-rose-600' : 'text-emerald-600'}`}>
-                            {isOverdue ? `${overdueDays} day${overdueDays === 1 ? '' : 's'} overdue` : 'On schedule'}
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-slate-100 bg-white/80 p-3">
-                          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Arrears</p>
-                          <p className="mt-1 font-bold text-rose-700">{formatAmount(m.arrears_amount ?? 0)}</p>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-600">
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1">{m.interest_rate}% {m.interest_type}</span>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1">Penalty {Number.isFinite(toNumber(m.penalty_rate)) ? `${toNumber(m.penalty_rate).toFixed(2)}%` : '—'}</span>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1">{m.tenure_months} months</span>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1">Start {formatDate(m.start_date)}</span>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1">Interest {formatAmount(interestAmount)}</span>
-                      </div>
-
-                      <div className="mt-4 border-t border-slate-100 pt-4">{renderMortgageActions(m.id, true)}</div>
-                    </article>
-                  );
-                })}
-              </div>
             ) : (
               <div className="overflow-x-auto">
                 {visibleTableColumns.length > 0 ? (
-                  <table className="min-w-[1400px] w-full">
+                  <table className="min-w-[1080px] w-full">
                     <thead>
                       <tr className="bg-gradient-to-r from-slate-900 via-slate-800 to-cyan-900 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-white">
                         {visibleTableColumns.map((column) => (
@@ -1267,6 +1324,131 @@ export default function Mortgages() {
             {paymentToast}
           </div>
         )}
+
+        <Modal
+          isOpen={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+          title={detailsMortgage ? `Mortgage #${detailsMortgage.id} Details` : 'Mortgage Details'}
+          size="xl"
+        >
+          {detailsLoading ? (
+            <div className="py-8 text-center text-sm font-medium text-cyan-700">Loading mortgage details...</div>
+          ) : detailsMortgage ? (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Status</p>
+                  <p className="mt-1 text-sm font-bold capitalize text-slate-900">{textOrDash(detailsMortgage.status)}</p>
+                </div>
+                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Type</p>
+                  <p className="mt-1 text-sm font-bold capitalize text-slate-900">{textOrDash(detailsMortgage.mortgage_type)}</p>
+                </div>
+                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Branch ID</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{textOrDash(detailsMortgage.branch_id)}</p>
+                </div>
+                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Start Date</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{formatDate(detailsMortgage.start_date)}</p>
+                </div>
+                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Due Date</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{formatDate(detailsDueSnapshot?.dueDate || detailsMortgage.due_date)}</p>
+                </div>
+                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">End Date</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">{mortgageEndDate(detailsMortgage)}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="rounded-2xl border border-cyan-100 bg-cyan-50/40 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-cyan-800">Customer</p>
+                  <div className="mt-2 space-y-1.5 text-sm text-slate-700">
+                    <p>Name: {textOrDash(`${detailsMortgage.customer?.first_name || ''} ${detailsMortgage.customer?.last_name || ''}`.trim())}</p>
+                    <p>Phone: {textOrDash(detailsMortgage.customer?.phone)}</p>
+                    <p>NIC: {textOrDash(detailsMortgage.customer?.nic_passport)}</p>
+                    <p>Customer No: {textOrDash(detailsMortgage.customer_no || detailsMortgage.customer?.customer_code)}</p>
+                    <p>Reference No: {textOrDash(detailsMortgage.reference_no)}</p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-700">Financial</p>
+                  <div className="mt-2 grid grid-cols-1 gap-1.5 text-sm text-slate-700 sm:grid-cols-2">
+                    <p>Requested: {formatAmount(detailsMortgage.requested_amount)}</p>
+                    <p>Approved: {formatAmount(detailsMortgage.approved_amount)}</p>
+                    <p>Refund Amount: {formatAmount(resolveRefundAmountValue(detailsMortgage))}</p>
+                    <p>Installment: {formatAmount(detailsMortgage.installment_amount)}</p>
+                    <p>Frequency: {frequencyLabel(detailsMortgage.installment_frequency)}</p>
+                    <p>Rate: {textOrDash(detailsMortgage.interest_rate)}%</p>
+                    <p>Interest Type: {textOrDash(detailsMortgage.interest_type)}</p>
+                    <p>Penalty: {formatAmount(detailsMortgage.penalty_rate)}</p>
+                    <p>Tenure: {textOrDash(detailsMortgage.tenure_months)} months</p>
+                    <p>Arrears: {formatAmount(detailsMortgage.arrears_amount)}</p>
+                    <p>Total Paid: {formatAmount(detailsMortgage.total_paid_amount)}</p>
+                    <p>Processing Fee: {formatAmount(detailsMortgage.processing_fee)}</p>
+                    <p>Document Charges: {formatAmount(detailsMortgage.document_charges)}</p>
+                    <p>Stamp Charges: {formatAmount(detailsMortgage.stamp_charges)}</p>
+                    <p>Additional Charges: {formatAmount(detailsMortgage.additional_charges)}</p>
+                    <p>Last Paid Date: {formatDate(detailsMortgage.last_paid_date)}</p>
+                    <p>Next Collection Date: {formatDate(detailsDueSnapshot?.nextPaymentDate || detailsMortgage.next_payment_date)}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/35 p-4">
+                <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Asset</p>
+                <div className="mt-2 grid grid-cols-1 gap-1.5 text-sm text-slate-700 sm:grid-cols-2">
+                  <p>Asset Type: {textOrDash(detailsMortgage.asset?.asset_type || detailsMortgage.mortgage_type)}</p>
+                  <p>Owner Name: {textOrDash(detailsMortgage.asset?.owner_name)}</p>
+                  <p>Vehicle No: {textOrDash(detailsMortgage.asset?.vehicle_reg_no)}</p>
+                  <p>Engine No: {textOrDash(detailsMortgage.asset?.engine_no)}</p>
+                  <p>Chassis No: {textOrDash(detailsMortgage.asset?.chassis_no)}</p>
+                  <p>Deed No: {textOrDash(detailsMortgage.asset?.deed_number)}</p>
+                  <p>Survey Plan No: {textOrDash(detailsMortgage.asset?.survey_plan_number)}</p>
+                  <p>Registration Office: {textOrDash(detailsMortgage.asset?.registration_office)}</p>
+                  <p>Land Size/Area: {textOrDash(detailsMortgage.asset?.land_size_or_area)}</p>
+                  <p>Address: {textOrDash(detailsMortgage.asset?.address)}</p>
+                  <p className="sm:col-span-2">Description: {textOrDash(detailsMortgage.asset?.description)}</p>
+                </div>
+              </div>
+
+              {detailsMortgage.valuation ? (
+                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/35 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-indigo-800">Valuation</p>
+                  <div className="mt-2 grid grid-cols-1 gap-1.5 text-sm text-slate-700 sm:grid-cols-2">
+                    <p>Market Value: {formatAmount(detailsMortgage.valuation.market_value)}</p>
+                    <p>Forced Sale Value: {formatAmount(detailsMortgage.valuation.forced_sale_value)}</p>
+                    <p>Valuation Date: {formatDate(detailsMortgage.valuation.valuation_date)}</p>
+                    <p className="sm:col-span-2">Notes: {textOrDash(detailsMortgage.valuation.notes)}</p>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="rounded-2xl border border-amber-100 bg-amber-50/35 p-4">
+                <p className="text-xs font-bold uppercase tracking-wide text-amber-800">Guarantors</p>
+                {detailsMortgage.guarantors && detailsMortgage.guarantors.length > 0 ? (
+                  <div className="mt-2 space-y-2">
+                    {detailsMortgage.guarantors.map((guarantor, index) => (
+                      <div key={`${guarantor.nic || guarantor.name || 'g'}-${index}`} className="rounded-lg border border-amber-100 bg-white/75 p-3 text-sm text-slate-700">
+                        <p>Name: {textOrDash(guarantor.name)}</p>
+                        <p>NIC: {textOrDash(guarantor.nic)}</p>
+                        <p>Phone: {textOrDash(guarantor.phone)}</p>
+                        <p>Address: {textOrDash(guarantor.address)}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-slate-600">No guarantors available.</p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="py-8 text-center text-sm text-slate-600">No details available.</div>
+          )}
+        </Modal>
 
         <Modal isOpen={paymentOpen} onClose={() => setPaymentOpen(false)} title="Collect Payment" size="md">
           <div className="grid grid-cols-1 gap-4">

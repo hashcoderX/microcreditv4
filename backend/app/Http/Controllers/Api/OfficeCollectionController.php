@@ -30,13 +30,13 @@ class OfficeCollectionController extends Controller
     {
         $rawScheme = trim((string) $scheme);
         $normalizedScheme = strtolower($rawScheme);
-        $allowedSchemes = ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'];
+        $allowedSchemes = ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'];
 
         if (!in_array($normalizedScheme, $allowedSchemes, true)) {
             $normalizedScheme = 'daily_percentage';
         }
 
-        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'monthly_percentage'], true)
+        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
             ? 'percentage'
             : 'amount';
 
@@ -64,7 +64,7 @@ class OfficeCollectionController extends Controller
                         $type = 'daily_percentage';
                     }
 
-                    $defaultMode = in_array($type, ['daily_percentage', 'monthly_percentage'], true)
+                    $defaultMode = in_array($type, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
                         ? 'percentage'
                         : 'amount';
                     $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultMode)));
@@ -76,6 +76,9 @@ class OfficeCollectionController extends Controller
                         'scheme' => $type,
                         'value_mode' => $valueMode,
                         'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+                        'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                            ? (string) $rule->penalty_base
+                            : 'installment_amount',
                     ];
                 }
             }
@@ -94,6 +97,7 @@ class OfficeCollectionController extends Controller
                 'scheme' => $normalizedScheme,
                 'value_mode' => $defaultValueMode,
                 'amount_or_rate' => 0.0,
+                'penalty_base' => 'installment_amount',
             ];
         }
 
@@ -106,6 +110,9 @@ class OfficeCollectionController extends Controller
             'scheme' => $normalizedScheme,
             'value_mode' => $valueMode,
             'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+            'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                ? (string) $rule->penalty_base
+                : 'installment_amount',
         ];
     }
 
@@ -113,9 +120,11 @@ class OfficeCollectionController extends Controller
         ?string $dueDate,
         int $graceDays,
         float $installmentAmount,
+        float $arrearsAmount,
+        float $loanAmount,
         ?string $penaltyScheme
     ): float {
-        if (!$dueDate || $installmentAmount <= 0) {
+        if (!$dueDate) {
             return 0.0;
         }
 
@@ -132,24 +141,43 @@ class OfficeCollectionController extends Controller
 
         $valueMode = (string) ($rule['value_mode'] ?? 'amount');
         $scheme = (string) ($rule['scheme'] ?? 'daily_percentage');
+        $penaltyBase = (string) ($rule['penalty_base'] ?? 'installment_amount');
+        $baseAmount = match ($penaltyBase) {
+            'arrears_amount' => max($arrearsAmount, 0),
+            'loan_amount' => max($loanAmount, 0),
+            default => max($installmentAmount, 0),
+        };
+
+        if ($valueMode === 'percentage' && $baseAmount <= 0) {
+            return 0.0;
+        }
 
         if ($scheme === 'one_time') {
             return round($valueMode === 'percentage'
-                ? ($installmentAmount * $rateOrAmount) / 100
+                ? ($baseAmount * $rateOrAmount) / 100
                 : $rateOrAmount, 2);
+        }
+
+        if ($scheme === 'fixed_weekly' || $scheme === 'weekly_percentage') {
+            $lateWeeks = $lateDays / 7;
+            if ($valueMode === 'percentage') {
+                return round(($baseAmount * $rateOrAmount * $lateWeeks) / 100, 2);
+            }
+
+            return round($rateOrAmount * $lateWeeks, 2);
         }
 
         if ($scheme === 'monthly_percentage') {
             $lateMonths = $lateDays / 30;
             if ($valueMode === 'percentage') {
-                return round(($installmentAmount * $rateOrAmount * $lateMonths) / 100, 2);
+                return round(($baseAmount * $rateOrAmount * $lateMonths) / 100, 2);
             }
 
             return round($rateOrAmount * $lateMonths, 2);
         }
 
         if ($valueMode === 'percentage') {
-            return round(($installmentAmount * $rateOrAmount * $lateDays) / 100, 2);
+            return round(($baseAmount * $rateOrAmount * $lateDays) / 100, 2);
         }
 
         return round($rateOrAmount * $lateDays, 2);
@@ -700,6 +728,8 @@ class OfficeCollectionController extends Controller
                 $dueDate,
                 $graceDays,
                 $installmentAmount,
+                $arrearsOutstanding,
+                (float) ($loan->loan_amount ?? 0),
                 (string) ($loan->penalty_scheme ?? 'daily_percentage')
             );
 

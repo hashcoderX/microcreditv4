@@ -44,7 +44,7 @@ class LoanRequestController extends Controller
      */
     private function supportedPenaltySchemeTypes(): array
     {
-        return ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'];
+        return ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'];
     }
 
     private function penaltySchemeLabel(string $type): string
@@ -52,6 +52,8 @@ class LoanRequestController extends Controller
         return match ($type) {
             'fixed_daily' => 'Fixed Daily Penalty',
             'daily_percentage' => 'Daily Percentage',
+            'fixed_weekly' => 'Fixed Weekly Penalty',
+            'weekly_percentage' => 'Weekly Percentage',
             'one_time' => 'One-time Penalty',
             'monthly_percentage' => 'Monthly Percentage Penalty',
             default => 'Penalty Scheme',
@@ -75,7 +77,7 @@ class LoanRequestController extends Controller
     }
 
     /**
-     * @return array{scheme:string,value_mode:string,amount_or_rate:float}|null
+     * @return array{scheme:string,value_mode:string,amount_or_rate:float,penalty_base:string}|null
      */
     private function resolveActiveMicrofinancePenaltyRule(?string $scheme): ?array
     {
@@ -97,7 +99,7 @@ class LoanRequestController extends Controller
                         $type = 'daily_percentage';
                     }
 
-                    $defaultMode = in_array($type, ['daily_percentage', 'monthly_percentage'], true)
+                    $defaultMode = in_array($type, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
                         ? 'percentage'
                         : 'amount';
                     $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultMode)));
@@ -109,6 +111,9 @@ class LoanRequestController extends Controller
                         'scheme' => $type,
                         'value_mode' => $valueMode,
                         'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+                        'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                            ? (string) $rule->penalty_base
+                            : 'installment_amount',
                     ];
                 }
             }
@@ -118,7 +123,7 @@ class LoanRequestController extends Controller
             $normalizedScheme = 'daily_percentage';
         }
 
-        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'monthly_percentage'], true)
+        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
             ? 'percentage'
             : 'amount';
 
@@ -143,6 +148,9 @@ class LoanRequestController extends Controller
             'scheme' => $normalizedScheme,
             'value_mode' => $valueMode,
             'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+            'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                ? (string) $rule->penalty_base
+                : 'installment_amount',
         ];
     }
 
@@ -161,6 +169,40 @@ class LoanRequestController extends Controller
         };
 
         return ($terms * $unitDays) / $safeMonthDays;
+    }
+
+    private function validatePenaltySchemeSelection(?string $scheme): ?string
+    {
+        $rawScheme = trim((string) $scheme);
+        if ($rawScheme === '') {
+            return null;
+        }
+
+        if (preg_match('/^rule_(\d+)$/i', $rawScheme, $matches) === 1) {
+            $ruleId = (int) ($matches[1] ?? 0);
+            if ($ruleId <= 0) {
+                return 'Selected penalty scheme is invalid.';
+            }
+
+            $exists = LoanPenaltyRule::query()
+                ->where('id', $ruleId)
+                ->where('applicable_for', 'microfinance')
+                ->where('is_active', true)
+                ->exists();
+
+            if (!$exists) {
+                return 'Selected penalty scheme is not active for microfinance.';
+            }
+
+            return null;
+        }
+
+        $normalizedScheme = strtolower($rawScheme);
+        if (!in_array($normalizedScheme, $this->supportedPenaltySchemeTypes(), true)) {
+            return 'Selected penalty scheme is invalid.';
+        }
+
+        return null;
     }
 
     private function resolveDocumentChargesAmount(
@@ -2909,7 +2951,7 @@ class LoanRequestController extends Controller
                 ->where('is_active', true)
                 ->orderBy('display_order')
                 ->orderBy('id')
-                ->get(['id', 'penalty_type', 'value_mode', 'amount_or_rate']);
+                ->get(['id', 'penalty_type', 'value_mode', 'amount_or_rate', 'penalty_base']);
 
             foreach ($activePenaltyRules as $rule) {
                 $type = strtolower(trim((string) ($rule->penalty_type ?? '')));
@@ -2919,11 +2961,14 @@ class LoanRequestController extends Controller
                 }
 
                 $valueModeRaw = strtolower(trim((string) ($rule->value_mode ?? '')));
-                $defaultMode = in_array($type, ['daily_percentage', 'monthly_percentage'], true) ? 'percentage' : 'amount';
+                $defaultMode = in_array($type, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true) ? 'percentage' : 'amount';
                 $valueMode = in_array($valueModeRaw, ['amount', 'percentage'], true) ? $valueModeRaw : $defaultMode;
                 $normalizedRule = [
                     'value_mode' => $valueMode,
                     'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+                    'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                        ? (string) $rule->penalty_base
+                        : 'installment_amount',
                     'penalty_type' => $type,
                     'scheme_key' => 'rule_' . $ruleId,
                 ];
@@ -2953,13 +2998,13 @@ class LoanRequestController extends Controller
                 }
 
                 if (!$rule) {
-                    if (!in_array($scheme, ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'], true)) {
+                    if (!in_array($scheme, ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'], true)) {
                         $scheme = 'daily_percentage';
                     }
                     $rule = $penaltyRuleByType[$scheme] ?? null;
                 }
 
-                $defaultMode = in_array($scheme, ['daily_percentage', 'monthly_percentage'], true)
+                $defaultMode = in_array($scheme, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
                     ? 'percentage'
                     : 'amount';
                 $valueMode = strtolower(trim((string) ($rule['value_mode'] ?? $defaultMode)));
@@ -2975,15 +3020,26 @@ class LoanRequestController extends Controller
                 $loan->penalty_scheme_type = $scheme;
                 $loan->penalty_value_mode = $valueMode;
                 $loan->penalty_amount_or_rate = $amountOrRate;
+                $penaltyBase = (string) ($rule['penalty_base'] ?? 'installment_amount');
+                if (!in_array($penaltyBase, ['installment_amount', 'arrears_amount', 'loan_amount'], true)) {
+                    $penaltyBase = 'installment_amount';
+                }
+                $loan->penalty_base = $penaltyBase;
 
                 $penaltyLapseDays = 0;
                 $penaltyPreviewAmount = 0.0;
                 $dueDateRaw = trim((string) ($loan->due_date ?? ''));
                 $installmentAmount = max((float) ($loan->installment_amount ?? 0), 0);
                 $arrearsBalance = max((float) ($loan->arrears_balance ?? 0), 0);
+                $loanAmount = max((float) ($loan->loan_amount ?? 0), 0);
                 $graceDays = max((int) ($loan->penalty_grace_days ?? 2), 0);
+                $baseAmount = match ($penaltyBase) {
+                    'arrears_amount' => $arrearsBalance,
+                    'loan_amount' => $loanAmount,
+                    default => $installmentAmount,
+                };
 
-                if ($dueDateRaw !== '' && $installmentAmount > 0 && $amountOrRate > 0) {
+                if ($dueDateRaw !== '' && $amountOrRate > 0) {
                     try {
                         $dueDate = (new \DateTimeImmutable($dueDateRaw))->setTime(0, 0, 0);
                         $effectiveDueDate = $dueDate;
@@ -3006,16 +3062,21 @@ class LoanRequestController extends Controller
 
                             if ($scheme === 'one_time') {
                                 $penaltyPreviewAmount = $valueMode === 'percentage'
-                                    ? ($installmentAmount * $amountOrRate) / 100
+                                    ? ($baseAmount * $amountOrRate) / 100
                                     : $amountOrRate;
                             } elseif ($scheme === 'monthly_percentage') {
                                 $lateMonths = $penaltyLapseDays / 30;
                                 $penaltyPreviewAmount = $valueMode === 'percentage'
-                                    ? ($installmentAmount * $amountOrRate * $lateMonths) / 100
+                                    ? ($baseAmount * $amountOrRate * $lateMonths) / 100
                                     : ($amountOrRate * $lateMonths);
+                            } elseif ($scheme === 'fixed_weekly' || $scheme === 'weekly_percentage') {
+                                $lateWeeks = $penaltyLapseDays / 7;
+                                $penaltyPreviewAmount = $valueMode === 'percentage'
+                                    ? ($baseAmount * $amountOrRate * $lateWeeks) / 100
+                                    : ($amountOrRate * $lateWeeks);
                             } else {
                                 $penaltyPreviewAmount = $valueMode === 'percentage'
-                                    ? ($installmentAmount * $amountOrRate * $penaltyLapseDays) / 100
+                                    ? ($baseAmount * $amountOrRate * $penaltyLapseDays) / 100
                                     : ($amountOrRate * $penaltyLapseDays);
                             }
                         }
@@ -3332,7 +3393,7 @@ class LoanRequestController extends Controller
             ->where('is_active', true)
             ->orderBy('display_order')
             ->orderBy('id')
-            ->get(['id', 'identification', 'penalty_type', 'value_mode', 'amount_or_rate']);
+            ->get(['id', 'identification', 'penalty_type', 'value_mode', 'amount_or_rate', 'penalty_base']);
 
         foreach ($rules as $rule) {
             $penaltyType = strtolower(trim((string) ($rule->penalty_type ?? '')));
@@ -3355,6 +3416,9 @@ class LoanRequestController extends Controller
                     : $this->penaltySchemeLabel($penaltyType),
                 'value_mode' => in_array($valueMode, ['amount', 'percentage'], true) ? $valueMode : null,
                 'amount_or_rate' => is_numeric($rule->amount_or_rate ?? null) ? (float) $rule->amount_or_rate : null,
+                'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true) 
+                    ? (string) $rule->penalty_base 
+                    : 'installment_amount',
             ];
         }
 
@@ -3873,6 +3937,13 @@ class LoanRequestController extends Controller
             ], 422);
         }
 
+        $penaltySchemeError = $this->validatePenaltySchemeSelection($validated['penalty_scheme'] ?? null);
+        if ($penaltySchemeError !== null) {
+            return response()->json([
+                'message' => $penaltySchemeError,
+            ], 422);
+        }
+
         $rawEvaluationPayload = null;
         if (is_array($validated['evaluation_payload'] ?? null)) {
             $rawEvaluationPayload = $validated['evaluation_payload'];
@@ -4258,6 +4329,13 @@ class LoanRequestController extends Controller
         ]);
 
         $scope = $validated['loan_scope'];
+        $penaltySchemeError = $this->validatePenaltySchemeSelection($validated['penalty_scheme'] ?? null);
+        if ($penaltySchemeError !== null) {
+            return response()->json([
+                'message' => $penaltySchemeError,
+            ], 422);
+        }
+
         $routeId = $validated['mf_route_id'] ?? null;
         $centerId = $validated['mf_center_id'] ?? null;
         $groupId = $validated['mf_group_id'] ?? null;

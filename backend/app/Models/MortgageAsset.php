@@ -23,6 +23,7 @@ class MortgageAsset extends Model
         'vehicle_reg_no',
         'engine_no',
         'chassis_no',
+        'manufacture_year',
         'created_by',
     ];
 

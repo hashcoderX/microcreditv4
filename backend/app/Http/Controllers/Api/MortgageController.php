@@ -34,7 +34,7 @@ class MortgageController extends Controller
      */
     private function supportedPenaltySchemeTypes(): array
     {
-        return ['fixed_daily', 'daily_percentage', 'one_time', 'monthly_percentage'];
+        return ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'];
     }
 
     private function penaltySchemeLabel(string $type): string
@@ -42,6 +42,8 @@ class MortgageController extends Controller
         return match ($type) {
             'fixed_daily' => 'Fixed Daily Penalty',
             'daily_percentage' => 'Daily Percentage',
+            'fixed_weekly' => 'Fixed Weekly Penalty',
+            'weekly_percentage' => 'Weekly Percentage',
             'one_time' => 'One-time Penalty',
             'monthly_percentage' => 'Monthly Percentage Penalty',
             default => 'Penalty Scheme',
@@ -49,7 +51,7 @@ class MortgageController extends Controller
     }
 
     /**
-     * @return array{scheme_type:string,value_mode:string,amount_or_rate:float}|null
+     * @return array{scheme_type:string,value_mode:string,amount_or_rate:float,penalty_base:string}|null
      */
     private function resolveMortgagePenaltyRule(?string $scheme): ?array
     {
@@ -75,7 +77,7 @@ class MortgageController extends Controller
                         $type = 'daily_percentage';
                     }
 
-                    $defaultMode = in_array($type, ['daily_percentage', 'monthly_percentage'], true)
+                    $defaultMode = in_array($type, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
                         ? 'percentage'
                         : 'amount';
                     $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultMode)));
@@ -87,6 +89,9 @@ class MortgageController extends Controller
                         'scheme_type' => $type,
                         'value_mode' => $valueMode,
                         'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+                        'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                            ? (string) $rule->penalty_base
+                            : 'installment_amount',
                     ];
                 }
             }
@@ -108,7 +113,7 @@ class MortgageController extends Controller
             return null;
         }
 
-        $defaultMode = in_array($normalizedScheme, ['daily_percentage', 'monthly_percentage'], true)
+        $defaultMode = in_array($normalizedScheme, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
             ? 'percentage'
             : 'amount';
         $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultMode)));
@@ -120,6 +125,9 @@ class MortgageController extends Controller
             'scheme_type' => $normalizedScheme,
             'value_mode' => $valueMode,
             'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
+            'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                ? (string) $rule->penalty_base
+                : 'installment_amount',
         ];
     }
 
@@ -140,7 +148,7 @@ class MortgageController extends Controller
             ->where('is_active', true)
             ->orderBy('display_order')
             ->orderBy('id')
-            ->get(['id', 'identification', 'penalty_type', 'value_mode', 'amount_or_rate']);
+            ->get(['id', 'identification', 'penalty_type', 'value_mode', 'amount_or_rate', 'penalty_base']);
 
         foreach ($rules as $rule) {
             $penaltyType = strtolower(trim((string) ($rule->penalty_type ?? '')));
@@ -163,6 +171,9 @@ class MortgageController extends Controller
                     : $this->penaltySchemeLabel($penaltyType),
                 'value_mode' => in_array($valueMode, ['amount', 'percentage'], true) ? $valueMode : null,
                 'amount_or_rate' => is_numeric($rule->amount_or_rate ?? null) ? (float) $rule->amount_or_rate : null,
+                'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
+                    ? (string) $rule->penalty_base
+                    : 'installment_amount',
             ];
         }
 
@@ -564,11 +575,13 @@ class MortgageController extends Controller
                 $mortgage->setAttribute('penalty_scheme_type', (string) ($rule['scheme_type'] ?? ''));
                 $mortgage->setAttribute('penalty_value_mode', (string) ($rule['value_mode'] ?? 'percentage'));
                 $mortgage->setAttribute('penalty_amount_or_rate', (float) ($rule['amount_or_rate'] ?? 0));
+                $mortgage->setAttribute('penalty_base', (string) ($rule['penalty_base'] ?? 'installment_amount'));
             } else {
                 $fallbackRate = max((float) ($mortgage->penalty_rate ?? 0), 0);
                 $mortgage->setAttribute('penalty_scheme_type', null);
                 $mortgage->setAttribute('penalty_value_mode', 'percentage');
                 $mortgage->setAttribute('penalty_amount_or_rate', $fallbackRate);
+                $mortgage->setAttribute('penalty_base', 'installment_amount');
             }
 
             return $mortgage;
@@ -660,7 +673,7 @@ class MortgageController extends Controller
             ]);
 
             if (!empty($validated['asset'])) {
-                MortgageAsset::create([
+                $assetData = [
                     'mortgage_id' => $mortgage->id,
                     'asset_type' => $validated['asset']['asset_type'] ?? 'land',
                     'description' => $validated['asset']['description'] ?? '',
@@ -676,9 +689,14 @@ class MortgageController extends Controller
                     'vehicle_reg_no' => $validated['asset']['vehicle']['registration_number'] ?? $validated['asset']['vehicle_reg_no'] ?? null,
                     'engine_no' => $validated['asset']['vehicle']['engine_number'] ?? $validated['asset']['engine_no'] ?? null,
                     'chassis_no' => $validated['asset']['vehicle']['chassis_number'] ?? $validated['asset']['chassis_no'] ?? null,
-                    'manufacture_year' => $validated['asset']['vehicle']['manufacture_year'] ?? null,
                     'created_by' => $user->id,
-                ]);
+                ];
+
+                if (Schema::hasColumn('mortgage_assets', 'manufacture_year')) {
+                    $assetData['manufacture_year'] = $validated['asset']['vehicle']['manufacture_year'] ?? null;
+                }
+
+                MortgageAsset::create($assetData);
             }
 
             $valuationSource = $validated['asset']['valuation'] ?? $validated['valuation'] ?? null;
@@ -800,7 +818,7 @@ class MortgageController extends Controller
     // Show mortgage
     public function show(Request $request, int $id): JsonResponse
     {
-        $mortgage = $this->resolveMortgageOrFail($request, $id, ['asset', 'valuation', 'guarantors']);
+        $mortgage = $this->resolveMortgageOrFail($request, $id, ['customer', 'asset', 'valuation', 'guarantors']);
         $mortgage->loadSum('payments as total_paid_amount', 'amount');
         $this->applyAutomaticMortgageArrearsAccrual($mortgage);
 
@@ -809,11 +827,13 @@ class MortgageController extends Controller
             $mortgage->setAttribute('penalty_scheme_type', (string) ($rule['scheme_type'] ?? ''));
             $mortgage->setAttribute('penalty_value_mode', (string) ($rule['value_mode'] ?? 'percentage'));
             $mortgage->setAttribute('penalty_amount_or_rate', (float) ($rule['amount_or_rate'] ?? 0));
+            $mortgage->setAttribute('penalty_base', (string) ($rule['penalty_base'] ?? 'installment_amount'));
         } else {
             $fallbackRate = max((float) ($mortgage->penalty_rate ?? 0), 0);
             $mortgage->setAttribute('penalty_scheme_type', null);
             $mortgage->setAttribute('penalty_value_mode', 'percentage');
             $mortgage->setAttribute('penalty_amount_or_rate', $fallbackRate);
+            $mortgage->setAttribute('penalty_base', 'installment_amount');
         }
 
         return response()->json($mortgage);
@@ -871,9 +891,9 @@ class MortgageController extends Controller
         $calcPeriodsPerYear = $this->installmentsPerYear($interestCalculationFrequency);
 
         $years = $tenureMonths / 12;
-        $installmentCount = max(1, (int) round($years * $installmentsPerYear));
+        $installmentCount = max(1, (int) ceil($years * $installmentsPerYear));
 
-        $calculationPeriodRate = max($ratePercent, 0) / 100;
+        $annualRate = max($ratePercent, 0) / 100;
         $periodRate = $this->getPeriodInterestRate($ratePercent, $interestCalculationFrequency, $installmentFrequency);
 
         if ($interestType === 'reducing') {
@@ -887,7 +907,8 @@ class MortgageController extends Controller
         }
 
         // Fixed/flat interest uses period rate over configured calculation periods.
-        $calculationPeriodsInTenure = max(1, (int) round($years * $calcPeriodsPerYear));
+        $calculationPeriodsInTenure = max(1, (int) ceil($years * $calcPeriodsPerYear));
+        $calculationPeriodRate = $calcPeriodsPerYear > 0 ? ($annualRate / $calcPeriodsPerYear) : 0;
         $totalInterest = $principal * $calculationPeriodRate * $calculationPeriodsInTenure;
         $installment = ($principal + $totalInterest) / $installmentCount;
         return round($installment, 2);
@@ -1696,8 +1717,6 @@ class MortgageController extends Controller
         if ($next === 'approved') {
             $mortgage->approved_by = $user->id ?? null;
             $mortgage->approved_at = now();
-            $tenureMonths = (int) ($mortgage->tenure_months ?? 0);
-            $mortgage->setAttribute('due_date', now()->addMonths(max(1, $tenureMonths))->toDateString());
 
             $principal = (float) ($mortgage->approved_amount ?? $mortgage->requested_amount ?? 0);
             $mortgage->setAttribute('due_amount', round(max($principal, 0), 2));
@@ -1709,6 +1728,15 @@ class MortgageController extends Controller
             }
             if (empty($mortgage->mortgage_qr_generated_at)) {
                 $mortgage->setAttribute('mortgage_qr_generated_at', now());
+            }
+
+            // Build schedule immediately and use first upcoming installment as collection due date.
+            $mortgage->save();
+            $this->ensureScheduleRecords($mortgage);
+
+            $nextDueDate = $this->resolveNextScheduleDueDate((int) $mortgage->id);
+            if ($nextDueDate) {
+                $mortgage->setAttribute('due_date', $nextDueDate->toDateString());
             }
         }
         $mortgage->save();
@@ -1854,6 +1882,14 @@ class MortgageController extends Controller
 
             $this->applyPaymentToSchedules($mortgage, $amount, $targetSchedule?->id, $paidDate);
             $this->recalculateScheduleInterest($mortgage, $outstandingAfter);
+
+            $scheduleDueDate = $this->resolveNextScheduleDueDate((int) $mortgage->id);
+            if ($scheduleDueDate) {
+                $mortgage->setAttribute('due_date', $scheduleDueDate->toDateString());
+            } elseif ($mortgage->status === 'settled') {
+                $mortgage->setAttribute('due_date', null);
+            }
+            $mortgage->save();
 
             if ($isFullSettlement) {
                 $this->closeSchedulesOnSettlement($mortgage);
@@ -2010,14 +2046,17 @@ class MortgageController extends Controller
             return 0.0;
         }
 
-        // Interest rate is treated as the rate for one configured calculation period.
-        $periodRate = max(0, (float) ($mortgage->interest_rate ?? 0)) / 100;
+        $periodRate = $this->getPeriodInterestRate(
+            (float) ($mortgage->interest_rate ?? 0),
+            (string) ($mortgage->interest_calculation_frequency ?? 'monthly'),
+            (string) ($mortgage->installment_frequency ?? 'monthly')
+        );
         return max(round($principal * $periodRate, 2), 0);
     }
 
     private function getPeriodInterestRate(float $ratePercent, string $calculationFrequency, string $targetFrequency): float
     {
-        $basePeriodRate = max($ratePercent, 0) / 100;
+        $annualRate = max($ratePercent, 0) / 100;
         $calcPeriodsPerYear = match (strtolower(trim($calculationFrequency))) {
             'daily' => 365,
             'weekly' => 52,
@@ -2036,15 +2075,12 @@ class MortgageController extends Controller
             default => 12,
         };
 
-        if ($basePeriodRate <= 0 || $calcPeriodsPerYear <= 0 || $targetPeriodsPerYear <= 0) {
+        if ($annualRate <= 0 || $calcPeriodsPerYear <= 0 || $targetPeriodsPerYear <= 0) {
             return 0.0;
         }
 
-        if ($calcPeriodsPerYear === $targetPeriodsPerYear) {
-            return $basePeriodRate;
-        }
-
-        $effectiveAnnualRate = pow(1 + $basePeriodRate, $calcPeriodsPerYear) - 1;
+        $calcPeriodRate = $annualRate / $calcPeriodsPerYear;
+        $effectiveAnnualRate = pow(1 + $calcPeriodRate, $calcPeriodsPerYear) - 1;
 
         return pow(1 + $effectiveAnnualRate, 1 / $targetPeriodsPerYear) - 1;
     }
@@ -2071,6 +2107,22 @@ class MortgageController extends Controller
         };
     }
 
+    private function resolveNextScheduleDueDate(int $mortgageId): ?Carbon
+    {
+        $next = MortgageSchedule::query()
+            ->where('mortgage_id', $mortgageId)
+            ->whereIn('status', ['pending', 'partially_paid', 'overdue'])
+            ->orderBy('installment_no')
+            ->orderBy('due_date')
+            ->first();
+
+        if (!$next || empty($next->due_date)) {
+            return null;
+        }
+
+        return Carbon::parse((string) $next->due_date);
+    }
+
     private function ensureScheduleRecords(Mortgage $mortgage): void
     {
         $hasSchedule = MortgageSchedule::where('mortgage_id', $mortgage->id)->exists();
@@ -2084,7 +2136,7 @@ class MortgageController extends Controller
         $interestCalculationFrequency = (string) ($mortgage->interest_calculation_frequency ?? 'monthly');
         $ratePercent = (float) ($mortgage->interest_rate ?? 0);
         $installmentsPerYear = $this->installmentsPerYear($frequency);
-        $installmentCount = max(1, (int) round(($tenureMonths / 12) * $installmentsPerYear));
+        $installmentCount = max(1, (int) ceil(($tenureMonths / 12) * $installmentsPerYear));
         $calculationPeriodsPerYear = $this->installmentsPerYear($interestCalculationFrequency);
 
         if ($principal <= 0) {
@@ -2094,12 +2146,14 @@ class MortgageController extends Controller
         $remainingPrincipal = $principal;
         $principalPerInstallment = round($principal / $installmentCount, 2);
         $periodRate = $this->getPeriodInterestRate($ratePercent, $interestCalculationFrequency, $frequency);
-        $fixedRatePerCalcPeriod = max($ratePercent, 0) / 100;
-        $fixedCalculationPeriodsInTenure = max(1, (int) round(($tenureMonths / 12) * $calculationPeriodsPerYear));
+        $annualRate = max($ratePercent, 0) / 100;
+        $fixedRatePerCalcPeriod = $calculationPeriodsPerYear > 0 ? ($annualRate / $calculationPeriodsPerYear) : 0;
+        $fixedCalculationPeriodsInTenure = max(1, (int) ceil(($tenureMonths / 12) * $calculationPeriodsPerYear));
         $fixedInterestTotal = $principal * $fixedRatePerCalcPeriod * $fixedCalculationPeriodsInTenure;
         $fixedInterestPerInstallment = round($fixedInterestTotal / $installmentCount, 2);
 
-        $dueDate = Carbon::parse($mortgage->approved_at ?? $mortgage->created_at ?? now());
+        $scheduleBaseDate = $mortgage->start_date ?? $mortgage->approved_at ?? $mortgage->created_at ?? now();
+        $dueDate = Carbon::parse($scheduleBaseDate);
 
         for ($i = 1; $i <= $installmentCount; $i++) {
             $dueDate = $this->addFrequency($dueDate, $frequency);

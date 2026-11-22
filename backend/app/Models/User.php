@@ -163,8 +163,19 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->roles()->whereHas('permissions', function ($query) use ($permission) {
-            $query->where('name', $permission);
+        $rawPermission = strtolower(trim((string) $permission));
+        if ($rawPermission === '') {
+            return false;
+        }
+
+        $canonicalPermission = preg_replace('/[^a-z0-9]+/', '_', $rawPermission) ?: $rawPermission;
+
+        return $this->roles()->whereHas('permissions', function ($query) use ($rawPermission, $canonicalPermission) {
+            $query->where(function ($inner) use ($rawPermission, $canonicalPermission) {
+                $inner
+                    ->whereRaw('LOWER(name) = ?', [$rawPermission])
+                    ->orWhereRaw("REPLACE(REPLACE(LOWER(name), ' ', '_'), '-', '_') = ?", [$canonicalPermission]);
+            });
         })->exists();
     }
 

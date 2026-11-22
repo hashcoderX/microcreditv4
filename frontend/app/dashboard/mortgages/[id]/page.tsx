@@ -79,6 +79,11 @@ function formatDate(v: unknown): string {
   return Number.isNaN(parsed.getTime()) ? '—' : new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(parsed);
 }
 
+function textValue(v: unknown): string {
+  const value = String(v ?? '').trim();
+  return value !== '' ? value : '—';
+}
+
 function statusVariant(status: string): 'success' | 'warning' | 'info' | 'danger' | 'default' {
   const s = status.toLowerCase();
   if (s === 'active' || s === 'released') return 'success';
@@ -374,17 +379,6 @@ export default function MortgageDetails() {
 
   const typeMeta = mortgageTypeMeta(String(mortgage?.mortgage_type || 'other'));
   const TypeIcon = typeMeta.icon;
-  const statCards = [
-    { key: 'stat_requested', icon: Banknote, label: 'Requested', value: formatAmount(mortgage?.requested_amount), tone: 'text-slate-700', bg: 'from-slate-500/10 to-gray-500/5' },
-    { key: 'stat_approved', icon: CheckCircle2, label: 'Approved', value: formatAmount(mortgage?.approved_amount), tone: 'text-cyan-700', bg: 'from-cyan-500/10 to-blue-500/5' },
-    { key: 'stat_installment', icon: Wallet, label: 'Installment', value: formatAmount(mortgage?.installment_amount ?? monthlyFigures.installmentAmount), tone: 'text-indigo-700', bg: 'from-indigo-500/10 to-violet-500/5' },
-    { key: 'stat_total_interest', icon: PercentCircle, label: 'Total Interest', value: formatAmount(monthlyFigures.totalInterest), tone: 'text-emerald-700', bg: 'from-emerald-500/10 to-green-500/5' },
-    { key: 'stat_due_principal', icon: Landmark, label: 'Due Principal', value: formatAmount(mortgage?.due_amount), tone: 'text-slate-800', bg: 'from-slate-400/10 to-zinc-500/5' },
-    { key: 'stat_due_interest', icon: PercentCircle, label: 'Due Interest', value: formatAmount(mortgage?.due_interest_amount), tone: 'text-amber-700', bg: 'from-amber-500/10 to-orange-500/5' },
-    { key: 'stat_total_paid', icon: Banknote, label: 'Total Paid', value: formatAmount(mortgage?.total_paid_amount), tone: 'text-violet-700', bg: 'from-violet-500/10 to-purple-500/5' },
-    { key: 'stat_tenure', icon: CalendarDays, label: 'Tenure', value: `${mortgage?.tenure_months || '—'} mo`, tone: 'text-teal-700', bg: 'from-teal-500/10 to-cyan-500/5' },
-  ];
-  const visibleStatCards = statCards.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
 
   const guarantorColumns = [
     { key: 'name', label: 'Name', render: (g: any) => g.name || g.full_name || '—', className: 'font-semibold text-slate-900' },
@@ -396,13 +390,51 @@ export default function MortgageDetails() {
   const visibleGuarantorColumns = guarantorColumns.filter((column) => !hiddenWidgetKeys.has(`${widgetPrefix}guarantor_column_${column.key}`));
 
   const showHeroWidget = !hiddenWidgetKeys.has(`${widgetPrefix}hero`);
-  const showStatsWidget = !hiddenWidgetKeys.has(`${widgetPrefix}stats_section`);
+  const showCustomerWidget = !hiddenWidgetKeys.has(`${widgetPrefix}customer_profile`);
   const showFinancialWidget = !hiddenWidgetKeys.has(`${widgetPrefix}financial_details`);
   const showWorkflowWidget = !hiddenWidgetKeys.has(`${widgetPrefix}workflow`);
+  const workflowActions = [
+    {
+      key: 'workflow_action_submit',
+      label: actionInProgress === 'submit' ? 'Submitting...' : 'Submit for Approval',
+      icon: actionInProgress === 'submit' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />,
+      variant: 'primary' as const,
+      onClick: () => handleStatus('submit'),
+      disabled: !canSubmit || actionLoading,
+    },
+    {
+      key: 'workflow_action_approve',
+      label: actionInProgress === 'approve' ? 'Approving...' : 'Approve',
+      icon: actionInProgress === 'approve' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />,
+      variant: 'success' as const,
+      onClick: () => handleStatus('approve'),
+      disabled: !canApproveReject || actionLoading,
+    },
+    {
+      key: 'workflow_action_reject',
+      label: actionInProgress === 'reject' ? 'Rejecting...' : 'Reject',
+      icon: actionInProgress === 'reject' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />,
+      variant: 'danger' as const,
+      onClick: () => handleStatus('reject'),
+      disabled: !canApproveReject || actionLoading,
+    },
+    {
+      key: 'workflow_action_release',
+      label: actionInProgress === 'release' ? 'Releasing...' : 'Release',
+      icon: actionInProgress === 'release' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Unlock className="h-4 w-4" />,
+      variant: 'info' as const,
+      onClick: () => handleStatus('release'),
+      disabled: !canRelease || actionLoading,
+    },
+  ];
+  const visibleWorkflowActions = workflowActions.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
+  const showWorkflowActionsWidget = showWorkflowWidget && visibleWorkflowActions.length > 0;
   const showRepaymentWidget = !hiddenWidgetKeys.has(`${widgetPrefix}repayment_terms`);
   const showCollateralWidget = !hiddenWidgetKeys.has(`${widgetPrefix}collateral`);
+  const showVehicleWidget = !hiddenWidgetKeys.has(`${widgetPrefix}vehicle_profile`);
   const showValuationWidget = !hiddenWidgetKeys.has(`${widgetPrefix}valuation`);
   const showGuarantorsWidget = !hiddenWidgetKeys.has(`${widgetPrefix}guarantors`);
+  const isVehicleMortgage = String(mortgage?.asset?.asset_type || mortgage?.mortgage_type || '').toLowerCase() === 'vehicle';
   const showExtraChargesWidget = !hiddenWidgetKeys.has(`${widgetPrefix}extra_charges`);
   const extraChargeTotal = useMemo(() => {
     return extraCharges.reduce((sum, charge) => {
@@ -411,9 +443,10 @@ export default function MortgageDetails() {
   }, [extraCharges]);
   const showAnyWidget =
     showHeroWidget ||
-    (showStatsWidget && visibleStatCards.length > 0) ||
+    showCustomerWidget ||
+    (showVehicleWidget && isVehicleMortgage) ||
     showFinancialWidget ||
-    showWorkflowWidget ||
+    showWorkflowActionsWidget ||
     showRepaymentWidget ||
     showCollateralWidget ||
     showValuationWidget ||
@@ -572,14 +605,13 @@ export default function MortgageDetails() {
                     <p className="mt-2 text-sm text-cyan-50/90">
                       Customer #{mortgage.customer_id} • Created {formatDate(mortgage.created_at)}
                     </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <Badge label={mortgage.status} variant={statusVariant(status)} />
-                      {mortgage.due_date && (
+                    {mortgage.due_date && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
                         <span className="rounded-lg bg-white/10 px-2.5 py-1 text-xs text-cyan-100">
                           Due {formatDate(mortgage.due_date)}
                         </span>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -637,43 +669,81 @@ export default function MortgageDetails() {
           </section>
           ) : null}
 
-          {showStatsWidget ? (
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
-            {visibleStatCards.map((item) => (
-              <div
-                key={item.label}
-                className={`relative overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5`}
-              >
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                    className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white/85 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
-                    aria-label={`Hide ${item.label} widget`}
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{item.label}</p>
-                    <p className={`mt-2 text-xl font-black ${item.tone}`}>{item.value}</p>
-                  </div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 shadow-sm">
-                    <item.icon className="h-5 w-5 text-slate-600" />
-                  </div>
-                </div>
+          {showCustomerWidget || (showVehicleWidget && isVehicleMortgage) ? (
+          <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {showCustomerWidget ? (
+            <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
+              <WidgetCloseGate>
+                <button
+                  type="button"
+                  onClick={() => void hideWidget(`${widgetPrefix}customer_profile`)}
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                  aria-label="Hide customer profile widget"
+                >
+                  ×
+                </button>
+              </WidgetCloseGate>
+              <div className="border-b border-slate-100 px-5 py-4">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Customer</p>
+                <h2 className="mt-1 text-lg font-extrabold text-slate-900">Customer profile</h2>
               </div>
-            ))}
-            {visibleStatCards.length === 0 ? (
-              <div className="sm:col-span-2 xl:col-span-4 2xl:col-span-8 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
-                All summary cards are hidden.
+              <div className="grid grid-cols-1 gap-2 p-5 text-sm sm:grid-cols-2">
+                {[
+                  ['Customer Name', `${textValue(mortgage.customer?.first_name)} ${textValue(mortgage.customer?.last_name)}`.replace(/^—\s—$/, '—')],
+                  ['Customer Code', textValue(mortgage.customer?.customer_code)],
+                  ['NIC / Passport', textValue(mortgage.customer?.nic_passport)],
+                  ['Phone', textValue(mortgage.customer?.phone)],
+                  ['Mortgage ID', `#${textValue(mortgage.id)}`],
+                  ['Branch ID', textValue(mortgage.branch_id)],
+                  ['Status', textValue(mortgage.status)],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2">
+                    <p className="text-xs font-bold uppercase text-slate-500">{label}</p>
+                    <p className="mt-0.5 font-semibold text-slate-900">{String(value)}</p>
+                  </div>
+                ))}
               </div>
+            </div>
+            ) : null}
+
+            {showVehicleWidget && isVehicleMortgage ? (
+            <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
+              <WidgetCloseGate>
+                <button
+                  type="button"
+                  onClick={() => void hideWidget(`${widgetPrefix}vehicle_profile`)}
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                  aria-label="Hide vehicle profile widget"
+                >
+                  ×
+                </button>
+              </WidgetCloseGate>
+              <div className="border-b border-slate-100 px-5 py-4">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Vehicle</p>
+                <h2 className="mt-1 text-lg font-extrabold text-slate-900">Vehicle full details</h2>
+              </div>
+              <div className="grid grid-cols-1 gap-2 p-5 text-sm sm:grid-cols-2">
+                {[
+                  ['Registration No', textValue(mortgage.asset?.vehicle_reg_no)],
+                  ['Engine No', textValue(mortgage.asset?.engine_no)],
+                  ['Chassis No', textValue(mortgage.asset?.chassis_no)],
+                  ['Manufacture Year', textValue(mortgage.asset?.manufacture_year)],
+                  ['Ownership Type', textValue(mortgage.asset?.ownership_type)],
+                  ['Address', textValue(mortgage.asset?.address)],
+                  ['Description', textValue(mortgage.asset?.description)],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2">
+                    <p className="text-xs font-bold uppercase text-slate-500">{label}</p>
+                    <p className="mt-0.5 font-semibold text-slate-900">{String(value)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
             ) : null}
           </section>
           ) : null}
 
-          {showFinancialWidget || showWorkflowWidget || showRepaymentWidget ? (
+          {showFinancialWidget || showWorkflowActionsWidget || showRepaymentWidget ? (
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {showFinancialWidget ? (
             <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_22px_55px_-34px_rgba(14,116,144,0.45)] backdrop-blur-xl lg:col-span-2">
@@ -695,12 +765,24 @@ export default function MortgageDetails() {
                 {[
                   { icon: MapPin, label: 'Type', value: typeMeta.label },
                   { icon: Banknote, label: 'Requested', value: formatAmount(mortgage.requested_amount) },
+                  { icon: Banknote, label: 'Approved', value: formatAmount(mortgage.approved_amount) },
                   { icon: PercentCircle, label: 'Interest', value: `${mortgage.interest_rate}% (${mortgage.interest_type})` },
                   { icon: CalendarDays, label: 'Tenure', value: `${mortgage.tenure_months} months` },
                   { icon: Banknote, label: 'Processing Fee', value: formatAmount(mortgage.processing_fee) },
+                  { icon: Banknote, label: 'Document Charges', value: formatAmount(mortgage.document_charges) },
+                  { icon: Banknote, label: 'Stamp Charges', value: formatAmount(mortgage.stamp_charges) },
+                  { icon: Banknote, label: 'Additional Charges', value: formatAmount(mortgage.additional_charges) },
+                  { icon: Banknote, label: 'Insurance Fee', value: formatAmount(mortgage.insurance_fee) },
                   { icon: PercentCircle, label: 'Penalty', value: penaltyDisplay },
                   { icon: Banknote, label: 'Installment Amount', value: formatAmount(mortgage.installment_amount ?? monthlyFigures.installmentAmount) },
                   { icon: PercentCircle, label: 'Interest / Month', value: formatAmount(monthlyFigures.monthlyInterest) },
+                  { icon: PercentCircle, label: 'Total Interest', value: formatAmount(monthlyFigures.totalInterest) },
+                  { icon: Banknote, label: 'Due Principal', value: formatAmount(mortgage.due_amount) },
+                  { icon: PercentCircle, label: 'Due Interest', value: formatAmount(mortgage.due_interest_amount) },
+                  { icon: Banknote, label: 'Arrears', value: formatAmount(mortgage.arrears_amount) },
+                  { icon: Banknote, label: 'Total Paid', value: formatAmount(mortgage.total_paid_amount) },
+                  { icon: CalendarDays, label: 'Start Date', value: formatDate(mortgage.start_date) },
+                  { icon: CalendarDays, label: 'Due Date', value: formatDate(mortgage.due_date) },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5 text-sm">
                     <row.icon className="h-4 w-4 shrink-0 text-cyan-700" />
@@ -714,9 +796,9 @@ export default function MortgageDetails() {
             </div>
             ) : null}
 
-            {showWorkflowWidget || showRepaymentWidget ? (
+            {showWorkflowActionsWidget || showRepaymentWidget ? (
             <div className="space-y-6">
-              {showWorkflowWidget ? (
+              {showWorkflowActionsWidget ? (
               <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
                 <WidgetCloseGate>
                   <button
@@ -733,38 +815,19 @@ export default function MortgageDetails() {
                   <h2 className="mt-1 text-lg font-extrabold text-slate-900">Status actions</h2>
                 </div>
                 <div className="space-y-2 p-5">
-                  <ActionButton
-                    label={actionInProgress === 'submit' ? 'Submitting...' : 'Submit for Approval'}
-                    icon={actionInProgress === 'submit' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                    variant="primary"
-                    onClick={() => handleStatus('submit')}
-                    disabled={!canSubmit || actionLoading}
-                    className="w-full"
-                  />
-                  <ActionButton
-                    label={actionInProgress === 'approve' ? 'Approving...' : 'Approve'}
-                    icon={actionInProgress === 'approve' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                    variant="success"
-                    onClick={() => handleStatus('approve')}
-                    disabled={!canApproveReject || actionLoading}
-                    className="w-full"
-                  />
-                  <ActionButton
-                    label={actionInProgress === 'reject' ? 'Rejecting...' : 'Reject'}
-                    icon={actionInProgress === 'reject' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
-                    variant="danger"
-                    onClick={() => handleStatus('reject')}
-                    disabled={!canApproveReject || actionLoading}
-                    className="w-full"
-                  />
-                  <ActionButton
-                    label={actionInProgress === 'release' ? 'Releasing...' : 'Release'}
-                    icon={actionInProgress === 'release' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Unlock className="h-4 w-4" />}
-                    variant="info"
-                    onClick={() => handleStatus('release')}
-                    disabled={!canRelease || actionLoading}
-                    className="w-full"
-                  />
+                  {visibleWorkflowActions.map((item) => (
+                    <ActionButton
+                      key={item.key}
+                      label={item.label}
+                      icon={item.icon}
+                      variant={item.variant}
+                      onClick={item.onClick}
+                      disabled={item.disabled}
+                      className="w-full"
+                      onHideWidget={() => void hideWidget(`${widgetPrefix}${item.key}`)}
+                      hideWidgetAriaLabel={`Hide ${item.label} action button`}
+                    />
+                  ))}
                 </div>
                 <div className="mx-5 mb-5 rounded-xl border border-cyan-100 bg-cyan-50/60 p-3 text-xs text-slate-600">
                   <div className="flex items-start gap-2">

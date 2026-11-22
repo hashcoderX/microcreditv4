@@ -8,25 +8,20 @@ import ClientMountGate from '@/app/components/ClientMountGate';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import {
   ArrowLeft,
-  Banknote,
   Briefcase,
   Building2,
   Car,
   CheckCircle2,
-  Clock3,
   Eye,
   FileSearch,
   Filter,
   Gem,
   Home,
-  LayoutGrid,
-  List,
   RefreshCw,
   Search,
   ShieldAlert,
   Sparkles,
   Trash2,
-  TrendingUp,
   X,
   XCircle,
 } from 'lucide-react';
@@ -34,8 +29,6 @@ import { getApiBaseUrl } from '@/lib/api';
 
 const inputClass =
   'w-full rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/70';
-
-type ViewMode = 'table' | 'cards';
 
 type MortgageApprovalRow = {
   id: number;
@@ -46,6 +39,7 @@ type MortgageApprovalRow = {
   approved_amount?: number | string | null;
   installment_amount?: number | string | null;
   installment_frequency?: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly' | string | null;
+  interest_calculation_frequency?: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly' | string | null;
   interest_rate?: number | string | null;
   interest_type?: 'fixed' | 'reducing' | string | null;
   tenure_months?: number | string | null;
@@ -187,7 +181,33 @@ function getInstallmentCount(tenureMonths: unknown, frequency: unknown): number 
 
   const perYear = perYearMap[String(frequency || 'monthly').toLowerCase()] ?? 12;
   const years = tenure / 12;
-  return Math.max(1, Math.round(years * perYear));
+  return Math.max(1, Math.ceil(years * perYear));
+}
+
+function getPeriodsPerYear(frequency: unknown): number {
+  const perYearMap: Record<string, number> = {
+    daily: 365,
+    weekly: 52,
+    monthly: 12,
+    quarterly: 4,
+    yearly: 1,
+  };
+
+  return perYearMap[String(frequency || 'monthly').toLowerCase()] ?? 12;
+}
+
+function getPeriodInterestRate(ratePercent: number, calculationFrequency: unknown, targetFrequency: unknown): number {
+  const annualRate = Math.max(ratePercent, 0) / 100;
+  const calcPeriodsPerYear = getPeriodsPerYear(calculationFrequency);
+  const targetPeriodsPerYear = getPeriodsPerYear(targetFrequency);
+
+  if (annualRate <= 0 || calcPeriodsPerYear <= 0 || targetPeriodsPerYear <= 0) {
+    return 0;
+  }
+
+  const calcPeriodRate = annualRate / calcPeriodsPerYear;
+  const effectiveAnnualRate = Math.pow(1 + calcPeriodRate, calcPeriodsPerYear) - 1;
+  return Math.pow(1 + effectiveAnnualRate, 1 / targetPeriodsPerYear) - 1;
 }
 
 function canReviewStatus(status: unknown): boolean {
@@ -215,10 +235,38 @@ function mortgageTypeMeta(type: string) {
 }
 
 function calculateRefundAmount(row: MortgageApprovalRow | MortgageDetail): number {
+  const principal = toNumber(row.approved_amount ?? row.requested_amount);
+  const ratePercent = toNumber(row.interest_rate);
+  const tenureMonths = toNumber(row.tenure_months);
+  const installmentFrequency = row.installment_frequency || 'monthly';
+  const interestCalculationFrequency = row.interest_calculation_frequency || 'monthly';
+  const installmentCount = getInstallmentCount(tenureMonths, installmentFrequency);
+
+  if (Number.isFinite(principal) && principal > 0 && Number.isFinite(tenureMonths) && tenureMonths > 0 && installmentCount > 0) {
+    const years = tenureMonths / 12;
+    const normalizedType = String(row.interest_type || '').toLowerCase();
+    const normalizedRatePercent = Number.isFinite(ratePercent) ? Math.max(ratePercent, 0) : 0;
+
+    if (normalizedType === 'fixed') {
+      const calcPeriodsPerYear = getPeriodsPerYear(interestCalculationFrequency);
+      const calcPeriodsInTenure = Math.max(1, Math.ceil(years * calcPeriodsPerYear));
+      const totalInterest = principal * (normalizedRatePercent / 100) * (calcPeriodsInTenure / calcPeriodsPerYear);
+      return principal + totalInterest;
+    }
+
+    if (normalizedType === 'reducing') {
+      const periodRate = getPeriodInterestRate(normalizedRatePercent, interestCalculationFrequency, installmentFrequency);
+      if (periodRate <= 0) {
+        return principal;
+      }
+      const installment = principal * periodRate / (1 - Math.pow(1 + periodRate, -installmentCount));
+      return installment * installmentCount;
+    }
+  }
+
   const installment = toNumber(row.installment_amount);
-  const count = getInstallmentCount(row.tenure_months, row.installment_frequency);
-  if (!Number.isFinite(installment) || count <= 0) return NaN;
-  return installment * count;
+  if (!Number.isFinite(installment) || installmentCount <= 0) return NaN;
+  return installment * installmentCount;
 }
 
 export default function MortgageApprovals() {
@@ -231,7 +279,6 @@ export default function MortgageApprovals() {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<Set<string>>(new Set());
   const [widgetNotice, setWidgetNotice] = useState('');
@@ -248,11 +295,6 @@ export default function MortgageApprovals() {
   const [detailRow, setDetailRow] = useState<MortgageDetail | null>(null);
   const [customerDetail, setCustomerDetail] = useState<CustomerDetail | null>(null);
   const [customerLoading, setCustomerLoading] = useState(false);
-  const [expandedCardId, setExpandedCardId] = useState<number | null>(null);
-  const [cardLoadingId, setCardLoadingId] = useState<number | null>(null);
-  const [cardDetailById, setCardDetailById] = useState<Record<number, MortgageDetail>>({});
-  const [cardCustomerByMortgageId, setCardCustomerByMortgageId] = useState<Record<number, CustomerDetail | null>>({});
-
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   const fetchNotificationPreview = useCallback(async (authToken: string) => {
@@ -597,65 +639,6 @@ export default function MortgageApprovals() {
     }
   };
 
-  const loadInlineCardDetail = useCallback(async (id: number) => {
-    if (!token) return;
-    if (cardDetailById[id]) return;
-
-    try {
-      setCardLoadingId(id);
-
-      const response = await axios.get(`${getApiBaseUrl()}/mortgages/${id}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/json',
-        },
-      });
-
-      const payload = response.data?.data ?? response.data;
-      if (!payload) return;
-
-      setCardDetailById((prev) => ({ ...prev, [id]: payload as MortgageDetail }));
-
-      const customerId = Number(payload?.customer_id || 0);
-      if (customerId > 0) {
-        try {
-          const customerResponse = await axios.get(`${getApiBaseUrl()}/customers/${customerId}`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: 'application/json',
-            },
-          });
-
-          const customerPayload = customerResponse.data?.data ?? customerResponse.data;
-          setCardCustomerByMortgageId((prev) => ({
-            ...prev,
-            [id]: (customerPayload || null) as CustomerDetail | null,
-          }));
-        } catch {
-          setCardCustomerByMortgageId((prev) => ({ ...prev, [id]: null }));
-        }
-      } else {
-        setCardCustomerByMortgageId((prev) => ({ ...prev, [id]: null }));
-      }
-    } catch {
-      openToast('error', `Failed to load full details for mortgage #${id}.`);
-    } finally {
-      setCardLoadingId((prev) => (prev === id ? null : prev));
-    }
-  }, [cardDetailById, token]);
-
-  const toggleInlineCardDetails = useCallback(async (id: number) => {
-    if (expandedCardId === id) {
-      setExpandedCardId(null);
-      return;
-    }
-
-    setExpandedCardId(id);
-    if (!cardDetailById[id]) {
-      await loadInlineCardDetail(id);
-    }
-  }, [cardDetailById, expandedCardId, loadInlineCardDetail]);
-
   const runDelete = async (row: MortgageApprovalRow) => {
     if (!token || !canDeleteMortgage) return;
 
@@ -754,18 +737,6 @@ export default function MortgageApprovals() {
     </div>
   );
 
-  const statsCards = [
-    { key: 'stat_visible', icon: FileSearch, label: 'Visible', value: stats.visible, tone: 'text-slate-700', bg: 'from-slate-500/10 to-gray-500/5' },
-    { key: 'stat_reviewable', icon: Clock3, label: 'Awaiting Review', value: stats.reviewable, tone: 'text-amber-700', bg: 'from-amber-500/10 to-orange-500/5' },
-    { key: 'stat_draft', icon: ShieldAlert, label: 'Draft', value: stats.draftCount, tone: 'text-slate-600', bg: 'from-slate-400/10 to-zinc-500/5' },
-    { key: 'stat_submitted', icon: CheckCircle2, label: 'Submitted', value: stats.submittedCount, tone: 'text-cyan-700', bg: 'from-cyan-500/10 to-blue-500/5' },
-    { key: 'stat_requested_total', icon: Banknote, label: 'Requested Total', value: formatAmount(stats.requestedTotal), tone: 'text-emerald-700', bg: 'from-emerald-500/10 to-green-500/5' },
-    { key: 'stat_avg_rate', icon: TrendingUp, label: 'Avg Rate', value: formatPercent(stats.averageRate), tone: 'text-indigo-700', bg: 'from-indigo-500/10 to-violet-500/5' },
-    { key: 'stat_approved', icon: CheckCircle2, label: 'Approved', value: stats.approvedCount, tone: 'text-teal-700', bg: 'from-teal-500/10 to-cyan-500/5' },
-    { key: 'stat_reducing', icon: TrendingUp, label: 'Reducing Loans', value: stats.reducingCount, tone: 'text-violet-700', bg: 'from-violet-500/10 to-purple-500/5' },
-  ];
-  const visibleStatsCards = statsCards.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
-
   const tableColumns: Array<{
     key: string;
     label: string;
@@ -790,14 +761,10 @@ export default function MortgageApprovals() {
   const visibleTableColumns = tableColumns.filter((column) => !hiddenWidgetKeys.has(`${widgetPrefix}table_column_${column.key}`));
 
   const showHeroWidget = !hiddenWidgetKeys.has(`${widgetPrefix}hero`);
-  const showStatsWidget = !hiddenWidgetKeys.has(`${widgetPrefix}stats_section`);
   const showFiltersWidget = !hiddenWidgetKeys.has(`${widgetPrefix}filters`);
   const showRequestsWidget = !hiddenWidgetKeys.has(`${widgetPrefix}requests`);
-  const showAnyWidget =
-    showHeroWidget ||
-    (showStatsWidget && visibleStatsCards.length > 0) ||
-    showFiltersWidget ||
-    showRequestsWidget;
+  const showAnyWidget = showHeroWidget || showFiltersWidget || showRequestsWidget;
+  const activeFilterCount = (query.trim() ? 1 : 0) + (typeFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
 
   const pageFallback = (
     <div className="flex min-h-screen items-center justify-center bg-[#071a22]">
@@ -959,44 +926,9 @@ export default function MortgageApprovals() {
         </section>
         ) : null}
 
-        {showStatsWidget ? (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
-          {visibleStatsCards.map((item) => (
-            <div
-              key={item.label}
-              className={`relative overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5`}
-            >
-              <WidgetCloseGate>
-                <button
-                  type="button"
-                  onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                  className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white/85 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
-                  aria-label={`Hide ${item.label} widget`}
-                >
-                  ×
-                </button>
-              </WidgetCloseGate>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{item.label}</p>
-                  <p className={`mt-2 text-xl font-black ${item.tone}`}>{item.value}</p>
-                </div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 shadow-sm">
-                  <item.icon className="h-5 w-5 text-slate-600" />
-                </div>
-              </div>
-            </div>
-          ))}
-          {visibleStatsCards.length === 0 ? (
-            <div className="sm:col-span-2 xl:col-span-4 2xl:col-span-8 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
-              All summary cards are hidden.
-            </div>
-          ) : null}
-        </section>
-        ) : null}
-
         {showFiltersWidget ? (
         <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_22px_55px_-34px_rgba(14,116,144,0.45)] backdrop-blur-xl">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(34,211,238,0.12),transparent_48%)]" />
           <WidgetCloseGate>
             <button
               type="button"
@@ -1010,7 +942,7 @@ export default function MortgageApprovals() {
           <button
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
-            className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 text-left transition hover:bg-slate-50/80"
+            className="relative z-[1] flex w-full flex-col items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 text-left transition hover:bg-slate-50/80 sm:flex-row sm:items-center"
           >
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-cyan-700" />
@@ -1019,13 +951,19 @@ export default function MortgageApprovals() {
                 <p className="mt-1 text-sm text-slate-600">Search, mortgage type, and status.</p>
               </div>
             </div>
-            <span className="rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-800">{filtersOpen ? 'Hide' : 'Show'}</span>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full border border-cyan-100 bg-cyan-50 px-2.5 py-1 text-[11px] font-bold text-cyan-800">
+                {activeFilterCount} active
+              </span>
+              <span className="rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-800">{filtersOpen ? 'Hide' : 'Show'}</span>
+            </div>
           </button>
           {filtersOpen && (
-            <div className="space-y-4 p-5">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                <div className="relative lg:col-span-6">
-                  <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+            <div className="relative z-[1] space-y-5 p-5">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+                <div className="relative md:col-span-2 xl:col-span-6">
+                  <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Quick Search</label>
+                  <Search className="pointer-events-none absolute left-3 top-[2.45rem] h-4 w-4 text-slate-400" />
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
@@ -1033,7 +971,7 @@ export default function MortgageApprovals() {
                     className={`${inputClass} pl-9`}
                   />
                 </div>
-                <div className="lg:col-span-3">
+                <div className="xl:col-span-3">
                   <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Type</label>
                   <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={inputClass}>
                     <option value="all">All Types</option>
@@ -1044,7 +982,7 @@ export default function MortgageApprovals() {
                     ))}
                   </select>
                 </div>
-                <div className="lg:col-span-3">
+                <div className="xl:col-span-3">
                   <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Status</label>
                   <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputClass}>
                     <option value="all">All Status</option>
@@ -1056,8 +994,13 @@ export default function MortgageApprovals() {
                   </select>
                 </div>
               </div>
-              <div className="flex justify-end">
-                <button type="button" onClick={resetFilters} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-slate-500">Use one or more filters to narrow down mortgage requests quickly.</p>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:w-auto"
+                >
                   Reset Filters
                 </button>
               </div>
@@ -1085,28 +1028,6 @@ export default function MortgageApprovals() {
                 {filteredRows.length} record{filteredRows.length === 1 ? '' : 's'} • {stats.reviewable} awaiting review
               </p>
             </div>
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
-              <button
-                type="button"
-                onClick={() => setViewMode('cards')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  viewMode === 'cards' ? 'bg-white text-cyan-800 shadow-sm' : 'text-slate-600'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Cards
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  viewMode === 'table' ? 'bg-white text-cyan-800 shadow-sm' : 'text-slate-600'
-                }`}
-              >
-                <List className="h-3.5 w-3.5" />
-                Table
-              </button>
-            </div>
           </div>
 
           <div className="p-5">
@@ -1122,135 +1043,6 @@ export default function MortgageApprovals() {
                 </div>
                 <h3 className="mt-4 text-lg font-bold text-slate-900">No records found</h3>
                 <p className="mt-1 max-w-md text-sm text-slate-500">Adjust filters or refresh to load mortgage applications.</p>
-              </div>
-            ) : viewMode === 'cards' ? (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {filteredRows.map((row) => {
-                  const customerName = `${row.customer?.first_name || ''} ${row.customer?.last_name || ''}`.trim() || '—';
-                  const refundAmount = calculateRefundAmount(row);
-                  const typeMeta = mortgageTypeMeta(String(row.mortgage_type || 'other'));
-                  const TypeIcon = typeMeta.icon;
-                  const reviewable = canReviewStatus(row.status);
-                  const expanded = expandedCardId === row.id;
-                  const inlineDetail = cardDetailById[row.id] || null;
-                  const inlineCustomer = cardCustomerByMortgageId[row.id] || null;
-                  const inlineLoading = cardLoadingId === row.id;
-                  const detailInstallmentCount = getInstallmentCount(
-                    inlineDetail?.tenure_months ?? row.tenure_months,
-                    inlineDetail?.installment_frequency ?? row.installment_frequency
-                  );
-                  const detailRefundAmount = calculateRefundAmount(inlineDetail || row);
-
-                  return (
-                    <article
-                      key={row.id}
-                      className={`relative overflow-hidden rounded-2xl border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${
-                        reviewable
-                          ? 'border-amber-200/90 bg-gradient-to-br from-amber-50/40 to-white'
-                          : 'border-slate-200/90 bg-gradient-to-br from-white to-cyan-50/30'
-                      }`}
-                    >
-                      <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${typeMeta.color}`} />
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3">
-                          <div className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${typeMeta.color} text-white shadow-md`}>
-                            <TypeIcon className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">#{row.id} • {typeMeta.label}</p>
-                            <h3 className="mt-1 text-lg font-extrabold text-slate-900">{customerName}</h3>
-                            <p className="text-sm text-slate-500">{row.customer?.phone || '—'} • {row.customer?.nic_passport || '—'}</p>
-                          </div>
-                        </div>
-                        <Badge label={String(row.status || '—')} variant={statusVariant(row.status)} />
-                      </div>
-                      <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                        <div className="rounded-xl border border-cyan-100 bg-cyan-50/50 p-3">
-                          <p className="text-[11px] font-bold uppercase text-cyan-800">Requested</p>
-                          <p className="mt-1 font-bold text-cyan-800">{formatAmount(row.requested_amount)}</p>
-                        </div>
-                        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
-                          <p className="text-[11px] font-bold uppercase text-indigo-800">Installment</p>
-                          <p className="mt-1 font-bold text-indigo-700">{formatAmount(row.installment_amount)}</p>
-                        </div>
-                        <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
-                          <p className="text-[11px] font-bold uppercase text-emerald-800">Total Repay</p>
-                          <p className="mt-1 font-bold text-emerald-700">{formatAmount(refundAmount)}</p>
-                        </div>
-                        <div className="rounded-xl border border-slate-100 bg-white/90 p-3">
-                          <p className="text-[11px] font-bold uppercase text-slate-500">Rate / Tenure</p>
-                          <p className="mt-1 font-bold text-slate-900">{formatPercent(row.interest_rate)}</p>
-                          <p className="text-xs text-slate-500">{row.tenure_months || '—'} mo • Start {formatDate(row.start_date)}</p>
-                          <p className="text-xs text-slate-500">Due {formatDate(row.due_date)}</p>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
-                        <button
-                          type="button"
-                          onClick={() => void toggleInlineCardDetails(row.id)}
-                          className="inline-flex items-center gap-1 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-100"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          {expanded ? 'Hide Full Details' : 'View Full Details Here'}
-                        </button>
-                        {inlineLoading && <p className="text-xs font-semibold text-cyan-700">Loading details...</p>}
-                      </div>
-
-                      {expanded && (
-                        <div className="mt-3 space-y-3 rounded-2xl border border-cyan-100 bg-white/90 p-4">
-                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                            <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Loan Terms</p>
-                              <p className="mt-1 text-xs text-slate-700">Requested: <span className="font-semibold">{formatAmount(inlineDetail?.requested_amount ?? row.requested_amount)}</span></p>
-                              <p className="text-xs text-slate-700">Approved: <span className="font-semibold">{formatAmount(inlineDetail?.approved_amount ?? row.approved_amount)}</span></p>
-                              <p className="text-xs text-slate-700">Interest: <span className="font-semibold">{formatPercent(inlineDetail?.interest_rate ?? row.interest_rate)} ({String((inlineDetail?.interest_type ?? row.interest_type) || '-').toLowerCase()})</span></p>
-                              <p className="text-xs text-slate-700">Tenure: <span className="font-semibold">{(inlineDetail?.tenure_months ?? row.tenure_months) || '-'} months</span></p>
-                              <p className="text-xs text-slate-700">Start Date: <span className="font-semibold">{formatDate(inlineDetail?.start_date ?? row.start_date)}</span></p>
-                              <p className="text-xs text-slate-700">Interest Frequency: <span className="font-semibold capitalize">{inlineDetail?.interest_calculation_frequency || '-'}</span></p>
-                            </div>
-
-                            <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Repayment</p>
-                              <p className="mt-1 text-xs text-slate-700">Installment: <span className="font-semibold">{formatAmount(inlineDetail?.installment_amount ?? row.installment_amount)}</span></p>
-                              <p className="text-xs text-slate-700">Installment Count: <span className="font-semibold">{detailInstallmentCount || '-'}</span></p>
-                              <p className="text-xs text-slate-700">Refund Frequency: <span className="font-semibold capitalize">{(inlineDetail?.installment_frequency ?? row.installment_frequency) || '-'}</span></p>
-                              <p className="text-xs text-slate-700">Processing Fee: <span className="font-semibold">{formatAmount(inlineDetail?.processing_fee)}</span></p>
-                              <p className="text-xs text-slate-700">Insurance Fee: <span className="font-semibold">{formatAmount(inlineDetail?.insurance_fee)}</span></p>
-                              <p className="text-xs text-slate-700">Penalty Rate: <span className="font-semibold">{formatPercent(inlineDetail?.penalty_rate)}</span></p>
-                              <p className="text-xs text-emerald-700">Total Refund: <span className="font-bold">{formatAmount(detailRefundAmount)}</span></p>
-                            </div>
-
-                            <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Collateral</p>
-                              <p className="mt-1 text-xs text-slate-700">Type: <span className="font-semibold capitalize">{inlineDetail?.asset?.asset_type || row.mortgage_type || '-'}</span></p>
-                              <p className="text-xs text-slate-700">Deed No: <span className="font-semibold">{inlineDetail?.asset?.deed_number || '-'}</span></p>
-                              <p className="text-xs text-slate-700">Vehicle No: <span className="font-semibold">{inlineDetail?.asset?.vehicle_reg_no || '-'}</span></p>
-                              <p className="text-xs text-slate-700">Estimated Value: <span className="font-semibold">{formatAmount(inlineDetail?.asset?.estimated_value)}</span></p>
-                              <p className="text-xs text-slate-700">Description: <span className="font-semibold">{inlineDetail?.asset?.description || '-'}</span></p>
-                            </div>
-
-                            <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Customer</p>
-                              <p className="mt-1 text-xs text-slate-700">Name: <span className="font-semibold">{`${inlineCustomer?.first_name || inlineDetail?.customer?.first_name || row.customer?.first_name || ''} ${inlineCustomer?.last_name || inlineDetail?.customer?.last_name || row.customer?.last_name || ''}`.trim() || '-'}</span></p>
-                              <p className="text-xs text-slate-700">Phone: <span className="font-semibold">{inlineCustomer?.phone || inlineDetail?.customer?.phone || row.customer?.phone || '-'}</span></p>
-                              <p className="text-xs text-slate-700">NIC: <span className="font-semibold">{inlineCustomer?.nic_passport || inlineDetail?.customer?.nic_passport || row.customer?.nic_passport || '-'}</span></p>
-                              <p className="text-xs text-slate-700">Email: <span className="font-semibold">{inlineCustomer?.email || inlineDetail?.customer?.email || '-'}</span></p>
-                              <p className="text-xs text-slate-700">Monthly Income: <span className="font-semibold">{formatAmount(inlineCustomer?.monthly_income)}</span></p>
-                              <p className="text-xs text-slate-700">Current Address: <span className="font-semibold">{inlineCustomer?.current_address || inlineDetail?.customer?.address || '-'}</span></p>
-                            </div>
-                          </div>
-
-                          <div className="border-t border-slate-100 pt-3">
-                            {renderRowActions(row, true)}
-                          </div>
-                        </div>
-                      )}
-
-                      {!expanded && <div className="mt-4 border-t border-slate-100 pt-4">{renderRowActions(row, true)}</div>}
-                    </article>
-                  );
-                })}
               </div>
             ) : (
               <div className="overflow-x-auto rounded-2xl border border-cyan-100">
