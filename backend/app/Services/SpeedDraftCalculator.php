@@ -55,6 +55,44 @@ class SpeedDraftCalculator
     }
 
     /**
+     * Fixed (flat) rate leasing split – same rule as microfinance collections:
+     * interest = fixed interest per installment (or the whole payment if smaller),
+     * the rest is capital, capital is capped at the outstanding principal and any
+     * extra goes to interest. Overdue installments are tracked by the schedule
+     * arrears, so they never turn a payment into "interest only".
+     *
+     * @return array{
+     *   interest: float,
+     *   interest_paid: float,
+     *   principal_paid: float,
+     *   new_capital: float,
+     *   new_arrears: float
+     * }
+     */
+    public function calculateFixedRatePayment(float $capital, float $interestPerInstallment, float $payment): array
+    {
+        $capital = max(0.0, round($capital, 2));
+        $interestPerInstallment = max(0.0, round($interestPerInstallment, 2));
+        $payment = max(0.0, round($payment, 2));
+
+        $interestPaid = min($payment, $interestPerInstallment);
+        $principalPaid = round($payment - $interestPaid, 2);
+
+        if ($principalPaid > $capital) {
+            $interestPaid = round($interestPaid + ($principalPaid - $capital), 2);
+            $principalPaid = $capital;
+        }
+
+        return [
+            'interest' => $interestPerInstallment,
+            'interest_paid' => round($interestPaid, 2),
+            'principal_paid' => round($principalPaid, 2),
+            'new_capital' => round(max($capital - $principalPaid, 0.0), 2),
+            'new_arrears' => 0.0,
+        ];
+    }
+
+    /**
      * Speed draft monthly rule:
      * 1) Payment == interest: capital unchanged.
      * 2) Payment > interest: extra amount reduces capital.

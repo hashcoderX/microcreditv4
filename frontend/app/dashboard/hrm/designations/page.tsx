@@ -264,7 +264,7 @@ export default function Designations() {
       </div>
 
       {widgetNotice && (
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
         </div>
       )}
@@ -317,7 +317,7 @@ export default function Designations() {
       </nav>
       )}
 
-      <main className="relative z-10 max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
         {apiError && (
           <div className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3">
             {apiError}

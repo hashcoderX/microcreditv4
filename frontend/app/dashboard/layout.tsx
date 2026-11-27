@@ -4,6 +4,7 @@ import axios from 'axios';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { getApiBaseUrl } from '@/lib/api';
+import DashboardSidebar from '@/app/components/DashboardSidebar';
 
 const DASHBOARD_WIDGET_ROUTE_MAP: Record<string, string> = {
   module_credit: '/dashboard/credit',
@@ -142,5 +143,5 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  return <>{children}</>;
+  return <DashboardSidebar>{children}</DashboardSidebar>;
 }

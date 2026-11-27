@@ -483,7 +483,7 @@ export default function TodayCollectionReportPage() {
         <div className="absolute bottom-0 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-teal-200 blur-3xl"></div>
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         {showHero && (
         <div className="relative rounded-3xl border border-white/80 bg-white/85 p-6 shadow-[0_28px_70px_-35px_rgba(8,47,73,0.6)] backdrop-blur-xl md:p-7">
           <WidgetCloseGate>

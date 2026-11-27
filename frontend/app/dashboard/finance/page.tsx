@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -719,7 +720,7 @@ export default function FinanceManagementPage() {
       </div>
 
       <nav className="relative z-10 mb-6 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex-shrink-0 flex items-center space-x-3">
@@ -727,7 +728,7 @@ export default function FinanceManagementPage() {
                   <span className="text-white font-bold text-sm">DOF</span>
                 </div>
                 <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent truncate max-w-[180px] sm:max-w-none">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -768,7 +769,7 @@ export default function FinanceManagementPage() {
         </div>
       </nav>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         {widgetNotice ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800">
             {widgetNotice}

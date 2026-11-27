@@ -255,7 +255,7 @@ export default function AssistantPage() {
       <div className="float-slow pointer-events-none absolute top-24 -right-20 h-80 w-80 rounded-full bg-orange-200/45 blur-3xl" />
       <div className="pointer-events-none absolute bottom-0 left-1/3 h-56 w-56 rounded-full bg-sky-200/30 blur-3xl" />
 
-      <div className="relative mx-auto flex h-[calc(100vh-3rem)] max-w-6xl">
+      <div className="relative mx-auto flex h-[calc(100vh-3rem)] max-w-none">
         <div className="enter-up flex h-full w-full flex-col overflow-hidden rounded-3xl border border-white/60 bg-white/70 shadow-[0_22px_60px_-22px_rgba(15,23,42,0.32)] backdrop-blur-xl">
           <div className="border-b border-slate-200/70 bg-gradient-to-r from-white via-cyan-50/60 to-orange-50/60 px-6 py-5">
             <div className="flex flex-wrap items-center justify-between gap-3">

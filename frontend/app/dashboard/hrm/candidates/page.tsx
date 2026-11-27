@@ -913,7 +913,7 @@ export default function Candidates() {
             ×
           </button>
         </WidgetCloseGate>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row justify-between sm:items-center h-auto sm:h-16 py-3 gap-3">
             <div className="flex items-center justify-between sm:justify-start gap-3">
               <button
@@ -952,7 +952,7 @@ export default function Candidates() {
       </nav>
       )}
 
-      <main className="relative z-10 max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
         {widgetNotice && (
           <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 px-4 py-3">
             {widgetNotice}

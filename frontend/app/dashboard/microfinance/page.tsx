@@ -777,7 +777,6 @@ export default function MicrofinanceDashboard() {
         const scopedCollections = allCollections;
 
         const paidByLoan = new Map<number, number>();
-        const paidTowardRefundableByLoan = new Map<number, number>();
         const principalPaidByLoan = new Map<number, number>();
         scopedCollections.forEach((row) => {
           const loanId = Number(row.mf_loan_request_id || 0);
@@ -792,22 +791,18 @@ export default function MicrofinanceDashboard() {
           const principalPortion = Number.isFinite(capital)
             ? Math.max(capital, 0)
             : Math.max(collected - interest - penalty, 0);
-          const refundablePortion = Number.isFinite(capital)
-            ? Math.max(capital, 0) + Math.max(interest, 0)
-            : Math.max(collected - penalty, 0);
 
           paidByLoan.set(loanId, (paidByLoan.get(loanId) || 0) + collected);
-          paidTowardRefundableByLoan.set(
-            loanId,
-            (paidTowardRefundableByLoan.get(loanId) || 0) + refundablePortion
-          );
           principalPaidByLoan.set(loanId, (principalPaidByLoan.get(loanId) || 0) + principalPortion);
         });
 
-        const activeLoans = scopedLoans.filter((loan) => {
-          const status = String(loan.status || '').toLowerCase();
-          return status === 'approved' || status === 'released';
-        });
+        // Active = 'approved' only. 'released' means paid off / settled and owes nothing,
+        // so it must not count in outstanding, expected profit, pending or default figures.
+        const activeLoans = scopedLoans.filter((loan) => String(loan.status || '').toLowerCase() === 'approved');
+
+        // Customer owes refundable minus everything paid (penalties included).
+        const amountOwed = (loan: LoanStatRow) =>
+          Math.max(Number(loan.refundable_amount || 0) - (paidByLoan.get(Number(loan.id)) || 0), 0);
 
         const disbursementLoans = scopedLoans.filter((loan) => {
           const status = String(loan.status || '').toLowerCase();
@@ -858,9 +853,7 @@ export default function MicrofinanceDashboard() {
           const dueDate = new Date(`${dueDateText}T00:00:00`);
           if (Number.isNaN(dueDate.getTime()) || dueDate > today) return false;
 
-          const totalPayable = Number(loan.refundable_amount || 0);
-          const paid = paidTowardRefundableByLoan.get(Number(loan.id)) || 0;
-          return totalPayable - paid > 0;
+          return amountOwed(loan) > 0;
         }).length;
 
         const defaultedCount = activeLoans.filter((loan) => {
@@ -872,9 +865,7 @@ export default function MicrofinanceDashboard() {
           const dueDate = new Date(`${dueDateText}T00:00:00`);
           if (Number.isNaN(dueDate.getTime()) || dueDate >= today) return false;
 
-          const totalPayable = Number(loan.refundable_amount || 0);
-          const paid = paidTowardRefundableByLoan.get(Number(loan.id)) || 0;
-          return totalPayable - paid > 0;
+          return amountOwed(loan) > 0;
         }).length;
 
         const totalCollections = scopedCollections.reduce(
@@ -887,16 +878,9 @@ export default function MicrofinanceDashboard() {
         const todayKey = toLocalDateKey(new Date());
         const monthKey = todayKey.slice(0, 7);
 
-        const totalOutstandingAmount = activeLoans.reduce((sum, loan) => {
-          const refundable = Number(loan.refundable_amount || 0);
-          const collected = paidByLoan.get(Number(loan.id)) || 0;
-
-          // Keep outstanding aligned with report formulas:
-          // max(loan_balance, refundable - collected, 0)
-          const loanBalance = Number(loan.loan_balance || 0);
-          const derivedOutstanding = Math.max(refundable - collected, 0);
-          return sum + Math.max(loanBalance, derivedOutstanding, 0);
-        }, 0);
+        // Outstanding = what active customers still owe (refundable - everything paid).
+        // Same formula as the accounting pending/outstanding reports.
+        const totalOutstandingAmount = activeLoans.reduce((sum, loan) => sum + amountOwed(loan), 0);
 
         const assetValueTotal = activeLoans.reduce((sum, loan) => {
           // Asset value should represent remaining principal. Prefer loan_balance
@@ -1130,7 +1114,7 @@ export default function MicrofinanceDashboard() {
 
       {/* Modern Navigation */}
       <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between min-h-16 py-2">
             <div className="flex items-center min-w-0">
               <div className="flex-shrink-0 flex items-center space-x-3">
@@ -1235,7 +1219,7 @@ export default function MicrofinanceDashboard() {
         </div>
       </nav>
 
-      <main className="relative z-10 max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
         {/* Hero Section */}
         <div className="text-center mb-12">
           <div className="inline-block p-1 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full mb-6">

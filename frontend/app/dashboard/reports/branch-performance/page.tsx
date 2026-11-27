@@ -754,7 +754,7 @@ function BranchPerformanceReportContent() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-rose-50 via-red-50/40 to-orange-50 p-4 sm:p-6">
-      <div className="max-w-[1400px] mx-auto space-y-6">
+      <div className="max-w-none mx-auto space-y-6">
         <div className="rounded-3xl border border-white/80 bg-white/90 shadow-xl overflow-hidden">
           <div className="bg-gradient-to-r from-rose-600 via-red-600 to-orange-600 px-6 py-6">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">

@@ -230,7 +230,7 @@ export default function AccountingModulePage() {
         />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="relative z-10 mx-auto max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#2e1064] via-[#5b21b6] to-[#4338ca] text-white shadow-[0_30px_80px_-24px_rgba(91,33,182,0.75)]">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(167,139,250,0.28),transparent_42%)]" />
           <div className="relative p-6 md:p-8">

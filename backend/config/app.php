@@ -67,6 +67,10 @@ return [
 
     'timezone' => 'UTC',
 
+    // Local business time zone (Sri Lanka). Used for "today" in business rules such as
+    // collection dates and the nightly arrears job. Stored timestamps stay in UTC.
+    'business_timezone' => env('BUSINESS_TIMEZONE', 'Asia/Colombo'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

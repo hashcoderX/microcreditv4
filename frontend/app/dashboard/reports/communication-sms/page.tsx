@@ -225,7 +225,7 @@ export default function SmsCommunicationReportPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-cyan-50 to-blue-100 p-5 md:p-7">
-      <div className="mx-auto max-w-7xl space-y-5">
+      <div className="mx-auto max-w-none space-y-5">
         <div className="rounded-3xl border border-cyan-100 bg-white/90 p-5 shadow-[0_18px_45px_-28px_rgba(8,145,178,0.45)]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>

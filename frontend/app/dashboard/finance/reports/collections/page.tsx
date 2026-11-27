@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -384,7 +385,7 @@ export default function FinanceCollectionReportPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-4 sm:p-6">
-      <div className="max-w-7xl mx-auto space-y-5">
+      <div className="max-w-none mx-auto space-y-5">
         <nav className="rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
@@ -392,7 +393,7 @@ export default function FinanceCollectionReportPage() {
                 <span className="text-sm font-bold text-white">DOF</span>
               </div>
               <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                Desk of Finance
+                <CompanyNameText />
               </h1>
             </div>
 

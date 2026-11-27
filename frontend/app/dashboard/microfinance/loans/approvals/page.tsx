@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl, resolveStorageAssetUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
@@ -3092,7 +3093,7 @@ export default function LoanApprovalsPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
+      <div className="max-w-none mx-auto space-y-6">
         <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl p-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
@@ -3101,7 +3102,7 @@ export default function LoanApprovalsPage() {
                   <span className="text-white font-bold text-sm">DOF</span>
                 </div>
                 <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-amber-600 to-orange-600 bg-clip-text text-transparent truncate max-w-[220px] sm:max-w-none">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>

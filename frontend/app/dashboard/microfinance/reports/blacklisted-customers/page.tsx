@@ -597,7 +597,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
         <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-emerald-300 blur-3xl"></div>
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         <div className="bg-white/82 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(190,24,93,0.42)] p-6 md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>

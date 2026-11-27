@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -192,7 +193,7 @@ export default function CreditDashboardPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-cyan-50 to-blue-50 relative overflow-hidden">
       <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex-shrink-0 flex items-center space-x-3">
@@ -200,7 +201,7 @@ export default function CreditDashboardPage() {
                   <span className="text-white font-bold text-sm">DOF</span>
                 </div>
                 <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent truncate max-w-[180px] sm:max-w-none">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -249,7 +250,7 @@ export default function CreditDashboardPage() {
         </div>
       </nav>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-6 p-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6 p-6">
         <div className="bg-white/85 backdrop-blur-sm rounded-3xl border border-emerald-100 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">Section</p>

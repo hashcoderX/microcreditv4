@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -731,7 +732,7 @@ export default function WalletPage() {
       <div className="pointer-events-none absolute inset-0 opacity-[0.16]" style={{ backgroundImage: 'linear-gradient(rgba(15,23,42,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(15,23,42,0.08) 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
 
       <nav className="relative z-20 mb-6 rounded-2xl border border-white/70 bg-white/85 shadow-lg backdrop-blur-lg">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="mx-auto max-w-none px-4 sm:px-6">
           <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex items-center space-x-3">
@@ -739,7 +740,7 @@ export default function WalletPage() {
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
                 <h1 className="max-w-[180px] truncate bg-gradient-to-r from-red-600 to-pink-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -797,7 +798,7 @@ export default function WalletPage() {
         </div>
       </nav>
 
-      <div className="relative mx-auto max-w-6xl space-y-6">
+      <div className="relative mx-auto max-w-none space-y-6">
         <div className="relative overflow-hidden rounded-3xl border border-white/80 bg-white/85 p-5 shadow-[0_24px_60px_-30px_rgba(15,23,42,0.55)] backdrop-blur sm:p-7">
           <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-gradient-to-br from-cyan-300/35 to-transparent blur-2xl" />
           <div className="pointer-events-none absolute -left-20 -bottom-24 h-60 w-60 rounded-full bg-gradient-to-br from-emerald-300/30 to-transparent blur-2xl" />

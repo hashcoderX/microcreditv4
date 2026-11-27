@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -60,6 +61,26 @@ type LoanRequest = {
   interest_calculation_scheme?: 'day' | 'week' | 'month' | 'year' | null;
   interest_rate: string | number;
   terms_count: number;
+  mf_loan_product_id?: number | null;
+  loan_product?: {
+    id: number;
+    name?: string | null;
+    min_loan_amount?: string | number | null;
+    max_loan_amount?: string | number | null;
+    document_charge_percentage?: string | number | null;
+    base_document_charge_allowed_months?: number | null;
+    additional_document_charge_per_extra_month_percentage?: string | number | null;
+    stamp_charge_percentage?: string | number | null;
+    insurance_charge_percentage?: string | number | null;
+    interest_rate?: string | number | null;
+    interest_type?: string | null;
+    interest_calculation_scheme?: string | null;
+    terms_count?: number | null;
+    refund_option?: string | null;
+    penalty_grace_days?: number | null;
+    assumed_month_days?: number | null;
+    is_active?: boolean | number | null;
+  } | null;
   refund_option: 'day' | 'week' | 'month';
   assumed_month_days?: number | string | null;
   status: string;
@@ -2102,7 +2123,7 @@ export default function ReleasedLoansPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-cyan-100 p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
+      <div className="max-w-none mx-auto space-y-6">
         <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl p-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
@@ -2111,7 +2132,7 @@ export default function ReleasedLoansPage() {
                   <span className="text-white font-bold text-sm">DOF</span>
                 </div>
                 <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent truncate max-w-[220px] sm:max-w-none">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -3535,6 +3556,45 @@ export default function ReleasedLoansPage() {
                       <p><span className="font-semibold">Bank:</span> {detailsModal.loan.bank_name || '-'} / {detailsModal.loan.bank_branch || '-'}</p>
                       <p><span className="font-semibold">Account No:</span> {detailsModal.loan.bank_account_no || '-'}</p>
                     </div>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Selected Loan Product</p>
+                    {(() => {
+                      const product = detailsModal.loan.loan_product;
+                      if (!product) {
+                        return (
+                          <p className="mt-3 text-sm text-slate-600">
+                            No loan product is linked to this loan. It was created before products were recorded and no single product matches its terms.
+                          </p>
+                        );
+                      }
+                      const pct = (value: unknown) => `${Number(value || 0).toFixed(2)}%`;
+                      const amount = (value: unknown) =>
+                        Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                      const isActive = product.is_active === true || Number(product.is_active) === 1;
+                      return (
+                        <>
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <p className="text-base font-bold text-slate-900">{product.name || `Product #${product.id}`}</p>
+                            <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${isActive ? 'border-emerald-200 bg-emerald-100 text-emerald-700' : 'border-slate-200 bg-slate-100 text-slate-600'}`}>
+                              {isActive ? 'Active' : 'Inactive'}
+                            </span>
+                          </div>
+                          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 text-slate-800 text-sm">
+                            <p><span className="font-semibold">Interest:</span> {pct(product.interest_rate)} ({product.interest_type || '-'}, {product.interest_calculation_scheme || 'month'})</p>
+                            <p><span className="font-semibold">Terms:</span> {product.terms_count ?? '-'}</p>
+                            <p><span className="font-semibold">Refund:</span> {product.refund_option || '-'}{product.refund_option === 'day' ? '' : ` (${product.assumed_month_days || 30} days)`}</p>
+                            <p><span className="font-semibold">Grace Period:</span> {product.penalty_grace_days ?? 0} day(s)</p>
+                            <p><span className="font-semibold">Month Days:</span> {product.assumed_month_days || 30}</p>
+                            <p><span className="font-semibold">Loan Range:</span> {amount(product.min_loan_amount)} to {amount(product.max_loan_amount)}</p>
+                            <p><span className="font-semibold">Document Charge:</span> {pct(product.document_charge_percentage)}</p>
+                            <p><span className="font-semibold">Extra Doc Charge:</span> {pct(product.additional_document_charge_per_extra_month_percentage)}/month (base {product.base_document_charge_allowed_months ?? 1} month)</p>
+                            <p><span className="font-semibold">Stamp / Insurance:</span> {pct(product.stamp_charge_percentage)} / {pct(product.insurance_charge_percentage)}</p>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-4">

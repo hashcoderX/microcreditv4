@@ -407,6 +407,101 @@ class LoanRequestController extends Controller
         return $sanitized;
     }
 
+    /**
+     * Refundable/installment are derived values: recompute them on the server from the
+     * loan terms instead of trusting the submitted figures. Only applied when the
+     * interest calculation scheme is known (loan linked to a product); for unlinked
+     * legacy loans the submitted values are kept.
+     */
+    private function enforceServerRepaymentAmounts(array &$validated, ?MicrofinanceLoanProduct $loanProduct): void
+    {
+        if (!$loanProduct) {
+            return;
+        }
+
+        $amount = max((float) ($validated['loan_amount'] ?? 0), 0);
+        $terms = max((int) ($validated['terms_count'] ?? 0), 0);
+        if ($amount <= 0 || $terms <= 0) {
+            return;
+        }
+
+        $monthDays = max((int) ($validated['assumed_month_days'] ?? ($loanProduct->assumed_month_days ?? 30)), 1);
+        $unitDays = static fn (string $unit): float => match (strtolower(trim($unit))) {
+            'day' => 1.0,
+            'week' => $monthDays / 4,
+            'year' => $monthDays * 12.0,
+            default => (float) $monthDays,
+        };
+
+        $scheme = (string) ($loanProduct->interest_calculation_scheme ?: 'month');
+        $schemeDays = $unitDays($scheme);
+        $ratePerInstallment = $schemeDays > 0
+            ? (max((float) ($validated['interest_rate'] ?? 0), 0) / 100) * ($unitDays((string) ($validated['refund_option'] ?? 'month')) / $schemeDays)
+            : 0.0;
+
+        if (strtolower((string) ($validated['interest_type'] ?? 'flat')) === 'reducing') {
+            if ($ratePerInstallment > 0) {
+                $factor = (1 + $ratePerInstallment) ** $terms;
+                $installment = ($amount * $ratePerInstallment * $factor) / ($factor - 1);
+            } else {
+                $installment = $amount / $terms;
+            }
+            $refundable = $installment * $terms;
+        } else {
+            $refundable = $amount + ($amount * $ratePerInstallment * $terms);
+            $installment = $refundable / $terms;
+        }
+
+        $validated['refundable_amount'] = round($refundable, 2);
+        $validated['installment_amount'] = round($installment, 2);
+    }
+
+    private function nextLoanCodeForPrefix(string $codePrefix, ?int $ignoreLoanId = null): string
+    {
+        $like = $codePrefix . '-L%';
+        $pattern = '/^' . preg_quote($codePrefix, '/') . '-L(\d+)$/';
+
+        $codes = MicrofinanceLoanRequest::query()
+            ->when($ignoreLoanId, fn ($q) => $q->where('id', '!=', $ignoreLoanId))
+            ->where(function ($q) use ($like) {
+                $q->where('loan_code', 'like', $like)->orWhere('reference_no', 'like', $like);
+            })
+            ->get(['loan_code', 'reference_no']);
+
+        $max = 0;
+        foreach ($codes as $row) {
+            foreach ([$row->loan_code, $row->reference_no] as $code) {
+                if (preg_match($pattern, strtoupper(trim((string) $code)), $m) === 1) {
+                    $max = max($max, (int) $m[1]);
+                }
+            }
+        }
+
+        return sprintf('%s-L%04d', $codePrefix, $max + 1);
+    }
+
+    /**
+     * Assign a loan code at approval time, guaranteeing no other loan already uses it.
+     */
+    private function assignUniqueLoanCode(MicrofinanceLoanRequest $loanRequest): void
+    {
+        $candidate = strtoupper(trim($this->resolveLoanReference($loanRequest)));
+
+        $taken = MicrofinanceLoanRequest::query()
+            ->where('id', '!=', (int) $loanRequest->id)
+            ->where('loan_code', $candidate)
+            ->exists();
+
+        if ($taken && preg_match('/^(.*)-L\d+$/', $candidate, $m) === 1) {
+            $candidate = $this->nextLoanCodeForPrefix($m[1], (int) $loanRequest->id);
+            $loanRequest->reference_no = $candidate;
+        } elseif ($taken) {
+            $candidate = 'MF-' . (int) $loanRequest->id;
+        }
+
+        $loanRequest->loan_code = $candidate;
+    }
+
     private function resolveLoanReference(MicrofinanceLoanRequest $loanRequest): string
     {
         $loanCode = trim((string) ($loanRequest->loan_code ?? ''));
@@ -2804,6 +2899,7 @@ class LoanRequestController extends Controller
                 'createdBy:id,name,email,employee_id,branch_id',
                 'createdBy.employee:id,first_name,last_name,employee_code,branch_id',
                 'route:id,name,code',
+                'loanProduct',
                 'center:id,name,code,meeting_day',
                 'group:id,name,code',
             ];
@@ -3041,20 +3137,14 @@ class LoanRequestController extends Controller
 
                 if ($dueDateRaw !== '' && $amountOrRate > 0) {
                     try {
-                        $dueDate = (new \DateTimeImmutable($dueDateRaw))->setTime(0, 0, 0);
-                        $effectiveDueDate = $dueDate;
+                        // Same method as the penalty actually charged when a payment is saved
+                        // (LoanCollectionController::calculatePenaltyByScheme): late days counted
+                        // from the loan's current due_date, so preview = amount charged.
+                        $effectiveDueDate = (new \DateTimeImmutable(substr($dueDateRaw, 0, 10)))->setTime(0, 0, 0);
 
-                        // due_date points to the next schedule cursor; when arrears exists,
-                        // rewind by overdue installment count to estimate the oldest lapsed due.
-                        if ($arrearsBalance > 0 && $installmentAmount > 0) {
-                            $overdueInstallments = (int) floor(($arrearsBalance + 0.000001) / $installmentAmount);
-                            if ($overdueInstallments > 0) {
-                                $refundOption = (string) ($loan->refund_option ?: 'month');
-                                $effectiveDueDate = $this->shiftByRefundOption($dueDate, $refundOption, 0 - $overdueInstallments);
-                            }
-                        }
-
-                        $today = new \DateTimeImmutable('today');
+                        $today = new \DateTimeImmutable(
+                            (new \DateTimeImmutable('now', new \DateTimeZone((string) config('app.business_timezone', 'Asia/Colombo'))))->format('Y-m-d')
+                        );
                         $dayDiff = (int) $effectiveDueDate->diff($today)->format('%r%a');
 
                         if ($dayDiff > $graceDays) {
@@ -3365,7 +3455,9 @@ class LoanRequestController extends Controller
         $loanCount = (clone $query)->count();
         $issuedLoanCount = (clone $query)->where('status', 'released')->count();
 
-        $customerNo = sprintf('%s-L%04d', $codePrefix, $loanCount + 1);
+        // Use the highest sequence already issued for this prefix (not the row count),
+        // so deleted loans or concurrent requests can never reuse an existing code.
+        $customerNo = $this->nextLoanCodeForPrefix($codePrefix);
         $registeredCustomerCount = $loanCount;
 
         return response()->json([
@@ -4079,6 +4171,7 @@ class LoanRequestController extends Controller
         $loanProduct = !empty($validated['loan_product_id'])
             ? MicrofinanceLoanProduct::query()->find((int) $validated['loan_product_id'])
             : null;
+        $this->enforceServerRepaymentAmounts($validated, $loanProduct);
         $resolvedGraceDays = array_key_exists('penalty_grace_days', $validated)
             ? max(0, (int) ($validated['penalty_grace_days'] ?? 0))
             : max(0, (int) ($loanProduct?->penalty_grace_days ?? 2));
@@ -4151,7 +4244,7 @@ class LoanRequestController extends Controller
         }
 
         $customerPortalCredentials = null;
-        $loanRequest = DB::transaction(function () use ($request, $validated, $loanAmount, $totalCharges, $resolvedDocumentCharges, $resolvedExtraDocumentCharges, $resolvedGraceDays, $managerEmployee, $scope, $routeId, $centerId, $groupId, $customerRecord, $customerNoForLoan, $customerNameForLoan, $customerNickNameForLoan, $customerNicForLoan, $customerAddressForLoan, $customerContactForLoan, $banking, $evaluationPayload, $evaluationPayloadVersion, &$customerPortalCredentials, $hasBankNameColumn, $hasBankBranchColumn, $hasBankAccountNoColumn, $resolvedBranchId) {
+        $loanRequest = DB::transaction(function () use ($request, $validated, $loanAmount, $totalCharges, $resolvedDocumentCharges, $resolvedExtraDocumentCharges, $resolvedGraceDays, $managerEmployee, $scope, $routeId, $centerId, $groupId, $customerRecord, $customerNoForLoan, $customerNameForLoan, $customerNickNameForLoan, $customerNicForLoan, $customerAddressForLoan, $customerContactForLoan, $banking, $evaluationPayload, $evaluationPayloadVersion, &$customerPortalCredentials, $hasBankNameColumn, $hasBankBranchColumn, $hasBankAccountNoColumn, $resolvedBranchId, $loanProduct) {
             $createdBy = optional($request->user())->id ?? 1;
 
             $loanPayload = [
@@ -4174,6 +4267,7 @@ class LoanRequestController extends Controller
                 'contact_no' => $customerContactForLoan,
                 'evaluation_payload' => $evaluationPayload,
                 'evaluation_payload_version' => $evaluationPayloadVersion,
+                'mf_loan_product_id' => $loanProduct?->id,
                 'loan_amount' => $validated['loan_amount'],
                 'reason' => $validated['reason'] ?? null,
                 'refund_option' => $validated['refund_option'],
@@ -4253,6 +4347,7 @@ class LoanRequestController extends Controller
 
         $payload = $loanRequest->load([
             'route:id,name,code',
+            'loanProduct',
             'center:id,name,code',
             'group:id,name,code',
             'guarantors',
@@ -4372,6 +4467,8 @@ class LoanRequestController extends Controller
         $loanProduct = !empty($validated['loan_product_id'])
             ? MicrofinanceLoanProduct::query()->find((int) $validated['loan_product_id'])
             : null;
+        $validated['assumed_month_days'] = $validated['assumed_month_days'] ?? ($loanRequest->assumed_month_days ?? 30);
+        $this->enforceServerRepaymentAmounts($validated, $loanProduct ?? $loanRequest->loanProduct);
         $resolvedGraceDays = array_key_exists('penalty_grace_days', $validated)
             ? max(0, (int) ($validated['penalty_grace_days'] ?? 0))
             : max(0, (int) ($loanProduct?->penalty_grace_days ?? ($loanRequest->penalty_grace_days ?? 2)));
@@ -4443,6 +4540,7 @@ class LoanRequestController extends Controller
             'address' => $validated['address'],
             'contact_no' => $validated['contact_no'],
             'reason' => $validated['reason'] ?? null,
+            'mf_loan_product_id' => $loanProduct?->id ?? $loanRequest->mf_loan_product_id,
             'loan_amount' => $validated['loan_amount'],
             'refund_option' => $validated['refund_option'],
             'assumed_month_days' => (int) ($validated['assumed_month_days'] ?? ($loanRequest->assumed_month_days ?? 30)),
@@ -4557,6 +4655,7 @@ class LoanRequestController extends Controller
             'message' => 'Loan updated successfully.',
             'data' => $loanRequest->load([
                 'route:id,name,code',
+                'loanProduct',
                 'center:id,name,code',
                 'group:id,name,code',
                 'guarantors',
@@ -4787,7 +4886,7 @@ class LoanRequestController extends Controller
         $loanRequest->workflow_step = self::WORKFLOW_FINAL_STEP;
         $loanRequest->workflow_step_updated_at = now();
         if (trim((string) ($loanRequest->loan_code ?? '')) === '') {
-            $loanRequest->loan_code = $this->resolveLoanReference($loanRequest);
+            $this->assignUniqueLoanCode($loanRequest);
         }
         $loanRequest->next_payment_date = $nextPaymentDate;
         $loanRequest->setAttribute('due_date', $dueDate);
@@ -4802,6 +4901,7 @@ class LoanRequestController extends Controller
             'message' => 'Loan approved successfully.',
             'data' => $loanRequest->load([
                 'route:id,name,code',
+                'loanProduct',
                 'center:id,name,code,meeting_day',
                 'group:id,name,code',
                 'guarantors',
@@ -4876,7 +4976,7 @@ class LoanRequestController extends Controller
         $loanRequest->workflow_step = self::WORKFLOW_FINAL_STEP;
         $loanRequest->workflow_step_updated_at = now();
         if (trim((string) ($loanRequest->loan_code ?? '')) === '') {
-            $loanRequest->loan_code = $this->resolveLoanReference($loanRequest);
+            $this->assignUniqueLoanCode($loanRequest);
         }
         $loanRequest->next_payment_date = $nextPaymentDate;
         $loanRequest->setAttribute('due_date', $dueDate);
@@ -4891,6 +4991,7 @@ class LoanRequestController extends Controller
             'message' => 'Loan directly approved and granted successfully.',
             'data' => $loanRequest->load([
                 'route:id,name,code',
+                'loanProduct',
                 'center:id,name,code,meeting_day',
                 'group:id,name,code',
                 'guarantors',

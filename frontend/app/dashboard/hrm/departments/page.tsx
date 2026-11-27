@@ -549,7 +549,7 @@ export default function Departments() {
       </div>
 
       {widgetNotice && (
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
         </div>
       )}
@@ -567,7 +567,7 @@ export default function Departments() {
             ×
           </button>
         </WidgetCloseGate>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <button
             type="button"
             onClick={() => router.push('/dashboard/hrm')}
@@ -584,7 +584,7 @@ export default function Departments() {
       </nav>
       )}
 
-      <main className="relative z-10 max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
         {!hiddenWidgetKeys.includes(`${widgetPrefix}hero`) && (
         <div className="rounded-3xl border border-white/80 bg-white/90 shadow-xl overflow-hidden relative">
           <WidgetCloseGate>

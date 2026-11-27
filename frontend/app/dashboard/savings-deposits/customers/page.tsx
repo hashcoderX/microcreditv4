@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -55,7 +56,15 @@ export default function SavingsCustomerRegistrationPage() {
   const [genderFilter, setGenderFilter] = useState<'all' | 'male' | 'female' | 'other'>('all');
   const [employmentFilter, setEmploymentFilter] = useState<'all' | 'salaried' | 'self_employed' | 'business'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'name' | 'customer_code'>('newest');
+  // Customer that already has the NIC typed in the form (customers are shared with loans).
+  const [duplicateCustomer, setDuplicateCustomer] = useState<CustomerRow | null>(null);
+  const [lastRegistered, setLastRegistered] = useState<{ id: number; name: string } | null>(null);
   const widgetPrefix = 'savings_customers_widget_';
+
+  // Account opening page, with this customer already selected.
+  const openAccountFor = (customerId: number) => {
+    router.push(customerId > 0 ? `/dashboard/savings-deposits/accounts?customer_id=${customerId}` : '/dashboard/savings-deposits/accounts');
+  };
 
   const fetchWidgetPreferences = async (authToken: string) => {
     try {
@@ -182,6 +191,41 @@ export default function SavingsCustomerRegistrationPage() {
     fetchCustomers(token);
   }, [token]);
 
+  // While the NIC is typed, check if this person is already a customer (any module).
+  useEffect(() => {
+    const nic = nicPassport.trim();
+    if (!token || nic.length < 5) {
+      setDuplicateCustomer(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await axios.get('/api/customers', {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+          params: { per_page: 10, q: nic },
+        });
+        const rows = Array.isArray(response.data?.data)
+          ? response.data.data
+          : Array.isArray(response.data)
+            ? response.data
+            : [];
+        const match = (rows as CustomerRow[]).find(
+          (row) => String(row.nic_passport || '').trim().toLowerCase() === nic.toLowerCase()
+        );
+        if (!cancelled) setDuplicateCustomer(match || null);
+      } catch {
+        if (!cancelled) setDuplicateCustomer(null);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [nicPassport, token]);
+
   const generateCustomerCode = async () => {
     if (!token) return;
 
@@ -210,6 +254,11 @@ export default function SavingsCustomerRegistrationPage() {
       return;
     }
 
+    if (duplicateCustomer) {
+      setErrorMessage(`This NIC is already registered to ${duplicateCustomer.first_name || ''} ${duplicateCustomer.last_name || ''} (${duplicateCustomer.customer_code || 'no customer no'}). Do not register again — use "Open account for this customer".`);
+      return;
+    }
+
     try {
       setSavingCustomer(true);
       setErrorMessage('');
@@ -235,10 +284,13 @@ export default function SavingsCustomerRegistrationPage() {
       });
 
       const createdCode = String(response.data?.customer_code || customerCode || '').trim();
-      setSuccessMessage(`Customer registered successfully${createdCode ? ` (${createdCode})` : ''}. You can now open account(s).`);
-      if (createdCode) {
-        setCustomerCode(createdCode);
-      }
+      setSuccessMessage(`Customer registered successfully${createdCode ? ` (${createdCode})` : ''}. Next step: open an account.`);
+      setLastRegistered({
+        id: Number(response.data?.id || response.data?.data?.id || 0),
+        name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+      });
+      // Clear the form so the next registration does not reuse this customer number.
+      setCustomerCode('');
       setFirstName('');
       setLastName('');
       setPhone('');
@@ -340,7 +392,7 @@ export default function SavingsCustomerRegistrationPage() {
         <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-amber-300 blur-3xl"></div>
       </div>
 
-      <div className="relative z-10 max-w-5xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
@@ -349,7 +401,7 @@ export default function SavingsCustomerRegistrationPage() {
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
                 <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -424,8 +476,10 @@ export default function SavingsCustomerRegistrationPage() {
           </WidgetCloseGate>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-orange-700">Savings & Deposits</p>
-            <h1 className="text-2xl font-extrabold text-slate-900 mt-1">Register Customer</h1>
-            <p className="text-sm text-slate-600 mt-1">Customer onboarding page before account opening.</p>
+            <h1 className="text-2xl font-extrabold text-slate-900 mt-1">Step 1 · Find or Register Customer</h1>
+            <p className="text-sm text-slate-600 mt-1">
+              Customers are shared with Microfinance, Finance and Mortgages. <span className="font-semibold text-slate-800">Search first</span> — if the person already has a loan, do not register again; click <span className="font-semibold text-slate-800">Open Account</span> next to their name.
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -441,7 +495,20 @@ export default function SavingsCustomerRegistrationPage() {
         ) : null}
 
         {errorMessage && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{errorMessage}</div>}
-        {successMessage && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{successMessage}</div>}
+        {successMessage && (
+          <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 sm:flex-row sm:items-center sm:justify-between">
+            <span>{successMessage}</span>
+            {lastRegistered ? (
+              <button
+                type="button"
+                onClick={() => openAccountFor(lastRegistered.id)}
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                Open account for {lastRegistered.name || 'this customer'} →
+              </button>
+            ) : null}
+          </div>
+        )}
 
         {visibleStatsCards.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -462,80 +529,6 @@ export default function SavingsCustomerRegistrationPage() {
               </div>
             ))}
           </div>
-        ) : null}
-
-        {showRegisterWidget ? (
-        <div className="bg-white/90 rounded-3xl border border-orange-100 p-6 space-y-4 relative">
-          <WidgetCloseGate>
-            <button
-              type="button"
-              onClick={() => void hideWidget(`${widgetPrefix}register_form`)}
-              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm hover:bg-rose-50 hover:text-rose-700"
-              aria-label="Hide register form widget"
-            >
-              ×
-            </button>
-          </WidgetCloseGate>
-          <div className="flex items-center gap-2">
-            <UserPlus className="h-5 w-5 text-orange-700" />
-            <h2 className="text-lg font-bold text-slate-900">Register New Customer</h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Customer No</label>
-              <div className="flex gap-2">
-                <input value={customerCode} onChange={(e) => setCustomerCode(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" placeholder="Auto or manual" />
-                <button type="button" onClick={generateCustomerCode} className="px-3 py-2 rounded-lg border border-orange-200 bg-orange-50 text-xs font-semibold text-orange-800">Generate</button>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Phone *</label>
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">First Name *</label>
-              <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Last Name *</label>
-              <input value={lastName} onChange={(e) => setLastName(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">NIC / Passport *</label>
-              <input value={nicPassport} onChange={(e) => setNicPassport(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Date of Birth *</label>
-              <input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Gender *</label>
-              <select value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900">
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Employment Type</label>
-              <select value={employmentType} onChange={(e) => setEmploymentType(e.target.value as 'salaried' | 'self_employed' | 'business')} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900">
-                <option value="salaried">Salaried</option>
-                <option value="self_employed">Self Employed</option>
-                <option value="business">Business</option>
-              </select>
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Permanent Address *</label>
-              <input value={permanentAddress} onChange={(e) => setPermanentAddress(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
-            </div>
-          </div>
-
-          <button type="button" disabled={savingCustomer} onClick={registerCustomer} className="px-4 py-2 rounded-lg bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white text-sm font-semibold disabled:opacity-60 inline-flex items-center gap-2">
-            <UserPlus className="h-4 w-4" />
-            {savingCustomer ? 'Registering...' : 'Register Customer'}
-          </button>
-        </div>
         ) : null}
 
         {showFindWidget ? (
@@ -607,7 +600,9 @@ export default function SavingsCustomerRegistrationPage() {
           </div>
 
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <p className="text-xs text-slate-500">Use filters to quickly find customer profiles.</p>
+            <p className="text-xs text-slate-500">
+              Type a name, customer no, phone or NIC. Found the person? Click <span className="font-semibold">Open Account</span>. Not found? Register them below.
+            </p>
             <div className="flex items-center gap-2">
               <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Sort</label>
               <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'newest' | 'name' | 'customer_code')} className="rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900">
@@ -621,7 +616,7 @@ export default function SavingsCustomerRegistrationPage() {
           {loadingCustomers ? (
             <div className="py-8 text-sm text-slate-500">Loading customers...</div>
           ) : filteredCustomers.length === 0 ? (
-            <div className="py-8 text-sm text-slate-500">No customers found with selected filters.</div>
+            <div className="py-8 text-sm text-slate-500">No customer found. If this is a new person, register them in the form below.</div>
           ) : visibleTableColumns.length === 0 ? (
             <div className="py-8 text-sm text-amber-800">All table columns are hidden. Restore hidden widgets from dashboard.</div>
           ) : (
@@ -648,6 +643,7 @@ export default function SavingsCustomerRegistrationPage() {
                         </WidgetCloseGate>
                       </th>
                     ))}
+                    <th className="py-2 pr-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -674,14 +670,115 @@ export default function SavingsCustomerRegistrationPage() {
                         }
                         return <td key={column.key} className="py-2 pr-3 capitalize">{row.status || '-'}</td>;
                       })}
+                      <td className="py-2 pr-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openAccountFor(row.id)}
+                          className="whitespace-nowrap rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-800 hover:bg-orange-100"
+                        >
+                          Open Account
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              {filteredCustomers.length > 300 ? (
+                <p className="pt-3 text-xs text-amber-700">
+                  Showing the first 300 of {filteredCustomers.length} customers. Type more of the name, phone or NIC to narrow the list.
+                </p>
+              ) : null}
             </div>
           )}
         </div>
         ) : null}
+        {showRegisterWidget ? (
+        <div className="bg-white/90 rounded-3xl border border-orange-100 p-6 space-y-4 relative">
+          <WidgetCloseGate>
+            <button
+              type="button"
+              onClick={() => void hideWidget(`${widgetPrefix}register_form`)}
+              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+              aria-label="Hide register form widget"
+            >
+              ×
+            </button>
+          </WidgetCloseGate>
+          <div className="flex items-center gap-2">
+            <UserPlus className="h-5 w-5 text-orange-700" />
+            <h2 className="text-lg font-bold text-slate-900">Register New Customer</h2>
+            <span className="text-xs text-slate-500">— only if the person was not found above</span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Customer No</label>
+              <div className="flex gap-2">
+                <input value={customerCode} onChange={(e) => setCustomerCode(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" placeholder="Auto or manual" />
+                <button type="button" onClick={generateCustomerCode} className="px-3 py-2 rounded-lg border border-orange-200 bg-orange-50 text-xs font-semibold text-orange-800">Generate</button>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Phone *</label>
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">First Name *</label>
+              <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Last Name *</label>
+              <input value={lastName} onChange={(e) => setLastName(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">NIC / Passport *</label>
+              <input value={nicPassport} onChange={(e) => setNicPassport(e.target.value)} className={`w-full rounded-xl border bg-white px-3 py-2 text-sm text-slate-900 ${duplicateCustomer ? 'border-rose-300' : 'border-orange-100'}`} />
+              {duplicateCustomer ? (
+                <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                  <p className="font-semibold">Already registered: {duplicateCustomer.first_name} {duplicateCustomer.last_name} ({duplicateCustomer.customer_code || 'no customer no'})</p>
+                  <button
+                    type="button"
+                    onClick={() => openAccountFor(duplicateCustomer.id)}
+                    className="mt-1.5 rounded-md bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-700"
+                  >
+                    Open account for this customer →
+                  </button>
+                </div>
+              ) : null}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Date of Birth *</label>
+              <input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Gender *</label>
+              <select value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female' | 'other')} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Employment Type</label>
+              <select value={employmentType} onChange={(e) => setEmploymentType(e.target.value as 'salaried' | 'self_employed' | 'business')} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900">
+                <option value="salaried">Salaried</option>
+                <option value="self_employed">Self Employed</option>
+                <option value="business">Business</option>
+              </select>
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Permanent Address *</label>
+              <input value={permanentAddress} onChange={(e) => setPermanentAddress(e.target.value)} className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm text-slate-900" />
+            </div>
+          </div>
+
+          <button type="button" disabled={savingCustomer} onClick={registerCustomer} className="px-4 py-2 rounded-lg bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white text-sm font-semibold disabled:opacity-60 inline-flex items-center gap-2">
+            <UserPlus className="h-4 w-4" />
+            {savingCustomer ? 'Registering...' : 'Register Customer'}
+          </button>
+        </div>
+        ) : null}
+
       </div>
     </div>
   );

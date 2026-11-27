@@ -1796,7 +1796,7 @@ class AccountingReportsController extends Controller
             ->selectRaw('ROUND(COALESCE(loans.loan_amount, 0), 2) as loan_amount')
             ->selectRaw('ROUND(COALESCE(loans.refundable_amount, 0), 2) as refundable_amount')
             ->selectRaw('ROUND(COALESCE(col.collected_amount, 0), 2) as collected_amount')
-            ->selectRaw('ROUND(GREATEST(COALESCE(loans.loan_balance, 0), GREATEST(COALESCE(loans.refundable_amount, 0) - COALESCE(col.collected_amount, 0), 0), 0), 2) as pending_amount')
+            ->selectRaw('ROUND(CASE WHEN LOWER(COALESCE(loans.status, "")) IN ("released", "completed") THEN 0 ELSE GREATEST(COALESCE(loans.refundable_amount, 0) - COALESCE(col.collected_amount, 0), 0) END, 2) as pending_amount')
             ->selectRaw('DATE_FORMAT(loans.due_date, "%Y-%m-%d") as due_date')
             ->havingRaw('pending_amount > 0.009')
             ->orderByDesc('pending_amount')
@@ -1841,7 +1841,19 @@ class AccountingReportsController extends Controller
         ]);
     }
 
+    /** Customers who still owe and have NOT paid today (daily follow-up list). */
     public function notPaidCustomersReport(Request $request): JsonResponse
+    {
+        return $this->customerBalanceReport($request, true);
+    }
+
+    /** Every customer who still owes money, whether or not they paid today. */
+    public function outstandingCustomersReport(Request $request): JsonResponse
+    {
+        return $this->customerBalanceReport($request, false);
+    }
+
+    private function customerBalanceReport(Request $request, bool $excludePaidToday): JsonResponse
     {
         $validated = $request->validate([
             'branch_id' => ['nullable', 'integer', 'exists:companies,id'],
@@ -1875,7 +1887,8 @@ class AccountingReportsController extends Controller
         $loanScopeFilter = strtolower(trim((string) ($validated['loan_scope'] ?? 'all')));
         $officerFilter = strtolower(trim((string) ($validated['officer'] ?? '')));
         $search = strtolower(trim((string) ($validated['q'] ?? '')));
-        $today = Carbon::today()->toDateString();
+        // Business date (Sri Lanka); the server runs in UTC.
+        $today = Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString();
 
         $collectionSums = DB::table('mf_loan_collections')
             ->whereNull('deleted_at')
@@ -1910,14 +1923,15 @@ class AccountingReportsController extends Controller
             ->selectRaw('ROUND(COALESCE(loans.refundable_amount, 0), 2) as refundable_amount')
             ->selectRaw('ROUND(COALESCE(col.collected_amount, 0), 2) as collected_amount')
             ->selectRaw('ROUND(COALESCE(today_col.paid_today_amount, 0), 2) as paid_today_amount')
-            ->selectRaw('ROUND(GREATEST(COALESCE(loans.loan_balance, 0), GREATEST(COALESCE(loans.refundable_amount, 0) - COALESCE(col.collected_amount, 0), 0), 0), 2) as outstanding_amount')
-            ->selectRaw('ROUND(GREATEST(COALESCE(loans.arrears_balance, 0), 0), 2) as arrears_amount')
+            ->selectRaw('ROUND(CASE WHEN LOWER(COALESCE(loans.status, "")) IN ("released", "completed") THEN 0 ELSE GREATEST(COALESCE(loans.refundable_amount, 0) - COALESCE(col.collected_amount, 0), 0) END, 2) as outstanding_amount')
+            // Arrears can never be more than what the customer still owes.
+            ->selectRaw('ROUND(LEAST(GREATEST(COALESCE(loans.arrears_balance, 0), 0), CASE WHEN LOWER(COALESCE(loans.status, "")) IN ("released", "completed") THEN 0 ELSE GREATEST(COALESCE(loans.refundable_amount, 0) - COALESCE(col.collected_amount, 0), 0) END), 2) as arrears_amount')
             ->selectRaw('DATE_FORMAT(loans.due_date, "%Y-%m-%d") as due_date')
             ->selectRaw('DATE_FORMAT(loans.next_payment_date, "%Y-%m-%d") as next_payment_date');
 
         $rows = $base
             ->havingRaw('outstanding_amount > 0.009')
-            ->havingRaw('paid_today_amount <= 0.009')
+            ->when($excludePaidToday, fn ($query) => $query->havingRaw('paid_today_amount <= 0.009'))
             ->when($officerFilter !== '', fn ($query) => $query->whereRaw('LOWER(COALESCE(loans.field_officer, "")) = ?', [$officerFilter]))
             ->when($search !== '', function ($query) use ($search) {
                 $like = '%' . $search . '%';

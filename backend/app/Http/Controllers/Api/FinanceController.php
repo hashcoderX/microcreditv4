@@ -57,8 +57,137 @@ class FinanceController extends Controller
         14 => 'Grant',
     ];
 
+    /**
+     * Fields that decide what the customer pays. Locked once a loan has a payment.
+     */
+    private const FINANCE_MONEY_TERM_FIELDS = [
+        'product_type',
+        'amount',
+        'down_payment',
+        'interest_rate',
+        'interest_type',
+        'tenure_months',
+        'installment_frequency',
+        'manual_installment_amount',
+        'installment_amount',
+        'start_date',
+        'next_due_date',
+        'repayment_plan',
+    ];
+
     public function __construct(private readonly SpeedDraftCalculator $speedDraftCalculator)
     {
+    }
+
+    /**
+     * Money terms the edit request tries to change on a loan that already has payments.
+     * Only real changes count: the edit form always sends every field, so same values are fine.
+     *
+     * @return array<int, string> human labels of changed terms
+     */
+    private function detectFinanceMoneyTermChanges(Finance $finance, array $validated): array
+    {
+        $changed = [];
+        $isSpeedDraft = self::isDraftLoanProductType((string) ($finance->product_type ?? ''));
+        $moneyDiffers = static fn ($a, $b): bool => abs(round((float) $a, 2) - round((float) $b, 2)) > 0.009;
+        $dateText = static function ($value): ?string {
+            $raw = trim((string) ($value ?? ''));
+            if ($raw === '') {
+                return null;
+            }
+            try {
+                return Carbon::parse($raw)->toDateString();
+            } catch (\Throwable) {
+                return $raw;
+            }
+        };
+
+        if (array_key_exists('product_type', $validated)
+            && trim((string) ($validated['product_type'] ?? '')) !== ''
+            && strtolower(trim((string) $validated['product_type'])) !== strtolower(trim((string) ($finance->product_type ?? '')))) {
+            $changed[] = 'product';
+        }
+
+        if (array_key_exists('amount', $validated) && $moneyDiffers($validated['amount'], $finance->amount)) {
+            $changed[] = 'amount';
+        }
+
+        if (array_key_exists('down_payment', $validated) && $moneyDiffers($validated['down_payment'] ?? 0, $finance->down_payment ?? 0)) {
+            $changed[] = 'down payment';
+        }
+
+        if (array_key_exists('interest_rate', $validated)
+            && abs(round((float) $validated['interest_rate'], 4) - round((float) ($finance->interest_rate ?? 0), 4)) > 0.00001) {
+            $changed[] = 'interest rate';
+        }
+
+        if (array_key_exists('interest_type', $validated)
+            && !empty($validated['interest_type'])
+            && strtolower((string) $validated['interest_type']) !== strtolower((string) ($finance->interest_type ?? 'fixed'))) {
+            $changed[] = 'interest type';
+        }
+
+        if (array_key_exists('tenure_months', $validated) && (int) $validated['tenure_months'] !== (int) ($finance->tenure_months ?? 0)) {
+            $changed[] = 'tenure';
+        }
+
+        // Speed Draft is always monthly on the server, whatever the form shows.
+        if (!$isSpeedDraft
+            && array_key_exists('installment_frequency', $validated)
+            && !empty($validated['installment_frequency'])
+            && strtolower((string) $validated['installment_frequency']) !== strtolower((string) ($finance->installment_frequency ?? 'monthly'))) {
+            $changed[] = 'installment frequency';
+        }
+
+        foreach (['manual_installment_amount', 'installment_amount'] as $installmentField) {
+            if (array_key_exists($installmentField, $validated)
+                && $validated[$installmentField] !== null
+                && (float) $validated[$installmentField] > 0
+                && $moneyDiffers($validated[$installmentField], $finance->installment_amount ?? 0)) {
+                $changed[] = 'installment amount';
+                break;
+            }
+        }
+
+        if (array_key_exists('start_date', $validated)
+            && $dateText($validated['start_date']) !== null
+            && $dateText($validated['start_date']) !== $dateText($finance->start_date)) {
+            $changed[] = 'start date';
+        }
+
+        if (array_key_exists('next_due_date', $validated)
+            && $dateText($validated['next_due_date']) !== null
+            && $dateText($validated['next_due_date']) !== $dateText($finance->due_date)) {
+            $changed[] = 'next due date';
+        }
+
+        if (array_key_exists('repayment_plan', $validated) && is_array($validated['repayment_plan'])) {
+            $incoming = $validated['repayment_plan'];
+            $current = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
+
+            if (array_key_exists('installments', $incoming)) {
+                $incomingRows = array_map(
+                    static fn ($row) => [$row['payment_date'], round((float) $row['amount'], 2)],
+                    $this->extractInstallmentPlanRows($incoming)
+                );
+                $currentRows = array_map(
+                    static fn ($row) => [$row['payment_date'], round((float) $row['amount'], 2)],
+                    $this->extractInstallmentPlanRows($current)
+                );
+                if ($incomingRows !== $currentRows) {
+                    $changed[] = 'repayment schedule';
+                }
+            }
+
+            if (array_key_exists('grace_period_days', $incoming)
+                && (int) ($incoming['grace_period_days'] ?? 0) !== (int) ($current['grace_period_days'] ?? 0)) {
+                $changed[] = 'grace days';
+            }
+            // Penalty scheme is not compared: the form auto-selects a scheme when the loan has none.
+            // For a loan with payments the whole repayment_plan from the form is ignored anyway.
+        }
+
+        return array_values(array_unique($changed));
     }
 
     /**
@@ -329,6 +458,16 @@ class FinanceController extends Controller
             || $this->userMatchesRoleKeyword($user, 'branch manager');
     }
 
+    /**
+     * Deleting a payment changes the customer's balance, arrears and payment split, so only the
+     * roles that may change loan terms can do it (finance manager, loan approver, branch manager,
+     * admins / privileged approvers).
+     */
+    private function canDeleteFinancePayment(?User $user): bool
+    {
+        return $this->canEditFinanceTerms($user);
+    }
+
     private function canUserHandleFinanceStep(?User $user, int $step, string $action): bool
     {
         if ($this->hasPrivilegedFinanceApprovalAccess($user)) {
@@ -558,6 +697,7 @@ class FinanceController extends Controller
             'can_final_approve' => $canFinalApprove,
             'can_direct_approve' => $canDirectApprove,
             'can_edit_terms' => $canEditTerms,
+            'can_delete_payment' => $this->canDeleteFinancePayment($viewer),
             'allowed_configured_steps' => $this->allowedConfiguredFinanceSteps($viewer),
         ]);
 
@@ -940,6 +1080,26 @@ class FinanceController extends Controller
 
         $finance = $this->resolveFinanceOrFail($request, $id);
 
+        // Arrears and penalty are worked out by the system from the schedule and payments.
+        // The edit form must not overwrite them with whatever is on screen.
+        unset($validated['arrears'], $validated['penalty']);
+
+        $hasPayments = FinanceCollection::query()->where('finance_id', $finance->id)->exists();
+        if ($hasPayments) {
+            $changedMoneyTerms = $this->detectFinanceMoneyTermChanges($finance, $validated);
+            if (!empty($changedMoneyTerms)) {
+                return response()->json([
+                    'message' => 'This loan already has payments. Money terms cannot be changed: ' . implode(', ', $changedMoneyTerms) . '. You can still edit vehicle, guarantor, officer and other details.',
+                    'blocked_fields' => $changedMoneyTerms,
+                ], 422);
+            }
+
+            // Nothing changed in the money terms: keep the stored values exactly as they are.
+            foreach (self::FINANCE_MONEY_TERM_FIELDS as $moneyField) {
+                unset($validated[$moneyField]);
+            }
+        }
+
         if (array_key_exists('responsible_officer_employee_id', $validated) && (int) ($validated['responsible_officer_employee_id'] ?? 0) > 0) {
             $officer = Employee::query()->find((int) $validated['responsible_officer_employee_id']);
             if (!$officer) {
@@ -983,24 +1143,12 @@ class FinanceController extends Controller
             $finance->setAttribute('interest_rate', round((float) $validated['interest_rate'], 4));
         }
 
-        if (array_key_exists('arrears', $validated)) {
-            $finance->setAttribute('arrears', number_format((float) ($validated['arrears'] ?? 0), 2, '.', ''));
-        }
-
-        if (array_key_exists('penalty', $validated)) {
-            $finance->setAttribute('penalty', number_format((float) ($validated['penalty'] ?? 0), 2, '.', ''));
-        }
-
         if (array_key_exists('tenure_months', $validated)) {
             $finance->tenure_months = (int) $validated['tenure_months'];
         }
 
         if (array_key_exists('installment_frequency', $validated)) {
             $finance->installment_frequency = (string) $validated['installment_frequency'];
-        }
-
-        if (array_key_exists('installment_amount', $validated)) {
-            $finance->installment_amount = round((float) $validated['installment_amount'], 2);
         }
 
         if (array_key_exists('responsible_officer_employee_id', $validated)) {
@@ -1055,164 +1203,155 @@ class FinanceController extends Controller
             $finance->setAttribute('other_charges', number_format((float) ($validated['other_charges'] ?? 0), 2, '.', ''));
         }
 
-        $amount = array_key_exists('amount', $validated)
-            ? (float) $validated['amount']
-            : (float) ($finance->amount ?? 0);
-        $downPayment = array_key_exists('down_payment', $validated)
-            ? (float) ($validated['down_payment'] ?? 0)
-            : (float) ($finance->down_payment ?? 0);
+        $planRows = $this->extractInstallmentPlanRows($repaymentPlan);
 
-        if ($amount <= 0) {
-            return response()->json([
-                'message' => 'Asset or loan amount must be greater than zero.',
-            ], 422);
-        }
-
-        $financedAmount = round(max($amount - $downPayment, 0), 2);
-
-        $annualRate = ((float) ($finance->interest_rate ?? 0)) / 100;
-        $tenureMonths = max(1, (int) ($finance->tenure_months ?? 1));
-        $frequency = (string) ($finance->installment_frequency ?? 'monthly');
-        $interestType = (string) ($finance->interest_type ?? 'fixed');
-
-        $installmentsPerYear = match (strtolower($frequency)) {
-            'daily' => 365,
-            'weekly' => 52,
-            'quarterly' => 4,
-            'yearly' => 1,
-            default => 12,
-        };
-
-        $years = $tenureMonths / 12;
-        $installmentCount = max(1, (int) round($years * $installmentsPerYear));
-        $periodRate = $installmentsPerYear > 0 ? $annualRate / $installmentsPerYear : 0.0;
-
-        if ($interestType === 'reducing' && $periodRate > 0) {
-            $pow = pow(1 + $periodRate, $installmentCount);
-            $calculatedInstallment = $financedAmount * $periodRate * $pow / ($pow - 1);
+        if ($hasPayments) {
+            // Loan already has payments: money terms are locked (checked above). Save only the
+            // other details and leave balance, due date and schedule exactly as they are.
+            $finance->save();
         } else {
-            $totalInterest = $financedAmount * $annualRate * $years;
-            $calculatedInstallment = ($financedAmount + $totalInterest) / $installmentCount;
-        }
+            $amount = array_key_exists('amount', $validated)
+                ? (float) $validated['amount']
+                : (float) ($finance->amount ?? 0);
+            $downPayment = array_key_exists('down_payment', $validated)
+                ? (float) ($validated['down_payment'] ?? 0)
+                : (float) ($finance->down_payment ?? 0);
 
-        $installmentAmount = round($calculatedInstallment, 2);
-        if (array_key_exists('manual_installment_amount', $validated) && (float) ($validated['manual_installment_amount'] ?? 0) > 0) {
-            $installmentAmount = round((float) $validated['manual_installment_amount'], 2);
-        }
-        if (array_key_exists('installment_amount', $validated) && (float) ($validated['installment_amount'] ?? 0) > 0) {
-            $installmentAmount = round((float) $validated['installment_amount'], 2);
-        }
-
-        if (array_key_exists('repayment_plan', $validated)) {
-            $incomingRepaymentPlan = is_array($validated['repayment_plan']) ? $validated['repayment_plan'] : [];
-            $candidatePlanRows = $this->extractInstallmentPlanRows($incomingRepaymentPlan);
-            if (
-                array_key_exists('installments', $incomingRepaymentPlan)
-                && !empty($incomingRepaymentPlan['installments'])
-                && empty($candidatePlanRows)
-            ) {
+            if ($amount <= 0) {
                 return response()->json([
-                    'message' => 'Provided schedule is invalid. Please include valid installment date and amount rows.',
+                    'message' => 'Asset or loan amount must be greater than zero.',
                 ], 422);
             }
 
-            $repaymentPlan = [
-                ...$repaymentPlan,
-                ...$incomingRepaymentPlan,
-            ];
+            $financedAmount = round(max($amount - $downPayment, 0), 2);
 
-            if (array_key_exists('installments', $incomingRepaymentPlan)) {
-                $repaymentPlan['installments'] = $candidatePlanRows;
+            $annualRate = ((float) ($finance->interest_rate ?? 0)) / 100;
+            $tenureMonths = max(1, (int) ($finance->tenure_months ?? 1));
+            $frequency = (string) ($finance->installment_frequency ?? 'monthly');
+            $interestType = (string) ($finance->interest_type ?? 'fixed');
+
+            $installmentsPerYear = match (strtolower($frequency)) {
+                'daily' => 365,
+                'weekly' => 52,
+                'quarterly' => 4,
+                'yearly' => 1,
+                default => 12,
+            };
+
+            $years = $tenureMonths / 12;
+            $installmentCount = max(1, (int) round($years * $installmentsPerYear));
+            $periodRate = $installmentsPerYear > 0 ? $annualRate / $installmentsPerYear : 0.0;
+
+            if ($interestType === 'reducing' && $periodRate > 0) {
+                $pow = pow(1 + $periodRate, $installmentCount);
+                $calculatedInstallment = $financedAmount * $periodRate * $pow / ($pow - 1);
+            } else {
+                $totalInterest = $financedAmount * $annualRate * $years;
+                $calculatedInstallment = ($financedAmount + $totalInterest) / $installmentCount;
             }
 
-            if (!empty($candidatePlanRows)) {
+            // Server formula decides the installment; a different amount only comes from a full manual schedule.
+            $installmentAmount = round($calculatedInstallment, 2);
+
+            if (array_key_exists('repayment_plan', $validated)) {
+                $incomingRepaymentPlan = is_array($validated['repayment_plan']) ? $validated['repayment_plan'] : [];
+                $candidatePlanRows = $this->extractInstallmentPlanRows($incomingRepaymentPlan);
+                $isDraftProduct = self::isDraftLoanProductType((string) ($finance->product_type ?? ''));
+                $scheduleError = $this->validateFinanceSchedule(
+                    $incomingRepaymentPlan,
+                    $candidatePlanRows,
+                    $isDraftProduct ? 0.0 : $financedAmount,
+                    $finance->start_date ? Carbon::parse((string) $finance->start_date)->toDateString() : null
+                );
+                if ($scheduleError !== null) {
+                    return response()->json(['message' => $scheduleError], 422);
+                }
+
+                $repaymentPlan = [
+                    ...$repaymentPlan,
+                    ...$incomingRepaymentPlan,
+                ];
+
+                if (array_key_exists('installments', $incomingRepaymentPlan)) {
+                    $repaymentPlan['installments'] = $candidatePlanRows;
+                }
+
+                $repaymentPlan = $this->normalizeFinanceRepaymentPenaltyScheme($repaymentPlan);
+                $finance->penalty_scheme = isset($repaymentPlan['penalty_scheme'])
+                    ? (string) $repaymentPlan['penalty_scheme']
+                    : null;
+            }
+
+            if (array_key_exists('next_due_date', $validated) && !empty($validated['next_due_date'])) {
+                // Remember the first due date staff chose, so later arrears checks start from it.
+                $repaymentPlan['first_due_date'] = Carbon::parse((string) $validated['next_due_date'])->toDateString();
+            }
+
+            $repaymentPlan['approval_workflow'] = $this->normalizeFinanceApprovalWorkflowState($repaymentPlan['approval_workflow'] ?? $workflow);
+
+            $planRows = $this->extractInstallmentPlanRows($repaymentPlan);
+            $startDate = $finance->start_date ? Carbon::parse((string) $finance->start_date) : $this->businessToday();
+
+            if (!empty($planRows)) {
+                // No payments yet, so the schedule starts at row 1.
+                $installmentAmount = round((float) ($planRows[0]['amount'] ?? $installmentAmount), 2);
                 $repaymentPlan['next_installment_index'] = 0;
-                $repaymentPlan['total_planned_amount'] = round(array_sum(array_map(static fn ($row) => (float) $row['amount'], $candidatePlanRows)), 2);
+                $repaymentPlan['total_planned_amount'] = round(array_sum(array_map(static fn ($row) => (float) $row['amount'], $planRows)), 2);
             }
 
-            $repaymentPlan = $this->normalizeFinanceRepaymentPenaltyScheme($repaymentPlan);
-            $finance->penalty_scheme = isset($repaymentPlan['penalty_scheme'])
-                ? (string) $repaymentPlan['penalty_scheme']
-                : null;
-        }
-
-        $repaymentPlan['approval_workflow'] = $this->normalizeFinanceApprovalWorkflowState($repaymentPlan['approval_workflow'] ?? $workflow);
-
-        $planRows = $this->extractInstallmentPlanRows($repaymentPlan);
-        $startDate = $finance->start_date ? Carbon::parse((string) $finance->start_date) : Carbon::today();
-
-        if (!empty($planRows)) {
-            $installmentAmount = round((float) ($planRows[0]['amount'] ?? $installmentAmount), 2);
-        }
-
-        $isSpeedDraft = self::isDraftLoanProductType((string) ($finance->product_type ?? ''));
-        if ($isSpeedDraft) {
-            $installmentAmount = round($financedAmount * ($annualRate / 12), 2);
-            $finance->installment_frequency = 'monthly';
-            $frequency = 'monthly';
-        }
-
-        $finance->installment_amount = $installmentAmount;
-
-        if (!empty($planRows)) {
-            $nextInstallmentIndex = max(0, (int) ($repaymentPlan['next_installment_index'] ?? 0));
-            if ($nextInstallmentIndex >= count($planRows)) {
-                $nextInstallmentIndex = count($planRows) - 1;
+            $isSpeedDraft = self::isDraftLoanProductType((string) ($finance->product_type ?? ''));
+            if ($isSpeedDraft) {
+                $installmentAmount = round($financedAmount * ($annualRate / 12), 2);
+                $finance->installment_frequency = 'monthly';
             }
-            $nextInstallmentIndex = max(0, $nextInstallmentIndex);
 
-            $nextPlanRow = $planRows[$nextInstallmentIndex] ?? $planRows[0];
-            $dueDate = Carbon::parse((string) ($nextPlanRow['payment_date'] ?? $startDate->toDateString()));
-            $dueAmount = round((float) ($nextPlanRow['amount'] ?? $finance->installment_amount), 2);
-            $repaymentPlan['next_installment_index'] = $nextInstallmentIndex;
-            $repaymentPlan['total_planned_amount'] = round(array_sum(array_map(static fn ($row) => (float) $row['amount'], $planRows)), 2);
-        } else {
-            $dueDate = $this->computeNextDueDate($startDate, (string) $finance->installment_frequency);
-            $dueAmount = round((float) $finance->installment_amount, 2);
+            $finance->installment_amount = $installmentAmount;
+            $finance->forceFill([
+                'amount' => number_format($amount, 2, '.', ''),
+                'down_payment' => number_format($downPayment, 2, '.', ''),
+                'financed_amount' => number_format($financedAmount, 2, '.', ''),
+                'repayment_plan' => !empty($repaymentPlan) ? $repaymentPlan : null,
+            ]);
+
+            $dueAmount = !empty($planRows)
+                ? round((float) ($planRows[0]['amount'] ?? $finance->installment_amount), 2)
+                : round((float) $finance->installment_amount, 2);
+
+            $dueDate = array_key_exists('next_due_date', $validated) && !empty($validated['next_due_date'])
+                ? Carbon::parse((string) $validated['next_due_date'])
+                : $this->resolveFinanceFirstDueDate($finance);
+
+            // Same contract total as approval uses (initializeApprovalTrackingFields):
+            // Speed Draft = draft amount, leasing = schedule total or formula total.
+            $totalPayable = $isSpeedDraft
+                ? round($financedAmount, 2)
+                : $this->computeTotalPayableAmount($finance);
+
+            $totalPaid = round((float) ($finance->total_paid_amount ?? 0), 2);
+            $balanceAmount = round(max($totalPayable - $totalPaid, 0), 2);
+
+            $dueCapitalAmount = $isSpeedDraft ? 0.00 : $this->computeDueCapitalAmount($finance);
+            $dueInterestAmount = $isSpeedDraft
+                ? $dueAmount
+                : $this->financeNextDueInterest($finance, $financedAmount, $periodRate);
+            $financeEndDate = (clone $startDate)->addMonthsNoOverflow((int) $finance->tenure_months);
+
+            $finance->forceFill([
+                'refund_amount' => number_format($totalPayable, 2, '.', ''),
+                'balance_amount' => number_format($balanceAmount, 2, '.', ''),
+                'due_date' => $dueDate,
+                'next_collection_date' => $dueDate,
+                'due_amount' => number_format($dueAmount, 2, '.', ''),
+                'due_capital_amount' => number_format($dueCapitalAmount, 2, '.', ''),
+                'due_interest_amount' => number_format($dueInterestAmount, 2, '.', ''),
+                'finance_end_date' => $financeEndDate,
+                'repayment_plan' => !empty($repaymentPlan) ? $repaymentPlan : null,
+            ]);
+            $finance->save();
+
+            // Active loan without payments: bring arrears and next due date up to today.
+            $this->applyAutomaticFinanceArrearsAccrual($finance);
         }
-
-        if (array_key_exists('next_due_date', $validated) && !empty($validated['next_due_date'])) {
-            $dueDate = Carbon::parse((string) $validated['next_due_date']);
-        }
-
-        $installmentsPerYear = match (strtolower((string) $finance->installment_frequency)) {
-            'daily' => 365,
-            'weekly' => 52,
-            'quarterly' => 4,
-            'yearly' => 1,
-            default => 12,
-        };
-        $years = ((int) $finance->tenure_months) / 12;
-        $installmentCount = max(1, (int) round($years * $installmentsPerYear));
-
-        $totalPayable = !empty($planRows)
-            ? round(array_sum(array_map(static fn ($row) => (float) $row['amount'], $planRows)), 2)
-            : round((float) $finance->installment_amount * $installmentCount, 2);
-
-        $totalPaid = round((float) ($finance->total_paid_amount ?? 0), 2);
-        $balanceAmount = round(max($totalPayable - $totalPaid, 0), 2);
-
-        $dueCapitalAmount = $isSpeedDraft ? 0.00 : $this->computeDueCapitalAmount($finance);
-        $dueInterestAmount = $isSpeedDraft
-            ? $dueAmount
-            : round(max($dueAmount - $dueCapitalAmount, 0), 2);
-        $financeEndDate = (clone $startDate)->addMonthsNoOverflow((int) $finance->tenure_months);
-
-        $finance->forceFill([
-            'amount' => number_format($amount, 2, '.', ''),
-            'down_payment' => number_format($downPayment, 2, '.', ''),
-            'financed_amount' => number_format($financedAmount, 2, '.', ''),
-            'refund_amount' => number_format($totalPayable, 2, '.', ''),
-            'balance_amount' => number_format($balanceAmount, 2, '.', ''),
-            'due_date' => $dueDate,
-            'next_collection_date' => $dueDate,
-            'due_amount' => number_format($dueAmount, 2, '.', ''),
-            'due_capital_amount' => number_format($dueCapitalAmount, 2, '.', ''),
-            'due_interest_amount' => number_format($dueInterestAmount, 2, '.', ''),
-            'finance_end_date' => $financeEndDate,
-            'repayment_plan' => !empty($repaymentPlan) ? $repaymentPlan : null,
-        ]);
-        $finance->save();
 
         $this->logFinanceWorkflowEvent(
             $finance,
@@ -1268,11 +1407,11 @@ class FinanceController extends Controller
             ], 404);
         }
 
+        // Soft delete only (base prompt rule 6): the loan and its payments get deleted_at and drop
+        // out of every screen and report, but stay in the database for audit and recovery.
+        // Documents, workflow history and the Speed Draft mirror row are kept as they are.
         DB::transaction(function () use ($finance) {
             FinanceCollection::query()->where('finance_id', $finance->id)->delete();
-            FinanceDocument::query()->where('finance_id', $finance->id)->delete();
-            FinanceWorkflowEvent::query()->where('finance_id', $finance->id)->delete();
-            DraftLoan::query()->where('finance_id', $finance->id)->delete();
             $finance->delete();
         });
 
@@ -2404,7 +2543,8 @@ class FinanceController extends Controller
             'installment_frequency' => ['nullable', 'in:daily,weekly,monthly,quarterly,yearly'],
             'manual_installment_amount' => ['nullable', 'numeric', 'min:0.01'],
             'start_date' => ['nullable', 'date'],
-            'status' => ['nullable', 'in:pending_approval,active'],
+            // New finance loans always go through the approval workflow.
+            'status' => ['nullable', 'in:pending_approval'],
             'responsible_officer_employee_id' => ['nullable', 'integer', 'exists:employees,id'],
             'vehicle_details' => ['nullable', 'array'],
             'valuation_details' => ['nullable', 'array'],
@@ -2505,12 +2645,22 @@ class FinanceController extends Controller
             $installment = ($financedAmount + $totalInterest) / $installmentCount;
         }
 
+        // The server formula decides the installment. A different amount is only accepted as part
+        // of a full manual schedule (repayment_plan.installments), which is checked below.
         $installmentAmount = round($installment, 2);
-        if (isset($validated['manual_installment_amount']) && (float) $validated['manual_installment_amount'] > 0) {
-            $installmentAmount = round((float) $validated['manual_installment_amount'], 2);
-        }
 
         $planInstallments = $this->extractInstallmentPlanRows($repaymentPlan);
+        $startDateForSchedule = (string) ($validated['start_date'] ?? $this->businessToday()->toDateString());
+        $scheduleError = $this->validateFinanceSchedule(
+            $repaymentPlan,
+            $planInstallments,
+            self::isDraftLoanProductType((string) ($validated['product_type'] ?? '')) ? 0.0 : $financedAmount,
+            $startDateForSchedule
+        );
+        if ($scheduleError !== null) {
+            return response()->json(['message' => $scheduleError], 422);
+        }
+
         if (!empty($planInstallments)) {
             $installmentAmount = round((float) ($planInstallments[0]['amount'] ?? $installmentAmount), 2);
             $repaymentPlan = [
@@ -2533,8 +2683,8 @@ class FinanceController extends Controller
 
         $effectiveFrequency = $isDraftLoan ? 'monthly' : ($validated['installment_frequency'] ?? 'monthly');
 
-        $result = DB::transaction(function () use ($validated, $user, $customer, $financedAmount, $installmentAmount, $repaymentPlan, $isDraftLoan, $effectiveFrequency, $customerBranchId, $responsibleOfficerId) {
-            $initialStatus = (string) ($validated['status'] ?? 'pending_approval');
+        $result = DB::transaction(function () use ($validated, $user, $customer, $financedAmount, $installmentAmount, $repaymentPlan, $isDraftLoan, $effectiveFrequency, $customerBranchId, $responsibleOfficerId, $startDateForSchedule) {
+            $initialStatus = 'pending_approval';
             $branchManagerUserId = $this->resolveBranchManagerUserId($customerBranchId);
 
             $finance = Finance::create([
@@ -2570,7 +2720,7 @@ class FinanceController extends Controller
                     ? (string) $repaymentPlan['penalty_scheme']
                     : null,
                 'status' => $initialStatus,
-                'start_date' => $validated['start_date'] ?? now()->toDateString(),
+                'start_date' => $startDateForSchedule,
                 'branch_manager_user_id' => $branchManagerUserId,
                 'responsible_officer_employee_id' => $responsibleOfficerId > 0 ? $responsibleOfficerId : null,
                 'created_by' => $user?->id,
@@ -3837,11 +3987,9 @@ class FinanceController extends Controller
 
         $startDate = $finance->start_date
             ? Carbon::parse($finance->start_date)
-            : Carbon::today();
+            : $this->businessToday();
 
-        $dueDate = $planFirst && !empty($planFirst['payment_date'])
-            ? Carbon::parse((string) $planFirst['payment_date'])
-            : $this->computeNextDueDate($startDate, $isSpeedDraft ? 'monthly' : (string) $finance->installment_frequency);
+        $dueDate = $this->resolveFinanceFirstDueDate($finance);
         $financeEndDate = (clone $startDate)->addMonthsNoOverflow((int) $finance->tenure_months);
 
         $annualRate = ((float) $finance->interest_rate) / 100;
@@ -3856,7 +4004,7 @@ class FinanceController extends Controller
             };
 
         $periodRate = $installmentsPerYear > 0 ? $annualRate / $installmentsPerYear : 0.0;
-        $dueInterestAmount = round(((float) $finance->financed_amount) * $periodRate, 2);
+        $dueInterestAmount = $this->financeNextDueInterest($finance, (float) $finance->financed_amount, $periodRate);
         $dueCapitalAmount = $isSpeedDraft ? 0.0 : $this->computeDueCapitalAmount($finance);
 
         $totalPayable = $this->computeTotalPayableAmount($finance);
@@ -4000,12 +4148,363 @@ class FinanceController extends Controller
 
     private function computeDueCapitalAmount(Finance $finance): float
     {
-        $tenureMonths = (int) $finance->tenure_months;
-        if ($tenureMonths <= 0) {
+        if ((int) $finance->tenure_months <= 0) {
             return 0.0;
         }
 
-        return round(((float) $finance->financed_amount) / $tenureMonths, 2);
+        // Capital per installment = financed / number of installments (not months),
+        // so weekly / daily loans get the right figure.
+        return round(((float) $finance->financed_amount) / $this->financeInstallmentCount($finance), 2);
+    }
+
+    /**
+     * Business "today" (Asia/Colombo) as a start-of-day Carbon. The server runs in UTC.
+     */
+    private function businessToday(): Carbon
+    {
+        return Carbon::parse(
+            Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString()
+        )->startOfDay();
+    }
+
+    private function financeInstallmentCount(Finance $finance): int
+    {
+        $planRows = $this->extractInstallmentPlanRows($finance->repayment_plan);
+
+        return !empty($planRows) ? count($planRows) : $this->computeInstallmentCount($finance);
+    }
+
+    /**
+     * Fixed (flat) rate leasing = every non Speed Draft loan that is not "reducing".
+     */
+    private function isFixedRateFinance(Finance $finance): bool
+    {
+        return !self::isDraftLoanProductType((string) ($finance->product_type ?? ''))
+            && strtolower((string) ($finance->interest_type ?? 'fixed')) !== 'reducing';
+    }
+
+    /**
+     * Fixed interest per installment = (contract total - financed amount) / installments.
+     * Example: 300,000 at 47.4% for 24 months -> (584,400 - 300,000) / 24 = 11,850.
+     */
+    private function fixedInterestPerInstallment(Finance $finance): float
+    {
+        $contractTotal = $this->computeTotalPayableAmount($finance);
+        $totalInterest = max($contractTotal - (float) ($finance->financed_amount ?? 0), 0);
+
+        return round($totalInterest / max($this->financeInstallmentCount($finance), 1), 2);
+    }
+
+    /**
+     * One place that splits a finance payment into interest and capital.
+     * Used by storeCollection() and recalculateFinanceCollectionsState() so both give the same result.
+     *
+     * @return array{interest: float, interest_paid: float, principal_paid: float, new_capital: float, new_arrears: float}
+     */
+    private function calculateFinancePaymentSplit(
+        Finance $finance,
+        float $capital,
+        float $periodRatePercent,
+        float $payment,
+        float $arrears,
+        float $paidInterestInPeriod
+    ): array {
+        if (self::isDraftLoanProductType((string) ($finance->product_type ?? ''))) {
+            return $this->speedDraftCalculator->calculateSpeedDraftMonthlyPaymentWithHistory(
+                $capital,
+                $periodRatePercent,
+                $payment,
+                $paidInterestInPeriod,
+            );
+        }
+
+        if ($this->isFixedRateFinance($finance)) {
+            return $this->speedDraftCalculator->calculateFixedRatePayment(
+                $capital,
+                $this->fixedInterestPerInstallment($finance),
+                $payment,
+            );
+        }
+
+        return $this->speedDraftCalculator->calculateMonthlyPayment(
+            $capital,
+            $periodRatePercent,
+            $payment,
+            $arrears,
+        );
+    }
+
+    /**
+     * Interest shown as "due" for the next installment.
+     */
+    private function financeNextDueInterest(Finance $finance, float $newCapital, float $periodRateDecimal): float
+    {
+        if ($this->isFixedRateFinance($finance)) {
+            return $this->fixedInterestPerInstallment($finance);
+        }
+
+        return round($newCapital * $periodRateDecimal, 2);
+    }
+
+    /**
+     * When a finance loan is finished.
+     * - Speed Draft: capital fully paid.
+     * - Fixed rate: the full contract has been collected (balance 0). Paying capital early does
+     *   not settle the loan, the customer still owes the rest of the contract.
+     * - Reducing: balance 0, or capital and interest arrears fully paid.
+     *
+     * @param array{new_capital: float, new_arrears: float} $calculation
+     */
+    private function isFinancePaidOff(Finance $finance, array $calculation, float $newBalance): bool
+    {
+        if (self::isDraftLoanProductType((string) ($finance->product_type ?? ''))) {
+            return (float) $calculation['new_capital'] <= 0.0 && (float) $calculation['new_arrears'] <= 0.0;
+        }
+
+        if ($newBalance <= 0.009) {
+            return true;
+        }
+
+        if ($this->isFixedRateFinance($finance)) {
+            return false;
+        }
+
+        return (float) $calculation['new_capital'] <= 0.0 && (float) $calculation['new_arrears'] <= 0.0;
+    }
+
+    /**
+     * Server check for a manual repayment schedule sent from the form.
+     * - every row needs a valid date and an amount above 0
+     * - no installment date before the loan start date
+     * - schedule total must be at least the financed amount (capital must come back)
+     *
+     * @param array<int, array{installment_no:int,payment_date:string,amount:float}> $planRows
+     * @return string|null error message, or null when the schedule is fine
+     */
+    private function validateFinanceSchedule(array $repaymentPlan, array $planRows, float $financedAmount, ?string $startDate): ?string
+    {
+        $rawRows = $repaymentPlan['installments'] ?? [];
+        if (!is_array($rawRows) || count($rawRows) === 0) {
+            return null;
+        }
+
+        if (count($planRows) !== count($rawRows)) {
+            return 'Repayment schedule is invalid. Every installment row needs a payment date and an amount above 0.';
+        }
+
+        if ($startDate !== null && trim($startDate) !== '') {
+            $start = Carbon::parse($startDate)->startOfDay();
+            foreach ($planRows as $row) {
+                if (Carbon::parse((string) $row['payment_date'])->startOfDay()->lt($start)) {
+                    return sprintf(
+                        'Installment #%d date %s is before the loan start date %s.',
+                        (int) $row['installment_no'],
+                        (string) $row['payment_date'],
+                        $start->toDateString()
+                    );
+                }
+            }
+        }
+
+        $scheduleTotal = round(array_sum(array_map(static fn ($row) => (float) $row['amount'], $planRows)), 2);
+        if ($financedAmount > 0 && $scheduleTotal + 0.009 < round($financedAmount, 2)) {
+            return sprintf(
+                'Repayment schedule total (%s) is less than the financed amount (%s). The schedule must at least pay back the capital.',
+                number_format($scheduleTotal, 2),
+                number_format($financedAmount, 2)
+            );
+        }
+
+        return null;
+    }
+
+    /**
+     * Schedule arrears can never be more than what the customer still owes.
+     * After the schedule end date (+ grace) the whole remaining balance is overdue.
+     */
+    private function capFinanceArrears(Finance $finance, float $arrears, float $balance, Carbon $asOf): float
+    {
+        $balance = round(max($balance, 0), 2);
+        $repaymentPlan = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
+        $graceDays = max(0, (int) ($repaymentPlan['grace_period_days'] ?? 0));
+        $scheduleEndDate = $this->resolveFinanceScheduleEndDate($finance);
+
+        if ($scheduleEndDate && $asOf->copy()->startOfDay()->gt((clone $scheduleEndDate)->addDays($graceDays))) {
+            return $balance;
+        }
+
+        return round(min(max($arrears, 0), $balance), 2);
+    }
+
+    /**
+     * First installment due date: schedule row 1, then a date staff chose, then start date + one period.
+     */
+    private function resolveFinanceFirstDueDate(Finance $finance): Carbon
+    {
+        $repaymentPlan = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
+        $planRows = $this->extractInstallmentPlanRows($repaymentPlan);
+        if (!empty($planRows)) {
+            return Carbon::parse((string) $planRows[0]['payment_date'])->startOfDay();
+        }
+
+        foreach (['first_due_date', 'first_installment_date'] as $key) {
+            $raw = trim((string) ($repaymentPlan[$key] ?? ''));
+            if ($raw !== '') {
+                try {
+                    return Carbon::parse($raw)->startOfDay();
+                } catch (\Throwable) {
+                    // ignore invalid value and fall back
+                }
+            }
+        }
+
+        $startDate = $finance->start_date
+            ? Carbon::parse((string) $finance->start_date)->startOfDay()
+            : $this->businessToday();
+        $isSpeedDraft = self::isDraftLoanProductType((string) ($finance->product_type ?? ''));
+
+        return $this->computeNextDueDate($startDate, $isSpeedDraft ? 'monthly' : (string) $finance->installment_frequency);
+    }
+
+    /**
+     * Due date that was open right after the given payment (leasing without a manual schedule).
+     * Rule used since the start: next due = payment date + one period, never after the schedule end.
+     * With no payment yet it is the first due date.
+     */
+    private function resolveFinanceRollingDueDate(Finance $finance, ?FinanceCollection $latest): Carbon
+    {
+        if (!$latest || empty($latest->payment_date)) {
+            return $this->resolveFinanceFirstDueDate($finance);
+        }
+
+        $dueDate = $this->computeNextDueDate(
+            Carbon::parse((string) $latest->payment_date)->startOfDay(),
+            (string) $finance->installment_frequency
+        );
+
+        $scheduleEndDate = $this->resolveFinanceScheduleEndDate($finance);
+        if ($scheduleEndDate && $dueDate->gt($scheduleEndDate)) {
+            return $scheduleEndDate->copy();
+        }
+
+        return $dueDate;
+    }
+
+    /**
+     * Arrears as of a date, worked out only from the payment history (no running total),
+     * so it gives the same answer however many times it runs.
+     *
+     * arrears = arrears left after the last payment
+     *         + every installment whose due date (+ grace days) has passed since then
+     *         - schedule credit (manual schedules only)
+     * capped between 0 and the balance still owed. After the schedule end date
+     * (+ grace) the whole balance is overdue.
+     *
+     * @return array{arrears: float, next_due_date: ?string, accrued_count: int}
+     */
+    private function computeFinanceArrearsAsOf(Finance $finance, Carbon $asOf): array
+    {
+        $asOf = $asOf->copy()->startOfDay();
+        $repaymentPlan = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
+        $planRows = $this->extractInstallmentPlanRows($repaymentPlan);
+        $graceDays = max(0, (int) ($repaymentPlan['grace_period_days'] ?? 0));
+        $balance = round(max((float) ($finance->balance_amount ?? 0), 0), 2);
+        $scheduleEndDate = $this->resolveFinanceScheduleEndDate($finance);
+
+        /** @var FinanceCollection|null $latest */
+        $latest = FinanceCollection::query()
+            ->where('finance_id', $finance->id)
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->first();
+        $previousPaymentDate = $latest && !empty($latest->payment_date)
+            ? Carbon::parse((string) $latest->payment_date)->startOfDay()
+            : null;
+        $openingArrears = $latest ? round(max((float) $latest->arrears, 0), 2) : 0.0;
+
+        $accrued = 0.0;
+        $accruedCount = 0;
+        $nextDueDate = null;
+
+        if (!empty($planRows)) {
+            $scheduleCredit = $latest ? max(0.0, round((float) data_get($latest->meta, 'schedule_credit', 0), 2)) : 0.0;
+            $index = max(0, (int) ($repaymentPlan['next_installment_index'] ?? 0));
+
+            while (isset($planRows[$index])) {
+                $row = $planRows[$index];
+                $rowDue = Carbon::parse((string) $row['payment_date'])->startOfDay();
+                $rowGraceEnd = (clone $rowDue)->addDays($graceDays);
+
+                // Already counted when the last payment was posted.
+                if ($previousPaymentDate && $previousPaymentDate->gt($rowGraceEnd)) {
+                    $index++;
+                    continue;
+                }
+
+                if (!$asOf->gt($rowGraceEnd)) {
+                    $nextDueDate = $rowDue->toDateString();
+                    break;
+                }
+
+                $accrued = round($accrued + (float) $row['amount'], 2);
+                $accruedCount++;
+                $index++;
+            }
+
+            if ($nextDueDate === null) {
+                $lastRow = $planRows[count($planRows) - 1];
+                $nextDueDate = Carbon::parse((string) $lastRow['payment_date'])->toDateString();
+            }
+
+            $arrears = round($openingArrears + $accrued - $scheduleCredit, 2);
+        } else {
+            $installmentAmount = round(max((float) ($finance->installment_amount ?? 0), (float) ($finance->due_amount ?? 0), 0), 2);
+            $cursor = $this->resolveFinanceRollingDueDate($finance, $latest);
+            $guard = 0;
+
+            while ($installmentAmount > 0 && $guard < 5000 && $asOf->gt((clone $cursor)->addDays($graceDays))) {
+                $accrued = round($accrued + $installmentAmount, 2);
+                $accruedCount++;
+                $guard++;
+
+                // Last due date reached; capFinanceArrears() makes the whole balance due after it.
+                if ($scheduleEndDate && !$cursor->lt($scheduleEndDate)) {
+                    break;
+                }
+
+                $cursor = $this->computeNextDueDate($cursor, (string) $finance->installment_frequency);
+                if ($scheduleEndDate && $cursor->gt($scheduleEndDate)) {
+                    $cursor = $scheduleEndDate->copy();
+                }
+            }
+
+            $nextDueDate = $cursor->toDateString();
+            $arrears = round($openingArrears + $accrued, 2);
+        }
+
+        $arrears = $this->capFinanceArrears($finance, $arrears, $balance, $asOf);
+
+        return [
+            'arrears' => $arrears,
+            'next_due_date' => $nextDueDate,
+            'accrued_count' => $accruedCount,
+        ];
+    }
+
+    /**
+     * Rebuild one finance loan from its payment history, then bring arrears up to the business date.
+     * Used by the repair command (finance:repair-ledger). Saves the changes; the caller decides
+     * whether to commit or roll back the surrounding transaction.
+     */
+    public function rebuildFinanceLedger(Finance $finance): void
+    {
+        $hasCollections = FinanceCollection::query()->where('finance_id', $finance->id)->exists();
+        if ($hasCollections) {
+            $this->recalculateFinanceCollectionsState($finance);
+            $finance->refresh();
+        }
+
+        $this->applyAutomaticFinanceArrearsAccrual($finance);
     }
 
     private function applyAutomaticFinanceArrearsAccrual(Finance $finance, ?Carbon $asOfDate = null): void
@@ -4018,16 +4517,11 @@ class FinanceController extends Controller
             return;
         }
 
-        $asOf = $asOfDate ? $asOfDate->copy()->startOfDay() : Carbon::today();
-        $scheduleEndDate = $this->resolveFinanceScheduleEndDate($finance);
-        $repaymentPlan = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
-        $planRows = $this->extractInstallmentPlanRows($repaymentPlan);
-        $graceDays = max(0, (int) ($repaymentPlan['grace_period_days'] ?? 0));
-        $runningArrears = round(max((float) ($finance->arrears ?? 0), 0), 2);
+        $asOf = $asOfDate ? $asOfDate->copy()->startOfDay() : $this->businessToday();
         $updated = false;
+
         $refundAmount = $this->resolveFinanceRefundAmount($finance);
         $currentRefundAmount = round(max((float) ($finance->refund_amount ?? 0), 0), 2);
-
         if (abs($refundAmount - $currentRefundAmount) > 0.009) {
             $finance->forceFill([
                 'refund_amount' => number_format($refundAmount, 2, '.', ''),
@@ -4035,145 +4529,26 @@ class FinanceController extends Controller
             $updated = true;
         }
 
-        if (!empty($planRows)) {
-            $nextInstallmentIndex = max(0, (int) ($repaymentPlan['next_installment_index'] ?? 0));
-            $initialInstallmentIndex = $nextInstallmentIndex;
-            $accrued = 0;
-            $safeIterations = 0;
+        // Worked out from the payment history every time (not added on top of the stored value),
+        // so opening the list or a loan many times never adds the same installment twice.
+        $state = $this->computeFinanceArrearsAsOf($finance, $asOf);
+        $newArrears = number_format((float) $state['arrears'], 2, '.', '');
+        $newDueDate = $state['next_due_date'];
 
-            while (isset($planRows[$nextInstallmentIndex]) && $safeIterations < 5000) {
-                $row = $planRows[$nextInstallmentIndex];
-                $dueRaw = (string) ($row['payment_date'] ?? '');
-                $dueAmount = round(max((float) ($row['amount'] ?? 0), 0), 2);
+        $currentDueDate = $finance->due_date ? Carbon::parse((string) $finance->due_date)->toDateString() : null;
+        $currentNextCollection = $finance->next_collection_date ? Carbon::parse((string) $finance->next_collection_date)->toDateString() : null;
 
-                if ($dueRaw === '' || $dueAmount <= 0) {
-                    $nextInstallmentIndex++;
-                    $safeIterations++;
-                    continue;
-                }
-
-                $dueDate = Carbon::parse($dueRaw)->startOfDay();
-                $graceEnd = (clone $dueDate)->addDays($graceDays);
-
-                if (!$asOf->gt($graceEnd)) {
-                    break;
-                }
-
-                $runningArrears = round($runningArrears + $dueAmount, 2);
-                $nextInstallmentIndex++;
-                $accrued++;
-                $safeIterations++;
-            }
-
-            $nextDueDate = isset($planRows[$nextInstallmentIndex])
-                ? Carbon::parse((string) $planRows[$nextInstallmentIndex]['payment_date'])->toDateString()
-                : ($finance->due_date ? Carbon::parse((string) $finance->due_date)->toDateString() : null);
-
-            if ($scheduleEndDate && $nextDueDate) {
-                $nextDueAsCarbon = Carbon::parse($nextDueDate)->startOfDay();
-                if ($nextDueAsCarbon->gt($scheduleEndDate)) {
-                    $nextDueDate = $scheduleEndDate->toDateString();
-                }
-            }
-
-            $dueDateChanged = (string) ($finance->due_date ?? '') !== (string) ($nextDueDate ?? '');
-            $nextCollectionChanged = (string) ($finance->next_collection_date ?? '') !== (string) ($nextDueDate ?? '');
-            $indexChanged = $nextInstallmentIndex !== $initialInstallmentIndex;
-
-            if ($accrued > 0 || $dueDateChanged || $nextCollectionChanged || $indexChanged) {
-                $repaymentPlan['next_installment_index'] = $nextInstallmentIndex;
-                $finance->forceFill([
-                    'arrears' => number_format($runningArrears, 2, '.', ''),
-                    'due_date' => $nextDueDate,
-                    'next_collection_date' => $nextDueDate,
-                    'repayment_plan' => !empty($repaymentPlan) ? $repaymentPlan : null,
-                ]);
-                $updated = true;
-            }
-        } else {
-            $latestPaymentDateRaw = FinanceCollection::query()
-                ->where('finance_id', $finance->id)
-                ->orderByDesc('payment_date')
-                ->orderByDesc('id')
-                ->value('payment_date');
-
-            $frequency = (string) $finance->installment_frequency;
-            $dueBase = '';
-
-            if (!empty($latestPaymentDateRaw)) {
-                try {
-                    $dueBase = $this->computeNextDueDate(Carbon::parse((string) $latestPaymentDateRaw), $frequency)->toDateString();
-                } catch (\Throwable) {
-                    $dueBase = '';
-                }
-            }
-
-            if ($dueBase === '') {
-                $dueBase = trim((string) ($finance->due_date ?: $finance->next_collection_date ?: ''));
-            }
-
-            if ($dueBase === '') {
-                if ($updated) {
-                    $finance->save();
-                }
-                return;
-            }
-
-            $dueCursor = Carbon::parse($dueBase)->startOfDay();
-            $installmentAmount = round(
-                max(
-                    (float) ($finance->due_amount ?? 0),
-                    (float) ($finance->installment_amount ?? 0),
-                    0
-                ),
-                2
-            );
-
-            if ($installmentAmount <= 0) {
-                if ($updated) {
-                    $finance->save();
-                }
-                return;
-            }
-
-            $accrued = 0;
-            $safeIterations = 0;
-
-            while ($safeIterations < 5000) {
-                $graceEnd = (clone $dueCursor)->addDays($graceDays);
-                if (!$asOf->gt($graceEnd)) {
-                    break;
-                }
-
-                $runningArrears = round($runningArrears + $installmentAmount, 2);
-                $dueCursor = $this->computeNextDueDate($dueCursor, $frequency);
-
-                if ($scheduleEndDate && $dueCursor->gt($scheduleEndDate)) {
-                    $dueCursor = $scheduleEndDate->copy();
-                    $accrued++;
-                    $safeIterations++;
-                    break;
-                }
-
-                $accrued++;
-                $safeIterations++;
-            }
-
-            $nextDueDate = $dueCursor->toDateString();
-            if ($scheduleEndDate && Carbon::parse($nextDueDate)->gt($scheduleEndDate)) {
-                $nextDueDate = $scheduleEndDate->toDateString();
-            }
-            $dueDateChanged = (string) ($finance->due_date ?? '') !== $nextDueDate;
-            $nextCollectionChanged = (string) ($finance->next_collection_date ?? '') !== $nextDueDate;
-
-            if ($accrued > 0 || $dueDateChanged || $nextCollectionChanged) {
-                $finance->forceFill([
-                    'arrears' => number_format($runningArrears, 2, '.', ''),
-                    'due_date' => $nextDueDate,
-                    'next_collection_date' => $nextDueDate,
-                ]);
-                $updated = true;
-            }
+        if (
+            abs((float) ($finance->arrears ?? 0) - (float) $newArrears) > 0.009
+            || $currentDueDate !== $newDueDate
+            || $currentNextCollection !== $newDueDate
+        ) {
+            $finance->forceFill([
+                'arrears' => $newArrears,
+                'due_date' => $newDueDate,
+                'next_collection_date' => $newDueDate,
+            ]);
+            $updated = true;
         }
 
         if ($updated) {
@@ -4223,7 +4598,7 @@ class FinanceController extends Controller
     {
         $validated = $request->validate([
             'payment_date' => ['required', 'date'],
-            'payment_amount' => ['required', 'numeric', 'min:0'],
+            'payment_amount' => ['required', 'numeric', 'min:0.01'],
             'pay_type' => ['nullable', 'in:cash,bank_transfer,cheque,card,online'],
             'reference_no' => ['nullable', 'string', 'max:100'],
             'cheque_no' => ['nullable', 'required_if:pay_type,cheque', 'string', 'max:100'],
@@ -4231,7 +4606,21 @@ class FinanceController extends Controller
             'cheque_bank' => ['nullable', 'required_if:pay_type,cheque', 'string', 'max:120'],
         ]);
 
+        $businessToday = $this->businessToday();
+        if (Carbon::parse((string) $validated['payment_date'])->startOfDay()->gt($businessToday)) {
+            return response()->json([
+                'message' => 'Payment date cannot be in the future (today is ' . $businessToday->toDateString() . ').',
+            ], 422);
+        }
+
         $finance = $this->resolveFinanceOrFail($request, $id);
+
+        if ((string) ($finance->status ?? '') !== 'active') {
+            return response()->json([
+                'message' => 'Payments can be added only to active finance loans. This loan is ' . ((string) ($finance->status ?? 'unknown')) . '.',
+            ], 422);
+        }
+
         $this->applyAutomaticFinanceArrearsAccrual($finance);
         $user = $request->user();
 
@@ -4273,22 +4662,14 @@ class FinanceController extends Controller
                 ->sum('interest_paid'), 2);
         }
 
-        $calculation = $isSpeedDraft
-            ? $this->speedDraftCalculator->calculateSpeedDraftMonthlyPaymentWithHistory(
-                $currentCapital,
-                $periodRatePercent,
-                $paymentAmount,
-                $paidInterestInPeriod,
-            )
-            : $this->speedDraftCalculator->calculateMonthlyPayment(
-                $currentCapital,
-                $periodRatePercent,
-                $paymentAmount,
-                $currentArrears,
-            );
-
         $openingOutstanding = (float) $finance->balance_amount;
         if ($openingOutstanding <= 0) {
+            if (!$isSpeedDraft && (float) $finance->total_paid_amount > 0) {
+                return response()->json([
+                    'message' => 'This finance loan is already fully paid. No balance is left to collect.',
+                ], 422);
+            }
+
             $openingOutstanding = $isSpeedDraft
                 ? round((float) $finance->financed_amount, 2)
                 : $this->computeTotalPayableAmount($finance);
@@ -4296,6 +4677,17 @@ class FinanceController extends Controller
 
         $paidTowardOutstanding = round(min($paymentAmount, $openingOutstanding), 2);
         $txnOverPayment = round(max($paymentAmount - $paidTowardOutstanding, 0), 2);
+
+        // Fixed rate: only the part that pays the contract is split (any extra is recorded as refund).
+        $calculation = $this->calculateFinancePaymentSplit(
+            $finance,
+            $currentCapital,
+            $periodRatePercent,
+            $this->isFixedRateFinance($finance) ? $paidTowardOutstanding : $paymentAmount,
+            $currentArrears,
+            $paidInterestInPeriod,
+        );
+
         $newTotalPaid = round((float) $finance->total_paid_amount + $paidTowardOutstanding, 2);
         $newBalance = $isSpeedDraft
             ? round((float) $calculation['new_capital'], 2)
@@ -4311,15 +4703,20 @@ class FinanceController extends Controller
             ? round((float) ($currentPlanRow['amount'] ?? $finance->installment_amount), 2)
             : round((float) $finance->due_amount > 0 ? (float) $finance->due_amount : (float) $finance->installment_amount, 2);
         $graceDays = max(0, (int) ($planState['grace_period_days'] ?? 0));
+        // Leasing without a manual schedule: start from the due date that was open after the last
+        // payment (not the stored due_date, which the daily arrears check has already moved on),
+        // otherwise installments already overdue would be lost from arrears.
         $currentDueDate = $currentPlanRow && !empty($currentPlanRow['payment_date'])
             ? Carbon::parse((string) $currentPlanRow['payment_date'])
-            : ($finance->due_date ? Carbon::parse((string) $finance->due_date) : $paymentDate);
+            : ($isSpeedDraft
+                ? ($finance->due_date ? Carbon::parse((string) $finance->due_date) : $paymentDate)
+                : $this->resolveFinanceRollingDueDate($finance, $latest));
         $nextDueBaseDate = $isSpeedDraft ? $paymentDate : $currentDueDate;
         $nextDueDate = $isSpeedDraft
             ? $this->computeNextDueDate($nextDueBaseDate, 'monthly')
             : $this->computeNextDueDate($nextDueBaseDate, (string) $finance->installment_frequency);
         $periodRateDecimal = $periodRatePercent / 100;
-        $nextDueInterest = round(((float) $calculation['new_capital']) * $periodRateDecimal, 2);
+        $nextDueInterest = $this->financeNextDueInterest($finance, (float) $calculation['new_capital'], $periodRateDecimal);
         $dueCapitalAmount = $isSpeedDraft ? 0.0 : $this->computeDueCapitalAmount($finance);
         $graceEndDate = (clone $currentDueDate)->addDays($graceDays);
         $isPastGrace = $paymentDate->gt($graceEndDate);
@@ -4359,6 +4756,15 @@ class FinanceController extends Controller
         }
 
         $effectivePreviousScheduleCredit = $usesScheduleCredit ? $previousScheduleCredit : 0.0;
+        // What the customer was behind by on the payment date, before this payment (shown on the receipt).
+        $arrearsBeforePayment = $isSpeedDraft
+            ? round(max($currentArrears, 0), 2)
+            : $this->capFinanceArrears(
+                $finance,
+                round(($currentArrears + $accruedScheduleAmount) - $effectivePreviousScheduleCredit, 2),
+                $openingOutstanding,
+                $paymentDate
+            );
         $scheduleRawOutstanding = round(($currentArrears + $accruedScheduleAmount) - $effectivePreviousScheduleCredit - $paymentAmount, 2);
         $scheduleArrears = ($isSpeedDraft)
             ? 0.0
@@ -4370,7 +4776,7 @@ class FinanceController extends Controller
             : round(max(-$scheduleRawOutstanding, 0), 2));
         $finalArrears = $isSpeedDraft
             ? round((float) $calculation['new_arrears'], 2)
-            : $scheduleArrears;
+            : $this->capFinanceArrears($finance, $scheduleArrears, $newBalance, $paymentDate);
 
         $updatedInstallmentIndex = $currentInstallmentIndex;
         $nextPlanRow = null;
@@ -4422,7 +4828,7 @@ class FinanceController extends Controller
             }
         }
 
-        $collection = DB::transaction(function () use ($finance, $validated, $paymentAmount, $txnOverPayment, $calculation, $currentCapital, $currentArrears, $previousScheduleCredit, $effectivePreviousScheduleCredit, $scheduleCredit, $user, $newTotalPaid, $newBalance, $contractRefundTotal, $nextDueDate, $nextDueInterest, $dueCapitalAmount, $periodRatePercent, $planState, $planRows, $updatedInstallmentIndex, $nextPlanRow, $currentPlanRow, $currentDueAmount, $currentPlanDueDate, $standardDueDateAfterCoverage, $fallbackNextDueDateFromPayment, $finalArrears, $isSpeedDraft, $paidInterestInPeriod) {
+        $collection = DB::transaction(function () use ($finance, $validated, $paymentAmount, $txnOverPayment, $calculation, $currentCapital, $currentArrears, $previousScheduleCredit, $effectivePreviousScheduleCredit, $scheduleCredit, $user, $newTotalPaid, $newBalance, $contractRefundTotal, $nextDueDate, $nextDueInterest, $dueCapitalAmount, $periodRatePercent, $planState, $planRows, $updatedInstallmentIndex, $nextPlanRow, $currentPlanRow, $currentDueAmount, $currentPlanDueDate, $standardDueDateAfterCoverage, $fallbackNextDueDateFromPayment, $finalArrears, $isSpeedDraft, $paidInterestInPeriod, $arrearsBeforePayment) {
             /** @var \App\Models\FinanceCollection $created */
             $created = FinanceCollection::create([
                 'finance_id' => $finance->id,
@@ -4445,6 +4851,7 @@ class FinanceController extends Controller
                     'model' => $isSpeedDraft ? 'speed_draft_interest_first' : 'standard_interest_first',
                     'opening_capital' => round($currentCapital, 2),
                     'opening_arrears' => round($currentArrears, 2),
+                    'arrears_before_payment' => $arrearsBeforePayment,
                     'opening_schedule_credit' => round($effectivePreviousScheduleCredit, 2),
                     'schedule_credit' => $scheduleCredit,
                     'interest_rate_period' => round($periodRatePercent, 4),
@@ -4459,7 +4866,7 @@ class FinanceController extends Controller
                 $plan['next_installment_index'] = $updatedInstallmentIndex;
             }
 
-            if ($calculation['new_capital'] <= 0.0 && $calculation['new_arrears'] <= 0.0) {
+            if ($this->isFinancePaidOff($finance, $calculation, $newBalance)) {
                 $finance->forceFill([
                     'status' => 'settled',
                     'refund_amount' => round($contractRefundTotal, 2),
@@ -4574,16 +4981,29 @@ class FinanceController extends Controller
                 'profit_collected' => $calculation['interest_paid'],
                 'capital_collected' => $calculation['principal_paid'],
                 'new_capital' => $calculation['new_capital'],
+                'arrears_before' => $arrearsBeforePayment,
                 'new_arrears' => $finalArrears,
                 'refund_amount' => $txnOverPayment,
                 'total_paid_amount' => $newTotalPaid,
                 'balance_amount' => $newBalance,
+                'status' => (string) $finance->status,
+                // Due date after this payment (receipt "Next due date"); null when the loan is settled.
+                'next_due_date' => $finance->next_collection_date
+                    ? Carbon::parse((string) $finance->next_collection_date)->toDateString()
+                    : null,
             ],
         ], 201);
     }
 
     public function destroyCollection(Request $request, int $id, int $collectionId): JsonResponse
     {
+        $viewer = $request->user();
+        if (!$this->canDeleteFinancePayment($viewer instanceof User ? $viewer : null)) {
+            return response()->json([
+                'message' => 'You do not have permission to delete finance payments. Ask a branch manager or finance manager.',
+            ], 403);
+        }
+
         $finance = $this->resolveFinanceOrFail($request, $id);
 
         $collection = FinanceCollection::query()
@@ -4602,7 +5022,7 @@ class FinanceController extends Controller
 
             /** @var Finance $lockedFinance */
             $lockedFinance = Finance::query()->whereKey($finance->id)->lockForUpdate()->firstOrFail();
-            $this->recalculateFinanceCollectionsState($lockedFinance);
+            $this->rebuildFinanceLedger($lockedFinance);
         });
 
         return response()->json([
@@ -4682,22 +5102,17 @@ class FinanceController extends Controller
                 $paidInterestInPeriod = round((float) ($speedDraftInterestPaidByPeriod[$periodKey] ?? 0), 2);
             }
 
-            $calculation = $isSpeedDraft
-                ? $this->speedDraftCalculator->calculateSpeedDraftMonthlyPaymentWithHistory(
-                    $runningCapital,
-                    $periodRatePercent,
-                    $paymentAmount,
-                    $paidInterestInPeriod,
-                )
-                : $this->speedDraftCalculator->calculateMonthlyPayment(
-                    $runningCapital,
-                    $periodRatePercent,
-                    $paymentAmount,
-                    $runningArrears,
-                );
-
             $paidTowardOutstanding = round(min($paymentAmount, $openingOutstanding), 2);
             $txnOverPayment = round(max($paymentAmount - $paidTowardOutstanding, 0), 2);
+
+            $calculation = $this->calculateFinancePaymentSplit(
+                $finance,
+                $runningCapital,
+                $periodRatePercent,
+                $this->isFixedRateFinance($finance) ? $paidTowardOutstanding : $paymentAmount,
+                $runningArrears,
+                $paidInterestInPeriod,
+            );
             $newTotalPaid = round($runningTotalPaid + $paidTowardOutstanding, 2);
             $newBalance = $isSpeedDraft
                 ? round((float) $calculation['new_capital'], 2)
@@ -4715,7 +5130,7 @@ class FinanceController extends Controller
             $nextDueDate = $isSpeedDraft
                 ? $this->computeNextDueDate($nextDueBaseDate, 'monthly')
                 : $this->computeNextDueDate($nextDueBaseDate, (string) $finance->installment_frequency);
-            $nextDueInterest = round(((float) $calculation['new_capital']) * $periodRateDecimal, 2);
+            $nextDueInterest = $this->financeNextDueInterest($finance, (float) $calculation['new_capital'], $periodRateDecimal);
             $dueCapitalAmount = $isSpeedDraft ? 0.0 : $this->computeDueCapitalAmount($finance);
             $graceEndDate = (clone $currentDueDate)->addDays($graceDays);
             $isPastGrace = $paymentDate->gt($graceEndDate);
@@ -4766,7 +5181,7 @@ class FinanceController extends Controller
                 : round(max(-$scheduleRawOutstanding, 0), 2));
             $finalArrears = $isSpeedDraft
                 ? round((float) $calculation['new_arrears'], 2)
-                : $scheduleArrears;
+                : $this->capFinanceArrears($finance, $scheduleArrears, $newBalance, $paymentDate);
 
             $updatedInstallmentIndex = $currentInstallmentIndex;
             $nextPlanRow = null;
@@ -4833,7 +5248,7 @@ class FinanceController extends Controller
             ]);
             $entry->save();
 
-            if ($calculation['new_capital'] <= 0.0 && $calculation['new_arrears'] <= 0.0) {
+            if ($this->isFinancePaidOff($finance, $calculation, $newBalance)) {
                 $finance->forceFill([
                     'status' => 'settled',
                     'refund_amount' => round($contractRefundTotal, 2),

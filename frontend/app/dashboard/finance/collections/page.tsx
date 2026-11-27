@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -78,6 +79,7 @@ type FinanceRow = {
     meta?: {
       opening_capital?: number | string | null;
       opening_arrears?: number | string | null;
+      arrears_before_payment?: number | string | null;
       interest_rate_period?: number | string | null;
       interest_rate_monthly?: number | string | null;
     } | null;
@@ -93,6 +95,7 @@ type FinanceRow = {
   total_paid_amount?: number | string | null;
   balance_amount?: number | string | null;
   arrears?: number | string | null;
+  penalty?: number | string | null;
   interest_rate?: number | string | null;
   interest_type?: string | null;
   tenure_months?: number | string | null;
@@ -101,6 +104,9 @@ type FinanceRow = {
   status?: string | null;
   created_at?: string | null;
   start_date?: string | null;
+  workflow_permissions?: {
+    can_delete_payment?: boolean | null;
+  } | null;
   customer?: {
     customer_code?: string | null;
     first_name?: string | null;
@@ -170,21 +176,49 @@ function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-function dueDateCountLabel(v: unknown): string {
-  if (!v) return '-';
+// Business date (Sri Lanka) as YYYY-MM-DD. Never use toISOString() for a date:
+// it gives the UTC date, which is still "yesterday" between 00:00 and 05:30 in Sri Lanka.
+function businessTodayText(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Colombo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
 
-  const raw = String(v).trim();
-  if (!raw) return '-';
+// Days from the due date to the business date (Sri Lanka): > 0 overdue, < 0 days left, null if no date.
+function daysPastDue(v: unknown): number | null {
+  const raw = String(v || '').trim();
+  if (!raw) return null;
 
   const datePart = raw.includes('T') ? raw.split('T')[0] : raw;
-  const dueDate = new Date(`${datePart}T00:00:00`);
-  if (Number.isNaN(dueDate.getTime())) return '-';
+  const due = Date.parse(`${datePart}T00:00:00Z`);
+  const today = Date.parse(`${businessTodayText()}T00:00:00Z`);
+  if (Number.isNaN(due) || Number.isNaN(today)) return null;
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  dueDate.setHours(0, 0, 0, 0);
+  return Math.round((today - due) / (24 * 60 * 60 * 1000));
+}
 
-  const diffDays = Math.floor((today.getTime() - dueDate.getTime()) / (24 * 60 * 60 * 1000));
+// Speed Draft has no arrears: unpaid interest is added to the draft value instead.
+function rowArrears(row: Pick<FinanceRow, 'arrears' | 'product_type'>): number | null {
+  if (isDraftProductType(row.product_type)) return null;
+  const arrears = toNumber(row.arrears);
+  return Number.isFinite(arrears) ? Math.max(arrears, 0) : 0;
+}
+
+// "Due Date Count" column. The due date moves on with each payment, so a customer can owe
+// arrears while the next due date is still in the future. Arrears always win.
+function dueDateCountLabel(row: FinanceRow): string {
+  if (String(row.status || '') !== 'active') return '-';
+
+  const arrears = rowArrears(row);
+  if (arrears !== null && arrears > 0.009) {
+    return `In arrears ${formatAmount(arrears)}`;
+  }
+
+  const diffDays = daysPastDue(row.due_date);
+  if (diffDays === null) return '-';
   if (diffDays > 0) return `${diffDays}d overdue`;
   if (diffDays < 0) return `${Math.abs(diffDays)}d left`;
   return 'Today';
@@ -224,12 +258,23 @@ function isDraftProductType(productType: unknown): boolean {
   return normalized.includes('draft');
 }
 
-function getCollectionHealth(dueDate: unknown, graceDaysRaw: unknown): {
-  label: 'On Time' | 'In Grace' | 'Past Grace' | 'No Due Date';
+function getCollectionHealth(row: FinanceRow | null): {
+  label: 'On Time' | 'In Grace' | 'Past Grace' | 'In Arrears' | 'No Due Date';
   tone: string;
   hint: string;
 } {
-  if (!dueDate) {
+  // Arrears first: the next due date can be in the future while the customer is still behind.
+  const arrears = row ? rowArrears(row) : null;
+  if (row && arrears !== null && arrears > 0.009) {
+    return {
+      label: 'In Arrears',
+      tone: 'border-rose-300 bg-rose-100 text-rose-800',
+      hint: `Customer is behind by ${formatAmount(arrears)} (overdue installments not yet paid).`,
+    };
+  }
+
+  const diffDays = daysPastDue(row?.due_date);
+  if (diffDays === null) {
     return {
       label: 'No Due Date',
       tone: 'border-slate-200 bg-slate-100 text-slate-700',
@@ -237,21 +282,7 @@ function getCollectionHealth(dueDate: unknown, graceDaysRaw: unknown): {
     };
   }
 
-  const due = new Date(String(dueDate));
-  if (Number.isNaN(due.getTime())) {
-    return {
-      label: 'No Due Date',
-      tone: 'border-slate-200 bg-slate-100 text-slate-700',
-      hint: 'Current due date is invalid or unavailable.',
-    };
-  }
-
-  const graceDays = Math.max(0, Number(graceDaysRaw || 0));
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  due.setHours(0, 0, 0, 0);
-
-  if (today <= due) {
+  if (diffDays <= 0) {
     return {
       label: 'On Time',
       tone: 'border-emerald-300 bg-emerald-100 text-emerald-800',
@@ -259,9 +290,8 @@ function getCollectionHealth(dueDate: unknown, graceDaysRaw: unknown): {
     };
   }
 
-  const graceEnd = new Date(due);
-  graceEnd.setDate(graceEnd.getDate() + graceDays);
-  if (today <= graceEnd) {
+  const graceDays = Math.max(0, Number(row?.repayment_plan?.grace_period_days || 0));
+  if (diffDays <= graceDays) {
     return {
       label: 'In Grace',
       tone: 'border-amber-300 bg-amber-100 text-amber-800',
@@ -276,65 +306,6 @@ function getCollectionHealth(dueDate: unknown, graceDaysRaw: unknown): {
   };
 }
 
-function calculatePenaltyPreview(row: FinanceRow): number {
-  const dueRaw = String(row.due_date || '').trim();
-  if (!dueRaw) return 0;
-
-  const dueDate = new Date(`${dueRaw}T00:00:00`);
-  if (Number.isNaN(dueDate.getTime())) return 0;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  dueDate.setHours(0, 0, 0, 0);
-
-  const graceDays = Math.max(0, Number(row.repayment_plan?.grace_period_days || 0));
-  const dayDiff = Math.floor((today.getTime() - dueDate.getTime()) / (24 * 60 * 60 * 1000));
-  if (dayDiff <= graceDays) return 0;
-
-  const lateDays = dayDiff - graceDays;
-  const lateMonths = lateDays / 30;
-  const installmentAmount = Number(row.installment_amount || 0);
-  if (!Number.isFinite(installmentAmount) || installmentAmount <= 0) return 0;
-
-  const schemeType = String(
-    row.repayment_plan?.penalty_scheme_type
-    || row.repayment_plan?.penalty_type
-    || 'daily_percentage'
-  ).trim().toLowerCase();
-
-  const valueModeRaw = String(row.repayment_plan?.penalty_value_mode || '').trim().toLowerCase();
-  const valueMode = valueModeRaw === 'amount' || valueModeRaw === 'percentage'
-    ? valueModeRaw
-    : (schemeType === 'daily_percentage' || schemeType === 'monthly_percentage' ? 'percentage' : 'amount');
-
-  const configuredRate = Number(row.repayment_plan?.penalty_amount_or_rate ?? NaN);
-  const fallbackLegacyRate = Number(row.repayment_plan?.penalty_rate_percent ?? NaN);
-  const amountOrRate = Number.isFinite(configuredRate)
-    ? Math.max(configuredRate, 0)
-    : Number.isFinite(fallbackLegacyRate)
-      ? Math.max(fallbackLegacyRate, 0)
-      : 0;
-
-  if (amountOrRate <= 0) return 0;
-
-  let penalty = 0;
-  if (schemeType === 'one_time') {
-    penalty = valueMode === 'percentage'
-      ? (installmentAmount * amountOrRate) / 100
-      : amountOrRate;
-  } else if (schemeType === 'monthly_percentage') {
-    penalty = valueMode === 'percentage'
-      ? (installmentAmount * amountOrRate * lateMonths) / 100
-      : (amountOrRate * lateMonths);
-  } else {
-    penalty = valueMode === 'percentage'
-      ? (installmentAmount * amountOrRate * lateDays) / 100
-      : (amountOrRate * lateDays);
-  }
-
-  return roundCurrency(Math.max(penalty, 0));
-}
-
 export default function FinanceCollectionsPage() {
   const PAGE_SIZE = 10;
   const widgetPrefix = 'finance_collections_widget_';
@@ -345,17 +316,19 @@ export default function FinanceCollectionsPage() {
   const [actionCenterTotalCount, setActionCenterTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<FinanceRow[]>([]);
+  const [loadError, setLoadError] = useState('');
+  const [reloadingRows, setReloadingRows] = useState(false);
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<string[]>([]);
   const [widgetNotice, setWidgetNotice] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending_approval' | 'rejected'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending_approval' | 'settled' | 'rejected'>('all');
   const [page, setPage] = useState(1);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [selectedRecord, setSelectedRecord] = useState<FinanceRow | null>(null);
   const [collecting, setCollecting] = useState(false);
-  const [collectionDate, setCollectionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [collectionDate, setCollectionDate] = useState(() => businessTodayText());
   const [collectionAmount, setCollectionAmount] = useState('');
   const [collectionPayType, setCollectionPayType] = useState<'cash' | 'bank_transfer' | 'cheque' | 'card' | 'online'>('cash');
   const [collectionReference, setCollectionReference] = useState('');
@@ -478,6 +451,21 @@ export default function FinanceCollectionsPage() {
       const paidAmount = Number(collection.payment_amount ?? payment.amount ?? 0);
       const previousTotalPaid = Number(finance.total_paid_amount || 0);
       const nextTotalPaid = Number(calc.total_paid_amount ?? previousTotalPaid + paidAmount);
+      const collectionMeta = (collection.meta as { arrears_before_payment?: unknown; opening_arrears?: unknown } | undefined) || {};
+      // Arrears on the payment date before this payment, worked out by the server
+      // (includes installments that fell due since the last payment).
+      const arrearsBefore = Number(
+        calc.arrears_before
+        ?? collectionMeta.arrears_before_payment
+        ?? collectionMeta.opening_arrears
+        ?? finance.arrears
+        ?? 0
+      );
+      // Next due date AFTER this payment comes from the server response; `finance` is the
+      // record as it was before the payment, so its due date is out of date.
+      const nextDueDate = Object.prototype.hasOwnProperty.call(calc, 'next_due_date')
+        ? (String(calc.next_due_date || '').trim() || null)
+        : (String(finance.next_collection_date || finance.due_date || '').trim() || null);
 
       return {
         bill_no: `BILL-FIN-${finance.id}-${Number(collection.id || Date.now())}`,
@@ -495,12 +483,12 @@ export default function FinanceCollectionsPage() {
         principal_paid: Number(calc.principal_paid ?? collection.principal_paid ?? 0),
         interest_paid: Number(calc.interest_paid ?? collection.interest_paid ?? 0),
         penalty_paid: 0,
-        arrears_before: Number((collection.meta as { opening_arrears?: unknown } | undefined)?.opening_arrears ?? finance.arrears ?? 0),
+        arrears_before: Number.isFinite(arrearsBefore) ? arrearsBefore : 0,
         arrears_after: Number(calc.new_arrears ?? collection.arrears ?? 0),
         outstanding: Number(calc.balance_amount ?? collection.remaining_capital ?? finance.balance_amount ?? 0),
         total_paid_cumulative: nextTotalPaid,
         installment_amount: Number(finance.installment_amount || 0),
-        next_due_date: String(finance.next_collection_date || finance.due_date || '').trim() || null,
+        next_due_date: nextDueDate,
         note: null,
         collection_id: Number(collection.id || 0) || null,
         printed_at: new Date().toISOString(),
@@ -509,24 +497,48 @@ export default function FinanceCollectionsPage() {
     []
   );
 
-  const fetchFinanceRows = async (authToken: string) => {
-    const response = await fetch('/api/finances?per_page=1000', {
-      headers: {
-        Authorization: `Bearer ${authToken}`,
-        Accept: 'application/json',
-      },
-    });
+  // Loads every page of finance loans (no silent cut-off at a fixed number of rows).
+  // Never throws: a failure is shown as a message, so it is not mistaken for "no records"
+  // and a refresh failure after posting is not reported as a failed payment.
+  const fetchFinanceRows = async (authToken: string): Promise<boolean> => {
+    const perPage = 200;
+    const maxPages = 100;
+    const allRows: FinanceRow[] = [];
 
-    if (!response.ok) throw new Error('Failed to load finance records');
+    try {
+      let currentPage = 1;
+      let lastPage = 1;
 
-    const payload = await response.json();
-    const data = Array.isArray(payload?.data)
-      ? payload.data
-      : Array.isArray(payload)
-        ? payload
-        : [];
+      do {
+        const response = await fetch(`/api/finances?per_page=${perPage}&page=${currentPage}`, {
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+            Accept: 'application/json',
+          },
+        });
 
-    setRows(data as FinanceRow[]);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const payload = await response.json();
+        const data = Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload)
+            ? payload
+            : [];
+        allRows.push(...(data as FinanceRow[]));
+
+        lastPage = Number.isFinite(Number(payload?.last_page)) ? Number(payload.last_page) : 1;
+        currentPage += 1;
+      } while (currentPage <= lastPage && currentPage <= maxPages);
+
+      setRows(allRows);
+      setLoadError('');
+      return true;
+    } catch (error) {
+      const detail = error instanceof Error ? ` (${error.message})` : '';
+      setLoadError(`Could not load finance records${detail}. The list below may be empty or out of date. Please try again.`);
+      return false;
+    }
   };
 
   useEffect(() => {
@@ -555,8 +567,6 @@ export default function FinanceCollectionsPage() {
       setLoading(true);
       try {
         await fetchFinanceRows(token);
-      } catch {
-        setRows([]);
       } finally {
         setLoading(false);
       }
@@ -693,6 +703,7 @@ export default function FinanceCollectionsPage() {
   const totalAccounts = filteredRows.length;
   const activeAccounts = filteredRows.filter((r) => r.status === 'active').length;
   const pendingAccounts = filteredRows.filter((r) => r.status === 'pending_approval').length;
+  const settledAccounts = filteredRows.filter((r) => r.status === 'settled').length;
   const expectedInstallment = filteredRows
     .filter((r) => r.status === 'active')
     .reduce((sum, r) => sum + (Number.isFinite(toNumber(r.installment_amount)) ? toNumber(r.installment_amount) : 0), 0);
@@ -704,6 +715,7 @@ export default function FinanceCollectionsPage() {
     { key: 'accounts', title: 'Accounts', value: String(totalAccounts), icon: Users, tone: 'text-cyan-700', border: 'border-cyan-100' },
     { key: 'active', title: 'Active', value: String(activeAccounts), icon: ShieldCheck, tone: 'text-emerald-700', border: 'border-emerald-100' },
     { key: 'pending', title: 'Pending', value: String(pendingAccounts), icon: CalendarDays, tone: 'text-amber-700', border: 'border-amber-100' },
+    { key: 'settled', title: 'Settled', value: String(settledAccounts), icon: HandCoins, tone: 'text-slate-700', border: 'border-slate-200' },
     { key: 'installment_book', title: 'Installment Book', value: formatAmount(expectedInstallment), icon: Wallet, tone: 'text-violet-700', border: 'border-violet-100' },
   ];
   const tableColumns = [
@@ -717,6 +729,7 @@ export default function FinanceCollectionsPage() {
     { key: 'penalty', label: 'Penalty' },
     { key: 'arrears', label: 'Arrears' },
     { key: 'installment', label: 'Installment' },
+    { key: 'total_paid', label: 'Total Paid' },
     { key: 'terms', label: 'Terms' },
     { key: 'start_date', label: 'Start Date' },
     { key: 'due_date', label: 'Due Date' },
@@ -732,19 +745,53 @@ export default function FinanceCollectionsPage() {
   const visibleTableColumns = tableColumns.filter((column) => !hiddenWidgetKeys.includes(`${widgetPrefix}col_${column.key}`));
   const showAnyWidget = showHeaderWidget || showStatsWidget || showFiltersWidget || showTableWidget;
   const collectionHealth = useMemo(
-    () => getCollectionHealth(selectedRecord?.due_date, selectedRecord?.repayment_plan?.grace_period_days),
-    [selectedRecord?.due_date, selectedRecord?.repayment_plan?.grace_period_days],
+    () => getCollectionHealth(selectedRecord),
+    [selectedRecord],
   );
   const isSelectedRecordDraft = useMemo(
     () => isDraftProductType(selectedRecord?.product_type),
     [selectedRecord?.product_type],
   );
+  // Same rules as the server (FinanceController::storeCollection): only active loans that
+  // still have a balance can take a payment.
+  const collectionBlock = useMemo((): { allowed: boolean; reason: string } => {
+    if (!selectedRecord) return { allowed: false, reason: '' };
+
+    const status = String(selectedRecord.status || '').trim();
+    if (status !== 'active') {
+      const label = status === 'settled'
+        ? 'settled (fully paid)'
+        : status === 'pending_approval'
+          ? 'still pending approval'
+          : status || 'not active';
+      return { allowed: false, reason: `Payments can be added only to active loans. This loan is ${label}.` };
+    }
+
+    const balance = toNumber(selectedRecord.balance_amount);
+    const paid = toNumber(selectedRecord.total_paid_amount);
+    if (!isDraftProductType(selectedRecord.product_type) && Number.isFinite(balance) && balance <= 0 && Number.isFinite(paid) && paid > 0) {
+      return { allowed: false, reason: 'This loan is already fully paid. No balance is left to collect.' };
+    }
+
+    return { allowed: true, reason: '' };
+  }, [selectedRecord]);
+  const canDeletePayment = Boolean(selectedRecord?.workflow_permissions?.can_delete_payment);
   const openingOutstandingAmount = useMemo(() => {
     if (!selectedRecord) return 0;
 
+    // Opening (contract) outstanding = what was owed before any collection.
+    // balance_amount is already net of payments, so add total_paid back.
+    if (isSelectedRecordDraft) {
+      const draftValue = toNumber(selectedRecord.financed_amount);
+      if (Number.isFinite(draftValue)) {
+        return roundCurrency(Math.max(draftValue, 0));
+      }
+    }
+
     const outstanding = toNumber(selectedRecord.balance_amount);
+    const paid = toNumber(selectedRecord.total_paid_amount);
     if (Number.isFinite(outstanding)) {
-      return roundCurrency(Math.max(outstanding, 0));
+      return roundCurrency(Math.max(outstanding, 0) + (Number.isFinite(paid) ? Math.max(paid, 0) : 0));
     }
 
     const refundable = toNumber(selectedRecord.refund_amount);
@@ -754,11 +801,10 @@ export default function FinanceCollectionsPage() {
 
     const financed = toNumber(selectedRecord.financed_amount);
     return Number.isFinite(financed) ? roundCurrency(Math.max(financed, 0)) : 0;
-  }, [selectedRecord]);
-  const selectedRecordPenalty = useMemo(
-    () => (selectedRecord ? calculatePenaltyPreview(selectedRecord) : 0),
-    [selectedRecord],
-  );
+  }, [isSelectedRecordDraft, selectedRecord]);
+  // Penalty = the value stored on the loan by the server. The page no longer makes up its own
+  // penalty: finance payments do not charge a penalty, so a page-side figure was never collected.
+  const selectedRecordPenalty = Number.isFinite(toNumber(selectedRecord?.penalty)) ? toNumber(selectedRecord?.penalty) : 0;
   const collectionOutstandingById = useMemo(() => {
     const outstandingById = new Map<number, number>();
     if (!selectedRecord || !Array.isArray(selectedRecord.collections)) {
@@ -789,7 +835,8 @@ export default function FinanceCollectionsPage() {
         continue;
       }
 
-      const paidNow = Math.max(0, Number(item.payment_amount || 0));
+      // Overpayment is refunded, so only the applied portion reduces the balance.
+      const paidNow = Math.max(0, Number(item.payment_amount || 0) - Math.max(0, Number(item.refund_amount || 0)));
       runningPaid = roundCurrency(runningPaid + paidNow);
       outstandingById.set(key, roundCurrency(Math.max(openingOutstandingAmount - runningPaid, 0)));
     }
@@ -825,7 +872,8 @@ export default function FinanceCollectionsPage() {
     return `${year}-${month}-${day}`;
   }, [selectedRecord]);
 
-  const openFullRecord = async (id: number) => {
+  // keepResult: reload after posting a payment without clearing the "last payment" summary.
+  const openFullRecord = async (id: number, options: { keepResult?: boolean } = {}) => {
     if (!token) return;
     setDetailOpen(true);
     setDetailLoading(true);
@@ -845,14 +893,16 @@ export default function FinanceCollectionsPage() {
       const payload = await response.json();
       setSelectedRecord(payload as FinanceRow);
       setCollectionError('');
-      setLastCalculation(null);
+      if (!options.keepResult) {
+        setLastCalculation(null);
+      }
       setCollectionAmount('');
       setCollectionPayType('cash');
       setCollectionReference('');
       setChequeNo('');
       setChequeDate('');
       setChequeBank('');
-      setCollectionDate(new Date().toISOString().slice(0, 10));
+      setCollectionDate(businessTodayText());
     } catch {
       setDetailError('Failed to load full finance record details.');
     } finally {
@@ -863,14 +913,25 @@ export default function FinanceCollectionsPage() {
   const submitCollection = async () => {
     if (!token || !selectedRecord) return;
 
-    const amount = Number(collectionAmount);
-    if (!Number.isFinite(amount) || amount < 0) {
-      setCollectionError('Enter a valid payment amount.');
+    if (!collectionBlock.allowed) {
+      setCollectionError(collectionBlock.reason);
+      return;
+    }
+
+    const amount = roundCurrency(Number(collectionAmount));
+    if (!collectionAmount.trim() || !Number.isFinite(amount) || amount <= 0) {
+      setCollectionError('Enter a payment amount greater than 0.');
       return;
     }
 
     if (!collectionDate) {
       setCollectionError('Payment date is required.');
+      return;
+    }
+
+    const today = businessTodayText();
+    if (collectionDate > today) {
+      setCollectionError(`Payment date cannot be in the future (today is ${today}).`);
       return;
     }
 
@@ -880,6 +941,31 @@ export default function FinanceCollectionsPage() {
         return;
       }
     }
+
+    // Leasing: anything above the balance is saved as a refund (over payment). Make staff confirm it,
+    // so a typing mistake (e.g. 245,000 instead of 24,500) is caught before it is posted.
+    // Speed Draft is not checked here: its balance is capital only, so the final payment
+    // (capital + interest) is normally above it.
+    const balance = toNumber(selectedRecord.balance_amount);
+    if (!isSelectedRecordDraft && Number.isFinite(balance) && amount - balance > 0.009) {
+      const extra = roundCurrency(amount - Math.max(balance, 0));
+      setCollectionError('');
+      setUiConfirm({
+        open: true,
+        title: 'Amount is more than the balance',
+        message: `Payment ${formatAmount(amount)} is more than the balance ${formatAmount(balance)}. The extra ${formatAmount(extra)} will be recorded as a refund to the customer. Check the amount. Post it anyway?`,
+        confirmLabel: 'Post Payment',
+        cancelLabel: 'Change Amount',
+        onConfirm: () => postCollection(amount),
+      });
+      return;
+    }
+
+    await postCollection(amount);
+  };
+
+  const postCollection = async (amount: number) => {
+    if (!token || !selectedRecord) return;
 
     try {
       setCollecting(true);
@@ -937,7 +1023,7 @@ export default function FinanceCollectionsPage() {
         });
       }
 
-      await openFullRecord(selectedRecord.id);
+      await openFullRecord(selectedRecord.id, { keepResult: true });
       await fetchFinanceRows(token);
       setCollectionAmount('');
       setCollectionReference('');
@@ -1169,7 +1255,7 @@ export default function FinanceCollectionsPage() {
         <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl"></div>
       </div>
 
-      <div className="relative z-10 max-w-6xl mx-auto space-y-5">
+      <div className="relative z-10 max-w-none mx-auto space-y-5">
         <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
@@ -1178,7 +1264,7 @@ export default function FinanceCollectionsPage() {
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
                 <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -1233,6 +1319,27 @@ export default function FinanceCollectionsPage() {
           </div>
         ) : null}
 
+        {loadError ? (
+          <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 sm:flex-row sm:items-center sm:justify-between">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              disabled={reloadingRows}
+              onClick={async () => {
+                setReloadingRows(true);
+                try {
+                  await fetchFinanceRows(token);
+                } finally {
+                  setReloadingRows(false);
+                }
+              }}
+              className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+            >
+              {reloadingRows ? 'Retrying...' : 'Retry'}
+            </button>
+          </div>
+        ) : null}
+
         {!showAnyWidget ? (
           <div className="rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-5 text-sm font-semibold text-cyan-900">
             All widgets are currently hidden. Use `Restore Hidden Widgets` from the main dashboard to show them again.
@@ -1280,7 +1387,7 @@ export default function FinanceCollectionsPage() {
               </button>
             </WidgetCloseGate>
             {visibleStatsCards.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                 {visibleStatsCards.map((card) => (
                   <div key={card.key} className={`relative rounded-2xl border ${card.border} bg-white/86 backdrop-blur-xl p-4`}>
                     <WidgetCloseGate>
@@ -1334,12 +1441,13 @@ export default function FinanceCollectionsPage() {
 
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'pending_approval' | 'rejected')}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'pending_approval' | 'settled' | 'rejected')}
               className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900 min-w-[180px]"
             >
               <option value="all">All Status</option>
               <option value="active">Active</option>
               <option value="pending_approval">Pending Approval</option>
+              <option value="settled">Settled</option>
               <option value="rejected">Rejected</option>
             </select>
           </div>
@@ -1406,7 +1514,8 @@ export default function FinanceCollectionsPage() {
                 <tbody>
                   {pagedRows.map((row) => {
                     const customer = `${row.customer?.first_name || ''} ${row.customer?.last_name || ''}`.trim();
-                    const penaltyPreview = calculatePenaltyPreview(row);
+                    const storedPenalty = Number.isFinite(toNumber(row.penalty)) ? toNumber(row.penalty) : 0;
+                    const arrearsValue = rowArrears(row);
                     return (
                       <tr key={row.id} className="border-b border-cyan-100 last:border-b-0 hover:bg-cyan-50/40 transition-colors">
                         {visibleTableColumns.map((column) => {
@@ -1417,13 +1526,24 @@ export default function FinanceCollectionsPage() {
                           if (column.key === 'vehicle_no') return <td key={column.key} className="px-3 py-2">{row.vehicle_details?.vehicle_no || '-'}</td>;
                           if (column.key === 'product') return <td key={column.key} className="px-3 py-2">{row.product_type || '-'}</td>;
                           if (column.key === 'financed') return <td key={column.key} className="px-3 py-2">{formatAmount(row.financed_amount)}</td>;
-                          if (column.key === 'penalty') return <td key={column.key} className="px-3 py-2">{formatAmount(penaltyPreview)}</td>;
-                          if (column.key === 'arrears') return <td key={column.key} className="px-3 py-2">{formatAmount(row.arrears)}</td>;
+                          if (column.key === 'penalty') return <td key={column.key} className="px-3 py-2">{formatAmount(storedPenalty)}</td>;
+                          if (column.key === 'arrears') {
+                            return (
+                              <td
+                                key={column.key}
+                                className={`px-3 py-2 ${arrearsValue !== null && arrearsValue > 0.009 ? 'font-semibold text-rose-700' : ''}`}
+                                title={arrearsValue === null ? 'Speed Draft has no arrears: unpaid interest is added to the draft value.' : undefined}
+                              >
+                                {arrearsValue === null ? 'n/a' : formatAmount(arrearsValue)}
+                              </td>
+                            );
+                          }
                           if (column.key === 'installment') return <td key={column.key} className="px-3 py-2">{formatAmount(row.installment_amount)}</td>;
+                          if (column.key === 'total_paid') return <td key={column.key} className="px-3 py-2 font-semibold text-emerald-700">{formatAmount(row.total_paid_amount)}</td>;
                           if (column.key === 'terms') return <td key={column.key} className="px-3 py-2">{Number.isFinite(toNumber(row.interest_rate)) ? `${toNumber(row.interest_rate).toFixed(2)}%` : '-'} / {row.tenure_months || '-'} mo</td>;
                           if (column.key === 'start_date') return <td key={column.key} className="px-3 py-2">{formatDate(row.start_date)}</td>;
                           if (column.key === 'due_date') return <td key={column.key} className="px-3 py-2">{formatDate(row.due_date)}</td>;
-                          if (column.key === 'due_date_count') return <td key={column.key} className="px-3 py-2">{dueDateCountLabel(row.due_date)}</td>;
+                          if (column.key === 'due_date_count') return <td key={column.key} className="px-3 py-2">{dueDateCountLabel(row)}</td>;
                           if (column.key === 'status') {
                             return (
                               <td key={column.key} className="px-3 py-2">
@@ -1558,17 +1678,27 @@ export default function FinanceCollectionsPage() {
                       <div><span className="text-slate-500">Down Payment: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.down_payment)}</span></div>
                       <div><span className="text-slate-500">{isSelectedRecordDraft ? 'Draft Value: ' : 'Financed: '}</span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.financed_amount)}</span></div>
                       <div><span className="text-slate-500">Installment: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.installment_amount)}</span></div>
-                      <div><span className="text-slate-500">{isSelectedRecordDraft ? 'Due Draft Value: ' : 'Due Capital: '}</span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.due_capital_amount)}</span></div>
-                      <div><span className="text-slate-500">Current Due Amount: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.due_amount)}</span></div>
+                      {/* Speed Draft installments are interest only (no capital due), so the capital line is hidden for it. */}
+                      {!isSelectedRecordDraft && (
+                        <div><span className="text-slate-500">Due Capital: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.due_capital_amount)}</span></div>
+                      )}
+                      <div><span className="text-slate-500">{isSelectedRecordDraft ? 'Interest Due (this month): ' : 'Current Due Amount: '}</span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.due_amount)}</span></div>
                       <div><span className="text-slate-500">Current Due Date: </span><span className="font-semibold text-slate-900">{formatDate(selectedRecord.due_date)}</span></div>
                       <div><span className="text-slate-500">Next Collection Date: </span><span className="font-semibold text-slate-900">{formatDate(selectedRecord.next_collection_date)}</span></div>
                       <div><span className="text-slate-500">Interest: </span><span className="font-semibold text-slate-900">{Number.isFinite(toNumber(selectedRecord.interest_rate)) ? `${toNumber(selectedRecord.interest_rate).toFixed(2)}%` : '-'}</span></div>
                       <div><span className="text-slate-500">Interest Type: </span><span className="font-semibold text-slate-900 capitalize">{selectedRecord.interest_type || '-'}</span></div>
-                      <div><span className="text-slate-500">{isSelectedRecordDraft ? 'Opening Draft Value: ' : 'Outstanding Balance: '}</span><span className="font-semibold text-slate-900">{formatAmount(openingOutstandingAmount)}</span></div>
+                      <div><span className="text-slate-500">{isSelectedRecordDraft ? 'Opening Draft Value: ' : 'Contract Total (Opening): '}</span><span className="font-semibold text-slate-900">{formatAmount(openingOutstandingAmount)}</span></div>
                       <div><span className="text-slate-500">Total Paid: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.total_paid_amount)}</span></div>
                       <div><span className="text-slate-500">Balance: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.balance_amount)}</span></div>
-                      <div><span className="text-slate-500">Refund: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.refund_amount)}</span></div>
-                      <div><span className="text-slate-500">Arrears: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.arrears)}</span></div>
+                      <div><span className="text-slate-500">Total Payable (Refund): </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.refund_amount)}</span></div>
+                      <div>
+                        <span className="text-slate-500">Arrears: </span>
+                        {isSelectedRecordDraft ? (
+                          <span className="font-semibold text-slate-500" title="Speed Draft has no arrears: unpaid interest is added to the draft value.">n/a (unpaid interest is added to draft value)</span>
+                        ) : (
+                          <span className={`font-semibold ${toNumber(selectedRecord.arrears) > 0.009 ? 'text-rose-700' : 'text-slate-900'}`}>{formatAmount(selectedRecord.arrears)}</span>
+                        )}
+                      </div>
                       <div><span className="text-slate-500">Penalty: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecordPenalty)}</span></div>
                     </div>
                   </div>
@@ -1700,12 +1830,19 @@ export default function FinanceCollectionsPage() {
 
                   <div className="rounded-xl border border-emerald-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 mb-3">Post Collection</p>
+                    {!collectionBlock.allowed ? (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
+                        {collectionBlock.reason}
+                      </div>
+                    ) : (
+                    <>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Date</label>
                         <input
                           type="date"
                           value={collectionDate}
+                          max={businessTodayText()}
                           onChange={(e) => setCollectionDate(e.target.value)}
                           className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-900"
                         />
@@ -1714,7 +1851,7 @@ export default function FinanceCollectionsPage() {
                         <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Amount</label>
                         <input
                           type="number"
-                          min="0"
+                          min="0.01"
                           step="0.01"
                           value={collectionAmount}
                           onChange={(e) => setCollectionAmount(e.target.value)}
@@ -1799,6 +1936,8 @@ export default function FinanceCollectionsPage() {
                         </button>
                       </div>
                     </div>
+                    </>
+                    )}
 
                     {collectionError && (
                       <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
@@ -1855,7 +1994,7 @@ export default function FinanceCollectionsPage() {
                                 </td>
                                 <td className="px-2 py-2">{formatAmount(item.interest_paid)}</td>
                                 <td className="px-2 py-2">{formatAmount(item.principal_paid)}</td>
-                                <td className="px-2 py-2">{formatAmount(item.arrears)}</td>
+                                <td className="px-2 py-2">{isSelectedRecordDraft ? 'n/a' : formatAmount(item.arrears)}</td>
                                 <td className="px-2 py-2">{formatAmount(collectionOutstandingById.get(Number(item.id)) ?? item.remaining_capital)}</td>
                                 <td className="px-2 py-2">
                                   <button
@@ -1872,15 +2011,17 @@ export default function FinanceCollectionsPage() {
                                   >
                                     Download receipt
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => deleteCollection(item.id)}
-                                    disabled={deletingCollectionId === item.id || collecting || detailLoading}
-                                    className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                    {deletingCollectionId === item.id ? 'Deleting...' : 'Delete'}
-                                  </button>
+                                  {canDeletePayment && (
+                                    <button
+                                      type="button"
+                                      onClick={() => deleteCollection(item.id)}
+                                      disabled={deletingCollectionId === item.id || collecting || detailLoading}
+                                      className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      {deletingCollectionId === item.id ? 'Deleting...' : 'Delete'}
+                                    </button>
+                                  )}
                                 </td>
                               </tr>
                             ))}

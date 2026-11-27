@@ -2494,7 +2494,7 @@ export default function CompanySettingsPage() {
         <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300/25 blur-3xl" />
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         {/* Hero */}
         <div className="overflow-hidden rounded-3xl border border-white/70 bg-white/85 shadow-xl backdrop-blur-xl">
           <div className="bg-gradient-to-r from-slate-700 via-cyan-700 to-indigo-700 px-6 py-6 sm:px-8">

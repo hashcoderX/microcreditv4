@@ -816,7 +816,7 @@ export default function RepaymentReportPage() {
       <div className="pointer-events-none absolute inset-0 opacity-[0.18]" style={{ backgroundImage: 'linear-gradient(rgba(14,116,144,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(14,116,144,0.15) 1px, transparent 1px)', backgroundSize: '34px 34px' }}>
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         <div className="bg-white/80 backdrop-blur-2xl rounded-[1.7rem] border border-white/80 shadow-[0_30px_85px_-35px_rgba(6,182,212,0.55)] p-6 md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>

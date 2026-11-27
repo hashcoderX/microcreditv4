@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import CompanyNameText from '@/app/components/CompanyNameText';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import {
@@ -32,6 +33,7 @@ import {
   type SavingsAccountType,
   type SavingsInterestType,
 } from '@/lib/savingsAccountConfig';
+import { fetchAllSavingsAccounts } from '@/lib/savingsAccountsApi';
 
 type CustomerSummary = {
   id: number;
@@ -160,6 +162,11 @@ export default function SavingsOpenAccountPage() {
   const [openedAt, setOpenedAt] = useState('');
   const [resolvedCustomer, setResolvedCustomer] = useState<CustomerSummary | null>(null);
   const [openingValidationSettings, setOpeningValidationSettings] = useState<SavingsOpeningValidationSettings | null>(null);
+  // Accounts list: search + paging (it showed only the first 15 accounts before).
+  const [listSearch, setListSearch] = useState('');
+  const [listPage, setListPage] = useState(1);
+  const LIST_PAGE_SIZE = 15;
+  const preselectDoneRef = useRef(false);
   const widgetPrefix = 'savings_accounts_widget_';
 
   const availableAccountTypes = useMemo(
@@ -444,16 +451,8 @@ export default function SavingsOpenAccountPage() {
   const loadAccounts = async (authToken: string) => {
     setLoadingAccounts(true);
     try {
-      const response = await axios.get('/api/savings-accounts', {
-        headers: { Authorization: `Bearer ${authToken}`, Accept: 'application/json' },
-        params: { per_page: 200 },
-      });
-      const rows = Array.isArray(response.data?.data)
-        ? response.data.data
-        : Array.isArray(response.data)
-          ? response.data
-          : [];
-      setAccounts(rows as SavingsAccountRow[]);
+      // All accounts (was limited to 200, so totals were wrong).
+      setAccounts(await fetchAllSavingsAccounts<SavingsAccountRow>(authToken));
     } catch {
       setAccounts([]);
     } finally {
@@ -670,6 +669,33 @@ export default function SavingsOpenAccountPage() {
     setActiveStep(2);
   };
 
+  // Opened from "Open Account" on the customers page: select that customer straight away.
+  useEffect(() => {
+    if (!token || preselectDoneRef.current || typeof window === 'undefined') return;
+    const customerId = Number(new URLSearchParams(window.location.search).get('customer_id') || 0);
+    if (!Number.isInteger(customerId) || customerId <= 0) return;
+    preselectDoneRef.current = true;
+
+    axios
+      .get(`/api/customers/${customerId}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      })
+      .then((response) => {
+        const customer = (response.data?.data ?? response.data) as CustomerSummary | null;
+        if (!customer || !customer.id) throw new Error('not found');
+        const code = String(customer.customer_code || '').trim();
+        setResolvedCustomer(customer);
+        setAccountCustomerNo(code);
+        setCustomerSearchText(`${code} | ${customer.first_name || ''} ${customer.last_name || ''}`.trim());
+        setSuccessMessage(`Customer selected: ${customer.first_name || ''} ${customer.last_name || ''}. Now choose the account type.`);
+        setErrorMessage('');
+        setActiveStep(2);
+      })
+      .catch(() => {
+        setErrorMessage('Could not load the selected customer. Please search for them below.');
+      });
+  }, [token]);
+
   const clearCustomer = () => {
     setResolvedCustomer(null);
     setAccountCustomerNo('');
@@ -783,6 +809,25 @@ export default function SavingsOpenAccountPage() {
   const visibleTableColumns = tableColumns.filter(
     (column) => !hiddenWidgetKeys.has(`${widgetPrefix}col_${column.key}`)
   );
+  const listTerm = listSearch.trim().toLowerCase();
+  const filteredListAccounts = listTerm
+    ? accounts.filter((row) =>
+        [
+          row.account_number,
+          row.customer?.customer_code,
+          row.customer?.first_name,
+          row.customer?.last_name,
+          row.customer?.phone,
+          row.customer?.nic_passport,
+        ]
+          .map((value) => String(value || '').toLowerCase())
+          .join(' ')
+          .includes(listTerm)
+      )
+    : accounts;
+  const listPageCount = Math.max(1, Math.ceil(filteredListAccounts.length / LIST_PAGE_SIZE));
+  const safeListPage = Math.min(Math.max(listPage, 1), listPageCount);
+  const pagedListAccounts = filteredListAccounts.slice((safeListPage - 1) * LIST_PAGE_SIZE, safeListPage * LIST_PAGE_SIZE);
   const isAnyWidgetVisible =
     showHeroWidget || showMainFormWidget || showSidebarWidget || showAccountsListWidget;
 
@@ -796,7 +841,7 @@ export default function SavingsOpenAccountPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50/80 to-yellow-50 p-4 sm:p-6">
-      <div className="max-w-7xl mx-auto space-y-5">
+      <div className="max-w-none mx-auto space-y-5">
         <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
@@ -805,7 +850,7 @@ export default function SavingsOpenAccountPage() {
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
                 <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -886,9 +931,9 @@ export default function SavingsOpenAccountPage() {
                 </div>
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-100">Savings & Deposits</p>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Open Account</h1>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Step 2 · Open Account</h1>
                   <p className="text-sm text-amber-50/95 mt-1 max-w-xl">
-                    Register savings, current, or investment accounts with the right interest structure.
+                    Pick an existing customer, choose the account type, check the summary and open the account. Not registered yet? Do Step 1 first.
                   </p>
                 </div>
               </div>
@@ -1428,9 +1473,25 @@ export default function SavingsOpenAccountPage() {
           <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-orange-100 bg-gradient-to-r from-orange-50/80 to-transparent">
             <div className="flex items-center gap-2">
               <CircleDollarSign className="h-5 w-5 text-orange-700" />
-              <h2 className="text-lg font-bold text-slate-900">Recent accounts</h2>
+              <h2 className="text-lg font-bold text-slate-900">Accounts</h2>
             </div>
-            <span className="text-xs font-semibold text-slate-500">{accounts.length} total</span>
+            <span className="text-xs font-semibold text-slate-500 pr-8">
+              {listTerm ? `${filteredListAccounts.length} of ${accounts.length}` : `${accounts.length} total`}
+            </span>
+          </div>
+          <div className="border-b border-orange-100 px-5 py-3">
+            <label className="flex items-center gap-2 rounded-xl border border-orange-100 bg-white px-3 py-2 focus-within:border-orange-300">
+              <Search className="h-4 w-4 text-slate-400" />
+              <input
+                value={listSearch}
+                onChange={(e) => {
+                  setListSearch(e.target.value);
+                  setListPage(1);
+                }}
+                placeholder="Search account no, customer no, name, phone or NIC"
+                className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+              />
+            </label>
           </div>
 
           {loadingAccounts ? (
@@ -1444,6 +1505,11 @@ export default function SavingsOpenAccountPage() {
               <Banknote className="h-12 w-12 text-orange-200 mx-auto" />
               <p className="mt-3 text-sm font-semibold text-slate-700">No accounts yet</p>
               <p className="text-xs text-slate-500 mt-1">Open your first savings or deposit account above.</p>
+            </div>
+          ) : filteredListAccounts.length === 0 ? (
+            <div className="py-12 text-center px-6">
+              <p className="text-sm font-semibold text-slate-700">No account matches “{listSearch}”.</p>
+              <p className="text-xs text-slate-500 mt-1">Check the spelling, or search by customer number or phone.</p>
             </div>
           ) : visibleTableColumns.length === 0 ? (
             <div className="py-16 text-center px-6">
@@ -1476,7 +1542,7 @@ export default function SavingsOpenAccountPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-orange-50">
-                  {accounts.slice(0, 15).map((row) => (
+                  {pagedListAccounts.map((row) => (
                     <tr key={row.id} className="hover:bg-orange-50/40 transition">
                       {visibleTableColumns.map((column) => {
                         if (column.key === 'account') {
@@ -1518,6 +1584,13 @@ export default function SavingsOpenAccountPage() {
                               <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
+                                  onClick={() => router.push(`/dashboard/savings-deposits/transactions?account_id=${row.id}`)}
+                                  className="inline-flex items-center whitespace-nowrap rounded-lg bg-orange-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-orange-700"
+                                >
+                                  Deposit / Withdraw
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => setDetailsRow(row)}
                                   className="inline-flex items-center rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-800 hover:bg-orange-100"
                                 >
@@ -1551,6 +1624,32 @@ export default function SavingsOpenAccountPage() {
                   ))}
                 </tbody>
               </table>
+              {listPageCount > 1 ? (
+                <div className="flex flex-col gap-2 border-t border-orange-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-slate-600">
+                    Showing {(safeListPage - 1) * LIST_PAGE_SIZE + 1} - {Math.min(safeListPage * LIST_PAGE_SIZE, filteredListAccounts.length)} of {filteredListAccounts.length}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setListPage(Math.max(safeListPage - 1, 1))}
+                      disabled={safeListPage <= 1}
+                      className="rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs font-semibold text-orange-800 disabled:opacity-50"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-xs font-semibold text-slate-600">Page {safeListPage} / {listPageCount}</span>
+                    <button
+                      type="button"
+                      onClick={() => setListPage(Math.min(safeListPage + 1, listPageCount))}
+                      disabled={safeListPage >= listPageCount}
+                      className="rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs font-semibold text-orange-800 disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
         </div>

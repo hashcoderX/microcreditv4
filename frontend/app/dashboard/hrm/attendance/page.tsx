@@ -530,7 +530,7 @@ export default function AttendancePage() {
       </div>
 
       {widgetNotice && (
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
         </div>
       )}
@@ -549,7 +549,7 @@ export default function AttendancePage() {
             ×
           </button>
         </WidgetCloseGate>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row justify-between sm:items-center h-auto sm:h-16 py-3 sm:py-0 gap-3 sm:gap-0">
             <div className="flex items-center justify-between sm:justify-start">
               <button onClick={() => router.push('/dashboard/hrm')} className="flex items-center space-x-2 text-gray-700 hover:text-orange-600 transition-colors duration-300">
@@ -570,7 +570,7 @@ export default function AttendancePage() {
       </nav>
       )}
 
-      <main className="relative z-10 max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
         {/* Header */}
         {!hiddenWidgetKeys.includes(`${widgetPrefix}header`) && (
         <div className="text-center mb-8 relative">

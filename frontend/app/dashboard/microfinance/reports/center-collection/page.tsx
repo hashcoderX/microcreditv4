@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -422,7 +423,7 @@ export default function CenterCollectionReportPage() {
         <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-emerald-300/30 blur-3xl"></div>
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center space-x-3">
@@ -430,7 +431,7 @@ export default function CenterCollectionReportPage() {
                 <span className="text-sm font-bold text-white">DOF</span>
               </div>
               <h1 className="max-w-[220px] truncate bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                Desk of Finance
+                <CompanyNameText />
               </h1>
             </div>
 

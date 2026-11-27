@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -183,7 +184,7 @@ export default function LoanManagementPage() {
                 <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-sky-300/70 blur-3xl"></div>
             </div>
 
-            <nav className="max-w-7xl mx-auto relative z-10 mb-6 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl">
+            <nav className="max-w-none mx-auto relative z-10 mb-6 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl">
                 <div className="px-4 sm:px-6 lg:px-8">
                     <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center">
@@ -192,7 +193,7 @@ export default function LoanManagementPage() {
                                     <span className="text-white font-bold text-sm">DOF</span>
                                 </div>
                                 <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-cyan-600 to-emerald-600 bg-clip-text text-transparent truncate max-w-[180px] sm:max-w-none">
-                                    Desk of Finance
+                                    <CompanyNameText />
                                 </h1>
                             </div>
                         </div>
@@ -241,7 +242,7 @@ export default function LoanManagementPage() {
                 </div>
             </nav>
 
-            <div className="max-w-7xl mx-auto space-y-8 relative z-10">
+            <div className="max-w-none mx-auto space-y-8 relative z-10">
                 <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-[0_24px_60px_-28px_rgba(8,47,73,0.65)] border border-white/50 p-6 md:p-8">
                     <div className="flex items-start justify-between gap-4 flex-wrap">
                         <div>

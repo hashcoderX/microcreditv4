@@ -14,6 +14,7 @@ class MicrofinanceLoanRequest extends Model
     protected $fillable = [
         'branch_id',
         'loan_scope',
+        'mf_loan_product_id',
         'mf_route_id',
         'mf_center_id',
         'mf_group_id',
@@ -151,6 +152,11 @@ class MicrofinanceLoanRequest extends Model
     public function documents()
     {
         return $this->hasMany(MicrofinanceLoanRequestDocument::class, 'mf_loan_request_id');
+    }
+
+    public function loanProduct()
+    {
+        return $this->belongsTo(MicrofinanceLoanProduct::class, 'mf_loan_product_id');
     }
 
     public function collections()

@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -153,7 +154,7 @@ export default function Home() {
       <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-2">
         <div className="rounded-3xl border border-white/50 bg-white/55 p-8 shadow-[0_25px_65px_-30px_rgba(12,74,110,0.7)] backdrop-blur-xl">
           <div className="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.15em] text-cyan-700">
-            Desk of Finance
+            <CompanyNameText />
           </div>
           <h1 className="mt-4 text-4xl font-black leading-tight text-slate-900 sm:text-5xl">
             Business

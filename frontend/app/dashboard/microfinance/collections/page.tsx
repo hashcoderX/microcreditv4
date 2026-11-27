@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl, getBackendOrigin, resolveStorageAssetUrl } from '@/lib/api';
 import CollectionReceiptBill, {
@@ -58,6 +59,7 @@ type LoanRow = {
   penalty_scheme?: 'fixed_daily' | 'daily_percentage' | 'one_time' | 'monthly_percentage' | string | null;
   penalty_scheme_type?: 'fixed_daily' | 'daily_percentage' | 'one_time' | 'monthly_percentage' | string | null;
   penalty_value_mode?: 'amount' | 'percentage' | string | null;
+  penalty_base?: string | null;
   penalty_amount_or_rate?: number | string | null;
   penalty_lapse_days?: number | string | null;
   penalty_preview_amount?: number | string | null;
@@ -92,6 +94,59 @@ type BulkCollectionMember = {
   outstandingAmount: number;
   amount: string;
   selected: boolean;
+};
+
+// Local calendar date (YYYY-MM-DD). Do not use toISOString() for dates: it converts to UTC,
+// which is 5½ hours behind Sri Lanka and gives the previous day for local-midnight dates.
+const localDateKey = (date: Date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+type PenaltyScheme = 'fixed_daily' | 'daily_percentage' | 'fixed_weekly' | 'weekly_percentage' | 'one_time' | 'monthly_percentage';
+
+const PENALTY_SCHEMES: PenaltyScheme[] = ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'];
+
+const resolvePenaltyScheme = (raw: unknown): PenaltyScheme => {
+  const value = String(raw || '').trim().toLowerCase() as PenaltyScheme;
+  return PENALTY_SCHEMES.includes(value) ? value : 'daily_percentage';
+};
+
+// Penalty base, same as the backend: installment (default), arrears or loan amount.
+const resolvePenaltyBaseAmount = (
+  base: unknown,
+  amounts: { installment: number; arrears: number; loanAmount: number }
+) => {
+  const key = String(base || '').trim().toLowerCase();
+  if (key === 'arrears_amount') return Math.max(amounts.arrears, 0);
+  if (key === 'loan_amount') return Math.max(amounts.loanAmount, 0);
+  return Math.max(amounts.installment, 0);
+};
+
+// Same formula as LoanCollectionController::calculatePenaltyByScheme (backend).
+const calculatePenaltyAmount = (
+  scheme: PenaltyScheme,
+  valueMode: 'amount' | 'percentage',
+  amountOrRate: number,
+  baseAmount: number,
+  lateDays: number
+) => {
+  if (lateDays <= 0 || amountOrRate <= 0) return 0;
+  if (valueMode === 'percentage' && baseAmount <= 0) return 0;
+
+  const periods =
+    scheme === 'one_time'
+      ? 1
+      : scheme === 'fixed_weekly' || scheme === 'weekly_percentage'
+        ? lateDays / 7
+        : scheme === 'monthly_percentage'
+          ? lateDays / 30
+          : lateDays;
+
+  const amount = valueMode === 'percentage' ? (baseAmount * amountOrRate * periods) / 100 : amountOrRate * periods;
+  return Math.round(Math.max(amount, 0) * 100) / 100;
 };
 
 const normalizeCollectionDate = (row: Record<string, unknown>) => {
@@ -192,7 +247,7 @@ export default function CollectionManagementPage() {
   const [debtTargetDate, setDebtTargetDate] = useState(() => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow.toISOString().slice(0, 10);
+    return localDateKey(tomorrow);
   });
   const [query, setQuery] = useState('');
   const [loanOfficerFilter, setLoanOfficerFilter] = useState('all');
@@ -213,7 +268,8 @@ export default function CollectionManagementPage() {
     installmentAmount: number;
     refundableAmount: number;
     dueDate: string;
-    penaltyScheme: 'fixed_daily' | 'daily_percentage' | 'one_time' | 'monthly_percentage';
+    penaltyScheme: PenaltyScheme;
+    penaltyBaseAmount: number;
     penaltyValueMode: 'amount' | 'percentage';
     penaltyAmountOrRate: number;
     penaltyRate: number;
@@ -233,12 +289,13 @@ export default function CollectionManagementPage() {
     refundableAmount: 0,
     dueDate: '',
     penaltyScheme: 'daily_percentage',
+    penaltyBaseAmount: 0,
     penaltyValueMode: 'percentage',
     penaltyAmountOrRate: 0,
     penaltyRate: 0,
     graceDays: 0,
     note: '',
-    date: new Date().toISOString().split('T')[0],
+    date: localDateKey(),
   });
   const [collectSaving, setCollectSaving] = useState(false);
   const [qrScanModal, setQrScanModal] = useState<{
@@ -274,7 +331,7 @@ export default function CollectionManagementPage() {
     groupId: null,
     groupName: '',
     groupCode: '',
-    date: new Date().toISOString().split('T')[0],
+    date: localDateKey(),
     paymentType: 'cash',
     paymentReference: '',
     note: '',
@@ -315,7 +372,7 @@ export default function CollectionManagementPage() {
     interestDiscountAmount: '0',
     paymentType: 'cash',
     paymentReference: '',
-    date: new Date().toISOString().split('T')[0],
+    date: localDateKey(),
     note: '',
   });
   const [earlySettlementSaving, setEarlySettlementSaving] = useState(false);
@@ -874,7 +931,7 @@ export default function CollectionManagementPage() {
 
   const todayCollectedByLoan = useMemo(() => {
     const map = new Map<number, number>();
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = localDateKey();
 
     collections.forEach((row) => {
       const loanId = Number(row.mf_loan_request_id || 0);
@@ -946,12 +1003,27 @@ export default function CollectionManagementPage() {
     });
   };
 
+  // Paid: a payment was recorded on the target date (after paying, due_date moves to the next
+  // installment, so we must not require due_date === target). Pending: something is due on or
+  // before the target date and nothing was paid that day.
   const getLoanRecordRowState = (loan: LoanRow, targetDate: string): 'paid' | 'pending' | 'neutral' => {
-    const dueDate = normalizeDateKey(loan.due_date || '');
-    if (!targetDate || dueDate !== targetDate) return 'neutral';
-
+    if (!targetDate) return 'neutral';
     if (hasCollectionOnDate(loan.id, targetDate)) return 'paid';
-    return 'pending';
+
+    const dueDate = normalizeDateKey(loan.due_date || '');
+    if (dueDate !== '' && dueDate <= targetDate && hasOutstandingBalance(loan)) return 'pending';
+    return 'neutral';
+  };
+
+  // A loan belongs in a "collect on this date" list when something is due on or before that
+  // date (this includes overdue loans) or when it was already paid that day (shown as paid).
+  const isDueOrPaidOn = (loan: LoanRow, targetDate: string) => {
+    if (!targetDate) return false;
+    if (hasCollectionOnDate(loan.id, targetDate)) return true;
+    if (!hasOutstandingBalance(loan)) return false;
+
+    const dueDate = normalizeDateKey(loan.due_date || '');
+    return dueDate !== '' && dueDate <= targetDate;
   };
 
   const getLoanRecordRowClass = (loan: LoanRow, targetDate: string) => {
@@ -966,74 +1038,6 @@ export default function CollectionManagementPage() {
     }
 
     return 'border-b border-cyan-100 last:border-b-0 hover:bg-cyan-50/40 transition-colors cursor-pointer';
-  };
-
-  const alignToMeetingDay = (date: Date, meetingDay?: string | null) => {
-    const dayName = String(meetingDay || '')
-      .trim()
-      .toLowerCase();
-
-    if (!dayName) {
-      return new Date(date);
-    }
-
-    const dayMap: Record<string, number> = {
-      sunday: 0,
-      monday: 1,
-      tuesday: 2,
-      wednesday: 3,
-      thursday: 4,
-      friday: 5,
-      saturday: 6,
-    };
-
-    if (!(dayName in dayMap)) {
-      return new Date(date);
-    }
-
-    const cursor = new Date(date);
-    const delta = (dayMap[dayName] - cursor.getDay() + 7) % 7;
-    cursor.setDate(cursor.getDate() + delta);
-    return cursor;
-  };
-
-  const shiftDateByRefundOption = (date: Date, refundOption: string, meetingDay?: string | null) => {
-    const next = new Date(date);
-
-    if (refundOption === 'day') {
-      next.setDate(next.getDate() + 1);
-      return next;
-    }
-
-    if (refundOption === 'week') {
-      next.setDate(next.getDate() + 7);
-      return alignToMeetingDay(next, meetingDay);
-    }
-
-    next.setMonth(next.getMonth() + 1);
-    return alignToMeetingDay(next, meetingDay);
-  };
-
-  const shiftDateBackByRefundOption = (date: Date, refundOption: string, steps: number, meetingDay?: string | null) => {
-    const safeSteps = Math.max(steps, 0);
-    const prev = new Date(date);
-
-    if (safeSteps === 0) {
-      return prev;
-    }
-
-    if (refundOption === 'day') {
-      prev.setDate(prev.getDate() - safeSteps);
-      return prev;
-    }
-
-    if (refundOption === 'week') {
-      prev.setDate(prev.getDate() - (safeSteps * 7));
-      return alignToMeetingDay(prev, meetingDay);
-    }
-
-    prev.setMonth(prev.getMonth() - safeSteps);
-    return alignToMeetingDay(prev, meetingDay);
   };
 
   const parseLoanDate = (value?: string | null): Date | null => {
@@ -1084,68 +1088,30 @@ export default function CollectionManagementPage() {
 
     const arrearsStart = new Date(graceEnd);
     arrearsStart.setDate(arrearsStart.getDate() + 1);
-    return `Grace ends ${formatDateDisplay(graceEnd.toISOString().slice(0, 10))} • Arrears from ${formatDateDisplay(arrearsStart.toISOString().slice(0, 10))}`;
+    return `Grace ends ${formatDateDisplay(localDateKey(graceEnd))} • Arrears from ${formatDateDisplay(localDateKey(arrearsStart))}`;
   };
 
+  // List penalty preview. Prefer the server's figures (same method as the amount actually charged
+  // when a payment is saved); otherwise calculate locally with the same formula.
   const getPenaltyPreview = (loan: LoanRow) => {
     const apiLateDays = Number(loan.penalty_lapse_days ?? NaN);
     const apiPenaltyAmount = Number(loan.penalty_preview_amount ?? NaN);
     if (Number.isFinite(apiLateDays) && Number.isFinite(apiPenaltyAmount)) {
-      const apiLateSafe = Math.max(Math.trunc(apiLateDays), 0);
-      if (apiLateSafe > 0 || Number(loan.arrears_balance || 0) <= 0) {
-        return {
-          lateDays: apiLateSafe,
-          amount: Math.max(apiPenaltyAmount, 0),
-        };
-      }
-
-      // Fallback: when arrears exists but API late days is zero, estimate from oldest overdue cycle.
-      const dueDate = parseLoanDate(loan.due_date);
-      const installment = Number(loan.installment_amount || 0);
-      const arrears = Number(loan.arrears_balance || 0);
-      if (dueDate && installment > 0 && arrears > 0) {
-        const refundMode = String(loan.refund_option || 'month');
-        const overdueInstallments = Math.floor((arrears + 0.000001) / installment);
-        if (overdueInstallments > 0) {
-          const effectiveDueDate = shiftDateBackByRefundOption(dueDate, refundMode, overdueInstallments, loan.center?.meeting_day);
-          const graceDays = resolveGraceDays(loan.penalty_grace_days);
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          const msPerDay = 1000 * 60 * 60 * 24;
-          const dayDiff = Math.floor((today.getTime() - effectiveDueDate.getTime()) / msPerDay);
-          if (dayDiff > graceDays) {
-            const lateDays = dayDiff - graceDays;
-            return {
-              lateDays,
-              amount: Math.max(apiPenaltyAmount, 0),
-            };
-          }
-        }
-      }
-
       return {
-        lateDays: apiLateSafe,
+        lateDays: Math.max(Math.trunc(apiLateDays), 0),
         amount: Math.max(apiPenaltyAmount, 0),
       };
     }
 
-    const schemeRaw = String(loan.penalty_scheme_type || loan.penalty_scheme || '').trim().toLowerCase();
-    const penaltyScheme =
-      schemeRaw === 'fixed_daily' ||
-      schemeRaw === 'daily_percentage' ||
-      schemeRaw === 'one_time' ||
-      schemeRaw === 'monthly_percentage'
-        ? (schemeRaw as 'fixed_daily' | 'daily_percentage' | 'one_time' | 'monthly_percentage')
-        : 'daily_percentage';
+    const penaltyScheme = resolvePenaltyScheme(loan.penalty_scheme_type || loan.penalty_scheme);
     const modeRaw = String(loan.penalty_value_mode || '').trim().toLowerCase();
     const penaltyValueMode: 'amount' | 'percentage' = modeRaw === 'amount' || modeRaw === 'percentage'
       ? (modeRaw as 'amount' | 'percentage')
-      : (penaltyScheme === 'daily_percentage' || penaltyScheme === 'monthly_percentage' ? 'percentage' : 'amount');
+      : (penaltyScheme === 'daily_percentage' || penaltyScheme === 'monthly_percentage' || penaltyScheme === 'weekly_percentage' ? 'percentage' : 'amount');
     const penaltyAmountOrRate = Number(loan.penalty_amount_or_rate ?? loan.penalty_rate ?? 0);
-    const installment = Number(loan.installment_amount || 0);
     const dueDate = parseLoanDate(loan.due_date);
 
-    if (!dueDate || penaltyAmountOrRate <= 0 || installment <= 0) {
+    if (!dueDate || penaltyAmountOrRate <= 0) {
       return { lateDays: 0, amount: 0 };
     }
 
@@ -1161,26 +1127,15 @@ export default function CollectionManagementPage() {
     }
 
     const lateDays = dayDiff - graceDays;
-    let amount = 0;
-
-    if (penaltyScheme === 'one_time') {
-      amount = penaltyValueMode === 'percentage'
-        ? (installment * penaltyAmountOrRate) / 100
-        : penaltyAmountOrRate;
-    } else if (penaltyScheme === 'monthly_percentage') {
-      const lateMonths = lateDays / 30;
-      amount = penaltyValueMode === 'percentage'
-        ? (installment * penaltyAmountOrRate * lateMonths) / 100
-        : penaltyAmountOrRate * lateMonths;
-    } else {
-      amount = penaltyValueMode === 'percentage'
-        ? (installment * penaltyAmountOrRate * lateDays) / 100
-        : penaltyAmountOrRate * lateDays;
-    }
+    const baseAmount = resolvePenaltyBaseAmount(loan.penalty_base, {
+      installment: Number(loan.installment_amount || 0),
+      arrears: Number(loan.arrears_balance || 0),
+      loanAmount: Number(loan.loan_amount || 0),
+    });
 
     return {
       lateDays,
-      amount,
+      amount: calculatePenaltyAmount(penaltyScheme, penaltyValueMode, penaltyAmountOrRate, baseAmount, lateDays),
     };
   };
 
@@ -1301,26 +1256,25 @@ export default function CollectionManagementPage() {
 
   const hydrateCollectModalForLoan = useCallback((loan: LoanRow) => {
     const graceDays = resolveGraceDays(loan.penalty_grace_days);
-    const schemeRaw = String(loan.penalty_scheme_type || loan.penalty_scheme || '').trim().toLowerCase();
-    const penaltyScheme =
-      schemeRaw === 'fixed_daily' ||
-      schemeRaw === 'daily_percentage' ||
-      schemeRaw === 'one_time' ||
-      schemeRaw === 'monthly_percentage'
-        ? (schemeRaw as 'fixed_daily' | 'daily_percentage' | 'one_time' | 'monthly_percentage')
-        : 'daily_percentage';
+    const penaltyScheme = resolvePenaltyScheme(loan.penalty_scheme_type || loan.penalty_scheme);
     const modeRaw = String(loan.penalty_value_mode || '').trim().toLowerCase();
     const penaltyValueMode: 'amount' | 'percentage' = modeRaw === 'amount' || modeRaw === 'percentage'
       ? (modeRaw as 'amount' | 'percentage')
-      : (penaltyScheme === 'daily_percentage' || penaltyScheme === 'monthly_percentage' ? 'percentage' : 'amount');
+      : (penaltyScheme === 'daily_percentage' || penaltyScheme === 'monthly_percentage' || penaltyScheme === 'weekly_percentage' ? 'percentage' : 'amount');
     const configuredAmountOrRate = Number(loan.penalty_amount_or_rate ?? loan.penalty_rate ?? 0);
     const penaltyRate = Number(loan.penalty_rate ?? 0);
     const outstanding = getOutstandingBalance(loan);
     const suggestedAmount = Math.min(Number(loan.installment_amount || 0), outstanding);
+    const penaltyBaseAmount = resolvePenaltyBaseAmount(loan.penalty_base, {
+      installment: Number(loan.installment_amount || 0),
+      arrears: Number(loan.arrears_balance || 0),
+      loanAmount: Number(loan.loan_amount || 0),
+    });
 
     setCollectModal((prev) => ({
       ...prev,
       open: true,
+      penaltyBaseAmount,
       loanId: loan.id,
       loanCode: getFinderLoanCode(loan),
       customerName: loan.customer_name,
@@ -1337,7 +1291,7 @@ export default function CollectionManagementPage() {
       penaltyRate: Number.isFinite(penaltyRate) ? penaltyRate : 0,
       graceDays,
       note: '',
-      date: new Date().toISOString().split('T')[0],
+      date: localDateKey(),
     }));
   }, [getOutstandingBalance]);
 
@@ -1990,33 +1944,25 @@ export default function CollectionManagementPage() {
     [filteredLoans]
   );
 
-  const todayDate = new Date().toISOString().slice(0, 10);
+  const todayDate = localDateKey();
   const officeDebtDate =
     officeView === 'today_debt' ? todayDate : officeView === 'date_debt' ? debtTargetDate : null;
 
   const officeDisplayLoans = useMemo(() => {
+    // Date lists include overdue loans (due on or before the date) and loans already paid that day.
     if (activeMode === 'today') {
-      return filteredLoans.filter((loan) => {
-        const dueDate = String(loan.due_date || '').slice(0, 10);
-        return dueDate === todayDate && isActiveCollectionLoan(loan);
-      });
+      return filteredLoans.filter((loan) => isDueOrPaidOn(loan, todayDate));
     }
 
     if (activeMode === 'next') {
-      return filteredLoans.filter((loan) => {
-        const dueDate = String(loan.due_date || '').slice(0, 10);
-        return dueDate === debtTargetDate && isActiveCollectionLoan(loan);
-      });
+      return filteredLoans.filter((loan) => isDueOrPaidOn(loan, debtTargetDate));
     }
 
     if (activeMode !== 'office') return filteredLoans.filter(isActiveCollectionLoan);
     if (!officeDebtDate) return filteredLoans.filter(isActiveCollectionLoan);
 
-    return filteredLoans.filter((loan) => {
-      const dueDate = String(loan.due_date || '').slice(0, 10);
-      return dueDate === officeDebtDate && isActiveCollectionLoan(loan);
-    });
-  }, [activeMode, officeDebtDate, filteredLoans, todayDate, debtTargetDate]);
+    return filteredLoans.filter((loan) => isDueOrPaidOn(loan, officeDebtDate));
+  }, [activeMode, officeDebtDate, filteredLoans, todayDate, debtTargetDate, collections]);
 
   const officeDisplayLoansSorted = useMemo(() => {
     return [...officeDisplayLoans].sort((a, b) => {
@@ -2077,7 +2023,13 @@ export default function CollectionManagementPage() {
   const officeDebtAmount = useMemo(
     () =>
       officeDisplayLoans.reduce(
-        (sum, loan) => sum + Math.min(Number(loan.installment_amount || 0), getOutstandingBalance(loan)),
+        // Expected collection: the installment, or the arrears if more is overdue, never above what is owed.
+        (sum, loan) =>
+          sum +
+          Math.min(
+            Math.max(Number(loan.installment_amount || 0), getArrearsAmount(loan)),
+            getOutstandingBalance(loan)
+          ),
         0
       ),
     [officeDisplayLoans]
@@ -2186,7 +2138,7 @@ export default function CollectionManagementPage() {
       interestDiscountAmount: '0',
       paymentType: 'cash',
       paymentReference: '',
-      date: new Date().toISOString().split('T')[0],
+      date: localDateKey(),
       note: '',
     });
   };
@@ -2202,7 +2154,7 @@ export default function CollectionManagementPage() {
       interestDiscountAmount: '0',
       paymentType: 'cash',
       paymentReference: '',
-      date: new Date().toISOString().split('T')[0],
+      date: localDateKey(),
       note: '',
     });
   };
@@ -2223,12 +2175,13 @@ export default function CollectionManagementPage() {
       refundableAmount: 0,
       dueDate: '',
       penaltyScheme: 'daily_percentage',
+      penaltyBaseAmount: 0,
       penaltyValueMode: 'percentage',
       penaltyAmountOrRate: 0,
       penaltyRate: 0,
       graceDays: 0,
       note: '',
-      date: new Date().toISOString().split('T')[0],
+      date: localDateKey(),
     });
   };
 
@@ -2246,7 +2199,7 @@ export default function CollectionManagementPage() {
       groupId: null,
       groupName: '',
       groupCode: '',
-      date: new Date().toISOString().split('T')[0],
+      date: localDateKey(),
       paymentType: 'cash',
       paymentReference: '',
       note: '',
@@ -2292,7 +2245,7 @@ export default function CollectionManagementPage() {
       groupId: groupRow.groupId,
       groupName: groupRow.groupName,
       groupCode: groupRow.groupCode,
-      date: new Date().toISOString().split('T')[0],
+      date: localDateKey(),
       paymentType: 'cash',
       paymentReference: '',
       note: '',
@@ -2503,17 +2456,22 @@ export default function CollectionManagementPage() {
             member,
             data: response?.data,
           };
-        } catch {
+        } catch (error: unknown) {
+          const reason =
+            axios.isAxiosError(error) && typeof error.response?.data?.message === 'string'
+              ? error.response.data.message
+              : 'Network or server error';
           return {
             ok: false as const,
             member,
+            reason,
           };
         }
       };
 
       const results: Array<
         | { ok: true; member: (typeof selectedRows)[number]; data: Record<string, unknown> }
-        | { ok: false; member: (typeof selectedRows)[number] }
+        | { ok: false; member: (typeof selectedRows)[number]; reason: string }
       > = [];
 
       const concurrency = 6;
@@ -2523,11 +2481,13 @@ export default function CollectionManagementPage() {
         results.push(...batchResults);
       }
 
-      let failedCount = 0;
+      const failedLines: string[] = [];
 
       for (const result of results) {
         if (!result.ok) {
-          failedCount += 1;
+          failedLines.push(
+            `${result.member.customerName} (${result.member.loanCode}) – ${Number(result.member.amountNumber).toFixed(2)}: ${result.reason}`
+          );
           continue;
         }
 
@@ -2614,7 +2574,7 @@ export default function CollectionManagementPage() {
         setNoticeModal({
           open: true,
           title: 'Collection Error',
-          message: 'No member collection could be saved. Please try again.',
+          message: `No member collection could be saved. Please try again.\n\nNot saved:\n${failedLines.join('\n')}`,
         });
         return;
       }
@@ -2632,8 +2592,8 @@ export default function CollectionManagementPage() {
         open: true,
         title: 'Bulk Collection Completed',
         message:
-          failedCount > 0
-            ? `${successRows.length} member collections saved. ${failedCount} failed. Member receipts opened for print.`
+          failedLines.length > 0
+            ? `${successRows.length} member collections saved. ${failedLines.length} NOT saved – collect again for:\n${failedLines.join('\n')}\n\nMember receipts opened for print.`
             : `${successRows.length} member collections saved successfully. Member receipts opened for print.`,
       });
     } finally {
@@ -2665,21 +2625,16 @@ export default function CollectionManagementPage() {
     }
 
     const lateDays = dayDiff - collectModal.graceDays;
-    let penaltyAmount = 0;
-    if (collectModal.penaltyScheme === 'one_time') {
-      penaltyAmount = collectModal.penaltyValueMode === 'percentage'
-        ? (collectModal.installmentAmount * collectModal.penaltyAmountOrRate) / 100
-        : collectModal.penaltyAmountOrRate;
-    } else if (collectModal.penaltyScheme === 'monthly_percentage') {
-      const lateMonths = lateDays / 30;
-      penaltyAmount = collectModal.penaltyValueMode === 'percentage'
-        ? (collectModal.installmentAmount * collectModal.penaltyAmountOrRate * lateMonths) / 100
-        : collectModal.penaltyAmountOrRate * lateMonths;
-    } else {
-      penaltyAmount = collectModal.penaltyValueMode === 'percentage'
-        ? (collectModal.installmentAmount * collectModal.penaltyAmountOrRate * lateDays) / 100
-        : collectModal.penaltyAmountOrRate * lateDays;
-    }
+    const calculated = calculatePenaltyAmount(
+      collectModal.penaltyScheme,
+      collectModal.penaltyValueMode,
+      collectModal.penaltyAmountOrRate,
+      collectModal.penaltyBaseAmount,
+      lateDays
+    );
+    // The server never takes more penalty than the amount being paid.
+    const amountPaid = Number(collectModal.amount || 0);
+    const penaltyAmount = Number.isFinite(amountPaid) && amountPaid > 0 ? Math.min(calculated, amountPaid) : calculated;
 
     return {
       lateDays,
@@ -2689,9 +2644,10 @@ export default function CollectionManagementPage() {
     collectModal.open,
     collectModal.dueDate,
     collectModal.date,
+    collectModal.amount,
     collectModal.penaltyAmountOrRate,
     collectModal.graceDays,
-    collectModal.installmentAmount,
+    collectModal.penaltyBaseAmount,
     collectModal.penaltyScheme,
     collectModal.penaltyValueMode,
   ]);
@@ -3162,7 +3118,7 @@ export default function CollectionManagementPage() {
         <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
       </div>
 
-      <div className="max-w-7xl mx-auto space-y-6 relative z-10">
+      <div className="max-w-none mx-auto space-y-6 relative z-10">
         <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl p-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
@@ -3171,7 +3127,7 @@ export default function CollectionManagementPage() {
                   <span className="text-white font-bold text-sm">DOF</span>
                 </div>
                 <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent truncate max-w-[220px] sm:max-w-none">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -3584,7 +3540,7 @@ export default function CollectionManagementPage() {
                   onClick={() => {
                     const tomorrow = new Date();
                     tomorrow.setDate(tomorrow.getDate() + 1);
-                    setDebtTargetDate(tomorrow.toISOString().slice(0, 10));
+                    setDebtTargetDate(localDateKey(tomorrow));
                     setOfficeView('date_debt');
                   }}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${

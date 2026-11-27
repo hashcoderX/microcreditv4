@@ -509,7 +509,7 @@ export default function Payroll() {
       </div>
 
       {widgetNotice && (
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {widgetNotice}
           </div>
@@ -530,7 +530,7 @@ export default function Payroll() {
             ×
           </button>
         </WidgetCloseGate>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-100 text-cyan-700 text-xs font-semibold mb-3">
@@ -638,7 +638,7 @@ export default function Payroll() {
 
       {/* Filters */}
       {!hiddenWidgetKeys.includes(`${widgetPrefix}filters`) && (
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="bg-white/85 backdrop-blur-sm rounded-2xl shadow-xl border border-white/60 p-6 relative">
           <WidgetCloseGate>
             <button
@@ -766,7 +766,7 @@ export default function Payroll() {
 
       {/* Payroll Table */}
       {!hiddenWidgetKeys.includes(`${widgetPrefix}payroll_table`) && (
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+      <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pb-8">
         <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/60 overflow-hidden relative">
           <WidgetCloseGate>
             <button

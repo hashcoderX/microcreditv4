@@ -264,7 +264,7 @@ export default function TopManagementOverviewPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-zinc-50 to-neutral-100 p-4 sm:p-6">
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="mx-auto max-w-none space-y-6">
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white/95 shadow-xl">
           <div className="bg-gradient-to-r from-slate-800 via-zinc-800 to-neutral-800 px-6 py-6 text-white">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

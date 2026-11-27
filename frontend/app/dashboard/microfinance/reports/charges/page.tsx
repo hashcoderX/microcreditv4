@@ -465,7 +465,7 @@ export default function MicrofinanceChargesReportPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-cyan-50 to-blue-50 p-4 sm:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto space-y-6">
+      <div className="max-w-none mx-auto space-y-6">
         <div className="bg-white/80 backdrop-blur rounded-2xl border border-cyan-100 shadow-sm p-5 sm:p-6">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>

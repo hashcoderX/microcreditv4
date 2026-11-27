@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -3302,16 +3303,6 @@ export default function RequestLoanPage() {
       (customerProfileCompletionScore < minProfileCompletionPercent && !hasSpecialLoanPermission)
     );
 
-  const showRequestedLoanPreview = !hiddenWidgetKeys.has(`${widgetPrefix}requested_loan_preview`);
-
-  const requestedLoanPreviewRows = useMemo(() => {
-    const requestedRows = requestedLoanPreviews.filter(
-      (row) => normalizeText(row.status) === 'requested'
-    );
-
-    return requestedRows.length > 0 ? requestedRows : requestedLoanPreviews;
-  }, [requestedLoanPreviews]);
-
   const currentRequestedEditLoan = useMemo(
     () => requestedLoansRaw.find((item) => Number(item.id || 0) === requestedLoanEditModal.loanId) || null,
     [requestedLoansRaw, requestedLoanEditModal.loanId]
@@ -3617,7 +3608,7 @@ export default function RequestLoanPage() {
         <div className="absolute top-32 right-0 h-96 w-96 rounded-full bg-cyan-300 blur-3xl"></div>
         <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-200 blur-3xl"></div>
       </div>
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-none mx-auto">
         <nav className="relative z-10 mb-6 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl">
           <div className="px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -3627,7 +3618,7 @@ export default function RequestLoanPage() {
                     <span className="text-white font-bold text-sm">DOF</span>
                   </div>
                   <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent truncate max-w-[220px] sm:max-w-none">
-                    Desk of Finance
+                    <CompanyNameText />
                   </h1>
                 </div>
               </div>
@@ -5359,106 +5350,6 @@ export default function RequestLoanPage() {
                   )}
                 </div>
               </div>
-
-              {showRequestedLoanPreview && (
-              <div className="sectionCard relative">
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => void hideWidget(`${widgetPrefix}requested_loan_preview`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
-                    aria-label="Hide Requested Loan Preview widget"
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-
-                <div className="flex items-start justify-between gap-3 pr-8">
-                  <div>
-                    <h2 className="sectionTitle">Requested Loan List Preview</h2>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Latest requests for this branch scope. Showing status Requested first.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => router.push('/dashboard/microfinance/loans/approvals')}
-                    className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
-                  >
-                    Open Approvals
-                  </button>
-                </div>
-
-                {requestedLoanPreviewRows.length === 0 ? (
-                  <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-                    No requested loans available yet.
-                  </div>
-                ) : (
-                  <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
-                    <table className="min-w-full text-sm">
-                      <thead className="bg-slate-100/80">
-                        <tr>
-                          <th className="px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Code</th>
-                          <th className="px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Customer</th>
-                          <th className="px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Scope</th>
-                          <th className="px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Location</th>
-                          <th className="px-3 py-2 text-right text-xs font-bold uppercase tracking-wide text-slate-600">Amount</th>
-                          <th className="px-3 py-2 text-center text-xs font-bold uppercase tracking-wide text-slate-600">Status</th>
-                          <th className="px-3 py-2 text-center text-xs font-bold uppercase tracking-wide text-slate-600">Date</th>
-                          <th className="px-3 py-2 text-center text-xs font-bold uppercase tracking-wide text-slate-600">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 bg-white">
-                        {requestedLoanPreviewRows.map((loan) => {
-                          const normalizedStatus = normalizeText(loan.status);
-                          const statusClass =
-                            normalizedStatus === 'requested'
-                              ? 'bg-amber-100 text-amber-800 border-amber-200'
-                              : normalizedStatus === 'approved'
-                                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                                : normalizedStatus === 'rejected'
-                                  ? 'bg-rose-100 text-rose-800 border-rose-200'
-                                  : 'bg-slate-100 text-slate-700 border-slate-200';
-                          const scopeLabel =
-                            loan.loanScope === 'center_loan'
-                              ? 'Center Loan'
-                              : loan.loanScope === 'route_loan'
-                                ? 'Route Loan'
-                                : loan.loanScope === 'direct_loan'
-                                  ? 'Direct Loan'
-                                  : loan.loanScope;
-
-                          return (
-                            <tr key={loan.id} className="hover:bg-slate-50/80">
-                              <td className="px-3 py-2 font-semibold text-slate-800">{loan.customerNo || '-'}</td>
-                              <td className="px-3 py-2 text-slate-700">{loan.customerName || '-'}</td>
-                              <td className="px-3 py-2 text-slate-700">{scopeLabel}</td>
-                              <td className="px-3 py-2 text-slate-700">{loan.routeName} / {loan.centerName} / {loan.groupName}</td>
-                              <td className="px-3 py-2 text-right font-semibold text-slate-900">{loan.loanAmount.toFixed(2)}</td>
-                              <td className="px-3 py-2 text-center">
-                                <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusClass}`}>
-                                  {loan.status}
-                                </span>
-                              </td>
-                              <td className="px-3 py-2 text-center text-slate-600">{loan.requestDate}</td>
-                              <td className="px-3 py-2 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => openRequestedLoanEditModal(loan.id)}
-                                  className="rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
-                                >
-                                  Edit
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-              )}
             </div>
 
             <div className="xl:col-span-1">

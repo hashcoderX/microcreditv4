@@ -619,7 +619,7 @@ export default function LoanRequestsPage() {
         <div className="absolute bottom-0 left-1/4 h-72 w-72 rounded-full bg-teal-300/30 blur-3xl" />
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         {widgetNotice ? (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
             {widgetNotice}

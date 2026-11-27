@@ -607,7 +607,7 @@ export default function PaymentReceivePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-100">
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+      <div className="mx-auto max-w-none px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         {widgetNotice ? (
           <section className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
             {widgetNotice}

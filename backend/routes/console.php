@@ -15,7 +15,9 @@ Schedule::command('savings:apply-monthly-interest')
 
 Schedule::command('microfinance:recalculate-arrears')
     ->dailyAt('00:10')
+    ->timezone(config('app.business_timezone', 'Asia/Colombo'))
     ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/microfinance-arrears.log'))
     ->name('microfinance-recalculate-arrears');
 
 Schedule::command('cache:prune-expired-database --chunk=1000')

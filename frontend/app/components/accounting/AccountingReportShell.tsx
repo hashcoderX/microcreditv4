@@ -68,7 +68,7 @@ export function AccountingReportShell({
         <div className="absolute top-24 right-8 h-80 w-80 rounded-full bg-purple-300 blur-3xl" />
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         <div className="rounded-3xl border border-violet-100 bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 p-6 text-white shadow-lg">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>

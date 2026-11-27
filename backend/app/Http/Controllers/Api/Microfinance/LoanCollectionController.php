@@ -6,12 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\EmployeeWallet;
 use App\Models\LoanPenaltyRule;
-use App\Models\MicrofinanceHoliday;
 use App\Models\MicrofinanceLoanCollection;
 use App\Models\MicrofinanceLoanRequest;
 use App\Models\User;
+use App\Services\Microfinance\LoanScheduleCalendar;
 use App\Services\SmsGatewayService;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class LoanCollectionController extends Controller
     private const INDEX_CACHE_MAX_KEYS = 200;
     private const INDEX_CACHE_MAX_LIMIT = 500;
     /** @var array<string, true>|null */
-    private ?array $activeHolidayLookup = null;
+    private ?LoanScheduleCalendar $scheduleCalendar = null;
 
     /**
      * @return array{scheme:string,value_mode:string,amount_or_rate:float,penalty_base:string}
@@ -303,15 +304,20 @@ class LoanCollectionController extends Controller
             return null;
         }
 
-        return EmployeeWallet::create([
-            'tenant_id' => (int) ($employee->tenant_id ?? $loanRequest->tenant_id ?? $loanRequest->branch_id ?? 1),
-            'branch_id' => (int) ($employee->branch_id ?? $loanRequest->branch_id ?? 1),
-            'employee_id' => $employeeId,
-            'wallet_no' => $this->generateUniqueWalletNo($employeeId),
-            'opening_balance' => 0,
-            'current_balance' => 0,
-            'status' => 'active',
-        ]);
+        try {
+            return EmployeeWallet::create([
+                'tenant_id' => (int) ($employee->tenant_id ?? $loanRequest->tenant_id ?? $loanRequest->branch_id ?? 1),
+                'branch_id' => (int) ($employee->branch_id ?? $loanRequest->branch_id ?? 1),
+                'employee_id' => $employeeId,
+                'wallet_no' => $this->generateUniqueWalletNo($employeeId),
+                'opening_balance' => 0,
+                'current_balance' => 0,
+                'status' => 'active',
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // Another payment created this collector's wallet at the same moment; use that one.
+            return EmployeeWallet::query()->where('employee_id', $employeeId)->lockForUpdate()->first();
+        }
     }
 
     private function adjustCollectorWalletBalance(MicrofinanceLoanRequest $loanRequest, ?int $createdByUserId, float $amountDelta): void
@@ -480,32 +486,22 @@ class LoanCollectionController extends Controller
         return false;
     }
 
+    /** Today's date in the business time zone (Sri Lanka), e.g. for "no future payment dates". */
+    private function businessToday(): string
+    {
+        return Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString();
+    }
+
+    // Schedule date helpers delegate to the shared calendar so payment posting and the
+    // nightly arrears job always produce identical due dates.
+    private function scheduleCalendar(): LoanScheduleCalendar
+    {
+        return $this->scheduleCalendar ??= app(LoanScheduleCalendar::class);
+    }
+
     private function alignDateToMeetingDay(\DateTimeImmutable $date, ?string $meetingDay): \DateTimeImmutable
     {
-        $normalizedDay = strtolower(trim((string) $meetingDay));
-        if ($normalizedDay === '') {
-            return $date;
-        }
-
-        $dayMap = [
-            'sunday' => 0,
-            'monday' => 1,
-            'tuesday' => 2,
-            'wednesday' => 3,
-            'thursday' => 4,
-            'friday' => 5,
-            'saturday' => 6,
-        ];
-
-        if (!array_key_exists($normalizedDay, $dayMap)) {
-            return $date;
-        }
-
-        $targetDow = $dayMap[$normalizedDay];
-        $currentDow = (int) $date->format('w');
-        $delta = ($targetDow - $currentDow + 7) % 7;
-
-        return $date->modify('+' . $delta . ' days');
+        return $this->scheduleCalendar()->alignToMeetingDay($date, $meetingDay);
     }
 
     private function shiftDateByRefundOption(
@@ -515,80 +511,12 @@ class LoanCollectionController extends Controller
         ?string $meetingDay = null
     ): \DateTimeImmutable
     {
-        $shouldAlignToMeetingDay = $refundOption !== 'day';
-
-        if ($steps === 0) {
-            $baseDate = $shouldAlignToMeetingDay
-                ? $this->alignDateToMeetingDay($date, $meetingDay)
-                : $date;
-
-            return $this->adjustDateForHoliday($baseDate);
-        }
-
-        $interval = '+1 month';
-        if ($refundOption === 'day') {
-            $interval = '+1 day';
-        } elseif ($refundOption === 'week') {
-            $interval = '+7 days';
-        }
-
-        $cursor = $date;
-        $iterations = abs($steps);
-
-        for ($i = 0; $i < $iterations; $i++) {
-            if ($steps > 0) {
-                $cursor = $cursor->modify($interval);
-            } else {
-                $cursor = $cursor->modify(str_replace('+', '-', $interval));
-            }
-
-            if ($shouldAlignToMeetingDay) {
-                $cursor = $this->alignDateToMeetingDay($cursor, $meetingDay);
-            }
-
-            $cursor = $this->adjustDateForHoliday($cursor);
-        }
-
-        return $cursor;
-    }
-
-    /**
-     * @return array<string, true>
-     */
-    private function getActiveHolidayLookup(): array
-    {
-        if ($this->activeHolidayLookup !== null) {
-            return $this->activeHolidayLookup;
-        }
-
-        $dates = MicrofinanceHoliday::query()
-            ->where('is_active', true)
-            ->pluck('holiday_date')
-            ->map(static fn ($date): string => Carbon::parse((string) $date)->toDateString())
-            ->all();
-
-        $lookup = [];
-        foreach ($dates as $date) {
-            $lookup[$date] = true;
-        }
-
-        $this->activeHolidayLookup = $lookup;
-        return $this->activeHolidayLookup;
+        return $this->scheduleCalendar()->shift($date, $refundOption, $steps, $meetingDay);
     }
 
     private function adjustDateForHoliday(\DateTimeImmutable $date): \DateTimeImmutable
     {
-        $holidayLookup = $this->getActiveHolidayLookup();
-        if (empty($holidayLookup)) {
-            return $date;
-        }
-
-        $cursor = $date;
-        while (isset($holidayLookup[$cursor->format('Y-m-d')])) {
-            $cursor = $cursor->modify('+1 day');
-        }
-
-        return $cursor;
+        return $this->scheduleCalendar()->skipHolidays($date);
     }
 
     private function dispatchCollectionSmsAlert(MicrofinanceLoanRequest $loanRequest, float $amount, string $collectionDate): void
@@ -900,7 +828,7 @@ class LoanCollectionController extends Controller
     {
         $validated = $request->validate([
             'loan_request_id' => 'required|exists:mf_loan_requests,id',
-            'collection_date' => 'required|date',
+            'collection_date' => 'required|date|before_or_equal:' . $this->businessToday(),
             'collected_amount' => 'required|numeric|min:0.01',
             'payment_type' => 'required|in:cash,check,bank_transfer',
             'payment_reference' => 'nullable|string|max:255|required_unless:payment_type,cash',
@@ -1036,7 +964,8 @@ class LoanCollectionController extends Controller
             (string) ($loanRequest->penalty_scheme ?? 'daily_percentage')
         );
         $lateDays = (int) ($penaltyBreakdown['late_days'] ?? 0);
-        $penaltyAmount = (float) ($penaltyBreakdown['penalty_amount'] ?? 0);
+        // A payment can never contain more penalty than the money actually received.
+        $penaltyAmount = round(min(max((float) ($penaltyBreakdown['penalty_amount'] ?? 0), 0), $collectedAmount), 2);
         $penaltyRate = (float) ($penaltyBreakdown['rate_or_amount'] ?? $penaltyRate);
 
         $totalCapitalCollected = (float)MicrofinanceLoanCollection::query()
@@ -1058,6 +987,10 @@ class LoanCollectionController extends Controller
         }
 
         $collection = null;
+
+        // The customer owes refundable minus everything paid (penalties included), so the loan
+        // is finished once the full contract amount has been received.
+        $paidInFullAfterPayment = ($totalCollectedAmount + $collectedAmount) >= ((float) $loanRequest->refundable_amount - 0.01);
 
         $nextPaymentBaseDate = !empty($loanRequest->next_payment_date)
             ? new \DateTimeImmutable((string)$loanRequest->next_payment_date)
@@ -1096,6 +1029,7 @@ class LoanCollectionController extends Controller
             $dueCursor,
             $arrearsBalanceAfterPayment,
             $outstandingPrincipal,
+            $paidInFullAfterPayment,
             &$collection
         ): void {
             $collection = MicrofinanceLoanCollection::create([
@@ -1123,8 +1057,19 @@ class LoanCollectionController extends Controller
             $loanRequest->due_date = $dueCursor->format('Y-m-d');
             $loanRequest->arrears_balance = round($arrearsBalanceAfterPayment, 2);
 
-            if ((float) ($outstandingPrincipal - $capitalAmount) <= 0.01) {
+            // Keep the outstanding principal in sync on every payment (reports read loan_balance).
+            // Reduce the stored balance (it may include extra charges applied to the loan balance).
+            $principalAfterPayment = round(max($outstandingPrincipal - $capitalAmount, 0), 2);
+            $balanceBefore = $loanRequest->loan_balance !== null
+                ? (float) $loanRequest->loan_balance
+                : $outstandingPrincipal;
+            $loanRequest->setAttribute('loan_balance', number_format(round(max($balanceBefore - $capitalAmount, 0), 2), 2, '.', ''));
+
+            if ($principalAfterPayment <= 0.01 || $paidInFullAfterPayment) {
+                // Paid off: nothing further is owed, so clear balance and arrears.
                 $loanRequest->status = 'released';
+                $loanRequest->setAttribute('loan_balance', 0);
+                $loanRequest->arrears_balance = 0;
             }
 
             $loanRequest->save();
@@ -1249,7 +1194,7 @@ class LoanCollectionController extends Controller
 
         $validated = $request->validate([
             'loan_request_id' => 'required|exists:mf_loan_requests,id',
-            'collection_date' => 'required|date',
+            'collection_date' => 'required|date|before_or_equal:' . $this->businessToday(),
             'payment_type' => 'required|in:cash,check,bank_transfer',
             'payment_reference' => 'nullable|string|max:255|required_unless:payment_type,cash',
             'interest_discount_amount' => 'nullable|numeric|min:0',
@@ -1463,7 +1408,12 @@ class LoanCollectionController extends Controller
         $loanRequest->setAttribute('due_date', $dueCursor->format('Y-m-d'));
         $loanRequest->next_payment_date = $nextPaymentDate->format('Y-m-d');
         $loanRequest->penalty_starts_on = $dueCursor->modify('+' . ($graceDays + 1) . ' days')->format('Y-m-d');
-        $loanRequest->status = $outstandingPrincipal <= 0.01 ? 'released' : 'approved';
+        $paidInFull = (float) $collections->sum('collected_amount') >= ((float) $loanRequest->refundable_amount - 0.01);
+        $loanRequest->status = ($outstandingPrincipal <= 0.01 || $paidInFull) ? 'released' : 'approved';
+        if ($loanRequest->status === 'released') {
+            $loanRequest->setAttribute('loan_balance', 0);
+            $loanRequest->arrears_balance = 0;
+        }
         $loanRequest->save();
     }
 

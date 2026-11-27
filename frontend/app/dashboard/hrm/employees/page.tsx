@@ -682,7 +682,14 @@ export default function Employees() {
     }
   }, [token, isRestoringWidgets, canRestoreEmployeeWidgets, apiBase, widgetPrefix, hiddenWidgetKeys, saveWidgetPreference, showNotice]);
 
+  // Load the page data once. Before, this effect re-ran when `token` was set (it rebuilt
+  // fetchWidgetPreferences), so every visit sent all 7 requests 2-3 times. The PHP dev server
+  // answers one request at a time, so the queued duplicates were cut off ("Network Error").
+  const initialLoadDoneRef = useRef(false);
   useEffect(() => {
+    if (initialLoadDoneRef.current) return;
+    initialLoadDoneRef.current = true;
+
     const storedToken = localStorage.getItem('token');
     if (!storedToken) {
       router.push('/');
@@ -1708,7 +1715,7 @@ export default function Employees() {
 
       {/* Modern Navigation */}
       <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row justify-between sm:items-center h-auto sm:h-16 py-3 gap-3">
             <div className="flex items-center justify-between sm:justify-start gap-3">
               <button
@@ -1743,7 +1750,7 @@ export default function Employees() {
         </div>
       </nav>
 
-      <main className="relative z-10 max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
         {widgetNotice && (
           <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {widgetNotice}

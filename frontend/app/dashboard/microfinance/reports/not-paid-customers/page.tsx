@@ -508,7 +508,7 @@ export default function NotPaidCustomersReportPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-rose-50 via-orange-50 to-amber-100 p-5 md:p-7">
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="mx-auto max-w-none space-y-6">
         <div className="rounded-3xl border border-rose-100 bg-white/85 p-5 shadow-[0_20px_50px_-30px_rgba(190,24,93,0.4)] backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>

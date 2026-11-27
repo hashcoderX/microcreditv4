@@ -28,7 +28,7 @@ export default function AccountingRefundOptionsPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-teal-50 via-cyan-50 to-sky-100 p-6">
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="mx-auto max-w-none space-y-6">
         <section className="rounded-3xl border border-teal-100 bg-white/90 p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>

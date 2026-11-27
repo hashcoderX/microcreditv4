@@ -219,7 +219,7 @@ class SavingsAccountController extends Controller
     {
         $perPage = (int) ($request->get('per_page', 20));
 
-        $query = SavingsAccount::with(['customer:id,customer_code,first_name,last_name,phone'])
+        $query = SavingsAccount::with(['customer:id,customer_code,first_name,last_name,phone,nic_passport'])
             ->orderByDesc('id');
 
         $this->applySavingsBranchScope($query, $request);
@@ -253,7 +253,8 @@ class SavingsAccountController extends Controller
                         $customerQuery->where('customer_code', 'like', '%' . $search . '%')
                             ->orWhere('first_name', 'like', '%' . $search . '%')
                             ->orWhere('last_name', 'like', '%' . $search . '%')
-                            ->orWhere('phone', 'like', '%' . $search . '%');
+                            ->orWhere('phone', 'like', '%' . $search . '%')
+                            ->orWhere('nic_passport', 'like', '%' . $search . '%');
                     });
             });
         }

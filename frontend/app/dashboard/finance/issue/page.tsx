@@ -1,5 +1,6 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import axios from 'axios';
@@ -414,6 +415,15 @@ function resolveAuthBranchId(user: AuthUser | null): number | undefined {
 function asText(value: unknown): string {
   if (value === null || value === undefined) return '';
   return String(value);
+}
+
+// YYYY-MM-DD from the browser's local date. Never use toISOString() for a date:
+// in Sri Lanka (UTC+5:30) local midnight is the previous day in UTC.
+function toLocalDateText(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function asMoneyText(value: unknown): string {
@@ -1891,20 +1901,29 @@ export default function IssueFinancePage() {
   const getSeedDate = () => {
     const seed = regFirstInstallmentDate || regStartDate;
     if (seed) return seed;
-    return new Date().toISOString().slice(0, 10);
+    return toLocalDateText(new Date());
   };
 
   const incrementByFrequency = (dateText: string) => {
     const date = new Date(`${dateText}T00:00:00`);
     const frequency = String(regFrequency).toLowerCase();
 
+    // Month steps never overflow (31 Jan + 1 month = 28/29 Feb), same as the server's addMonthNoOverflow.
+    const addMonthsNoOverflow = (months: number) => {
+      const day = date.getDate();
+      date.setDate(1);
+      date.setMonth(date.getMonth() + months);
+      const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+      date.setDate(Math.min(day, lastDay));
+    };
+
     if (frequency === 'daily') date.setDate(date.getDate() + 1);
     else if (frequency === 'weekly') date.setDate(date.getDate() + 7);
-    else if (frequency === 'quarterly') date.setMonth(date.getMonth() + 3);
+    else if (frequency === 'quarterly') addMonthsNoOverflow(3);
     else if (frequency === 'yearly') date.setFullYear(date.getFullYear() + 1);
-    else date.setMonth(date.getMonth() + 1);
+    else addMonthsNoOverflow(1);
 
-    return date.toISOString().slice(0, 10);
+    return toLocalDateText(date);
   };
 
   const generateInstallmentPlan = (defaultAmount?: number) => {
@@ -2055,7 +2074,7 @@ export default function IssueFinancePage() {
         let guard = 0;
 
         while (!Number.isNaN(due.getTime()) && guard < fallbackMax) {
-          const dueText = due.toISOString().slice(0, 10);
+          const dueText = toLocalDateText(due);
           const days = lateDaysForDueDate(dueText);
           if (days > 0) {
             overdueInstallments += 1;
@@ -2842,9 +2861,7 @@ export default function IssueFinancePage() {
         ? Number(normalizedManualRows[0]?.amount || manualInstallment)
         : undefined,
       start_date: regStartDate || undefined,
-      arrears: isEditMode
-        ? (Number.isFinite(Number(regArrearsAmount)) ? Math.max(Number(regArrearsAmount), 0) : 0)
-        : 0,
+      // Arrears are worked out by the server from the schedule and payments; the form never sends them.
       penalty: penaltyComputation.penaltyAmount,
       status: 'pending_approval',
       responsible_officer_employee_id: Number(regResponsibleOfficerId || 0) || undefined,
@@ -3111,7 +3128,7 @@ export default function IssueFinancePage() {
         <div className="absolute inset-0 bg-[linear-gradient(rgba(14,116,144,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(14,116,144,0.06)_1px,transparent_1px)] bg-[size:26px_26px]" />
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto space-y-5">
+      <div className="relative z-10 max-w-none mx-auto space-y-5">
         <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
@@ -3120,7 +3137,7 @@ export default function IssueFinancePage() {
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
                 <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -4019,10 +4036,11 @@ export default function IssueFinancePage() {
                     </div>
                     {isEditMode && (
                       <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Arrears Amount</label>
+                        <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Arrears Amount (system calculated)</label>
                         <input
                           value={regArrearsAmount}
-                          onChange={(e) => setRegArrearsAmount(e.target.value)}
+                          readOnly
+                        title="Arrears are calculated by the system from the schedule and payments."
                           className={inputClass}
                           placeholder="e.g. 5000"
                         />
@@ -4246,10 +4264,11 @@ export default function IssueFinancePage() {
 
                   {isEditMode && (
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Arrears Amount</label>
+                      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Arrears Amount (system calculated)</label>
                       <input
                         value={regArrearsAmount}
-                        onChange={(e) => setRegArrearsAmount(e.target.value)}
+                        readOnly
+                        title="Arrears are calculated by the system from the schedule and payments."
                         className={inputClass}
                         placeholder="e.g. 5000"
                       />

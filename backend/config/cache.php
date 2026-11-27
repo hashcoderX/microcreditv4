@@ -53,6 +53,14 @@ return [
             'lock_path' => storage_path('framework/cache/data'),
         ],
 
+        // Tries the database cache first; if the `cache` table is missing or
+        // the DB cache errors, falls back to the file store so requests that
+        // depend on cache (e.g. login throttling) keep working.
+        'failover' => [
+            'driver' => 'failover',
+            'stores' => ['database', 'file'],
+        ],
+
         'memcached' => [
             'driver' => 'memcached',
             'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),

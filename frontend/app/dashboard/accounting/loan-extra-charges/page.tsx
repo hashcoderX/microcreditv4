@@ -424,7 +424,7 @@ export default function AccountingLoanExtraChargesPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-100 p-4 md:p-6">
-      <div className="mx-auto w-full max-w-7xl space-y-5">
+      <div className="mx-auto w-full max-w-none space-y-5">
         <div className="rounded-3xl border border-violet-200 bg-white/90 p-5 shadow-sm">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>

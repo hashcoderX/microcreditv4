@@ -261,7 +261,7 @@ export default function YearEndSummaryReportPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-violet-50 to-sky-100 p-5 md:p-7">
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="mx-auto max-w-none space-y-6">
         <div className="rounded-3xl border border-indigo-100 bg-white/85 p-5 shadow-[0_20px_50px_-30px_rgba(79,70,229,0.45)] backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>

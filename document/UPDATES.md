@@ -1,0 +1,704 @@
+# MicroCredit System – Update Log
+
+This file records every change made to the system.
+The newest update is at the top.
+
+Each update says:
+- **Problem** – what was wrong
+- **What we changed** – the fix
+- **Files** – where the change is
+- **You need to do** – any action for you (if any)
+
+---
+
+## 2026-11-28 – Customer names removed from this log (before pushing to GitHub)
+
+**What we changed**
+- Removed 8 customer names from earlier entries in this file (the duplicate loan code tables and one loan note), because the file is pushed to GitHub and customer data must stay private (rule 9). The loan codes are kept, and they are enough to find each loan in the system.
+
+**Files**
+- `document/UPDATES.md`
+
+---
+
+## 2026-11-28 – Logged-in company name instead of "Desk of Finance"
+
+**What we changed**
+- The top-bar title on every page (38 pages) and the side menu header now show the logged-in user's company name, instead of the fixed text "Desk of Finance".
+- The name is the user's own branch (company) name. A user with no branch (for example Super Admin) sees the main company name (today: TD Investment & Micro Credit (Pvt) LTD). "Desk of Finance" is shown only until the name is known, or when nobody is logged in (login page).
+- The browser tab title and app name (`app/layout.tsx`) still say "Desk of Finance".
+
+**Files**
+- `frontend/app/components/CompanyNameText.tsx` (new)
+- `frontend/app/components/DashboardSidebar.tsx`
+- 38 page files under `frontend/app/` (title text replaced by `<CompanyNameText />`)
+
+**Checked**
+- Type check and lint: 0 errors. Sample pages load without errors.
+- Note: the dev server returns 404 for `/` (login page) with or without this change, so that is an older issue and not caused by this update.
+
+---
+
+## 2026-11-28 – Dashboard home: logo / status section removed
+
+**What we changed**
+- Removed the middle section of the dashboard home (company logo, which showed a rocket when the logo did not load, plus the "All Systems Operational" and "Real-time Updates" labels), as requested. The module cards now follow the Action Center directly.
+
+**Files**
+- `frontend/app/dashboard/page.tsx`
+
+---
+
+## 2026-11-28 – Side menu: "Loans" group removed
+
+**What we changed**
+- Removed the "Loans" group (Overview, New Request, Requests) from the side menu, as requested. The pages still exist and can be reached from the Credit Hub.
+
+**Files**
+- `frontend/app/components/DashboardSidebar.tsx`
+
+---
+
+## 2026-11-28 – Savings & Deposits: clearer screens, fewer mistakes
+
+**Problem**
+- No clear daily flow. The hub had two back buttons, 4 action cards in a 3-column grid, and the 4 savings reports were not linked anywhere in the module.
+- There was no way to find an account. The Accounts page showed only the first 15 accounts, and the hub list had no search.
+- Wrong totals: the Accounts page loaded only 200 of 412 accounts. The hub and the Deposit page loaded at most 500.
+- Search by NIC never worked (the account list API did not return the customer's NIC).
+- Staff could register a customer who already exists (customers are shared with loans). The error only came after the whole form was filled. Also, the form kept the last customer number after saving.
+- Deposit and withdrawal forms were side by side, money was posted with no check step, and the balance was shown only at the bottom.
+- Opening the Deposit page from a link selected the account but left the search box empty.
+- Dates used the UTC date (wrong between 00:00 and 05:30 Sri Lanka time). Transaction times were shown in UTC.
+- "Apply Interest Now" credited interest to all accounts with one click, with no confirmation and no count of accounts credited.
+- Settings had no explanations. "Interest Posting Frequency" is saved but not used by the system.
+
+**What we changed**
+- **Hub:** a 3-step guide (Find customer → Open account → Deposit/Withdraw), Savings Reports links, separate Savings and Investment totals, and an "All Accounts" list with search (account no, customer no, name, phone, NIC), type filter, paging and a **Deposit / Withdraw** button per row.
+- **Customers (Step 1):** search is now above the form. A note explains that customers are shared. While the NIC is typed, the page warns if that NIC is already registered and offers **Open account for this customer**. Every row has an **Open Account** button, and after registering there is a button to open an account for the new customer. The customer number is cleared after saving.
+- **Open Account (Step 2):** opened from a customer, the customer is already selected. The accounts list has search and paging (all accounts) and a **Deposit / Withdraw** button.
+- **Deposit / Withdraw (Step 3):** the customer, account, balance and "can withdraw" amount show right after the account is picked. A Deposit / Withdrawal switch shows one form at a time. Every posting shows a summary (customer, account, amount, date, balance before and after) that must be confirmed. Future dates are blocked. Transaction types have coloured labels and times are local.
+- **Settings:** a short explanation under each setting. A clear note that monthly interest uses the default rate per account type. A note that interest is posted monthly whatever "frequency" says. "Apply Interest Now" asks for confirmation (month, types, rates) and then shows how many accounts were credited or skipped.
+- One shared loader for all accounts (`lib/savingsAccountsApi.ts`), so lists and totals are never cut off.
+- Backend (read-only): the account list returns the customer's NIC, and the search also matches NIC.
+
+**Files**
+- `frontend/app/dashboard/savings-deposits/page.tsx`
+- `frontend/app/dashboard/savings-deposits/customers/page.tsx`
+- `frontend/app/dashboard/savings-deposits/accounts/page.tsx`
+- `frontend/app/dashboard/savings-deposits/transactions/page.tsx`
+- `frontend/app/dashboard/savings-deposits/settings/page.tsx`
+- `frontend/lib/savingsAccountsApi.ts` (new)
+- `backend/app/Http/Controllers/Api/SavingsAccountController.php` (NIC in list + search)
+
+**Checked**
+- Type check: 0 errors. The 6 savings pages load from the dev server without errors. The API returns all 412 accounts over 3 pages, with NIC. Cache cleared. No money logic and no data were changed.
+
+**You need to do – owner decision (urgent)**
+- The monthly interest job (`savings:apply-monthly-interest`, 23:55 every day, runs on the last day of the month) has **never run yet**: there are no interest records at all. It uses the **default rate per account type** (built-in: savings 4.5%, investment 12%), **not the rate saved on each account**. Investment accounts are saved at 18% / 24% / 30% (97 accounts, 55.4 million). The first run, on 2026-11-30 wherever the scheduler is installed, would credit about 553,785 LKR to investment balances at 12%.
+- Please decide before then: (a) pause the job until the rules are confirmed, (b) use each account's own rate, or (c) keep the default rates. Also confirm whether investment interest should be added to the balance or paid out (2 accounts are "monthly payout").
+
+---
+
+## 2026-11-28 – HRM Employees page: "Network Error" when loading branches
+
+**Problem**
+- The Employees page showed "Console AxiosError: Network Error" for `GET /api/companies` (branch list).
+- The backend did not fail: the server log shows the request was answered. The real cause was the page loading everything 2–3 times. The start-up code re-ran after it saved the login token, plus React's development double-run. So each visit sent about 21 requests instead of 7.
+- The local backend (`php artisan serve` on Windows) answers one request at a time, so the extra requests queued up. The browser cut off a waiting request (also when the dev server reloaded the page), and that showed as "Network Error". When it happened, the branch list stayed empty.
+
+**What we changed**
+- The page loads its data only once per visit.
+
+**Files**
+- `frontend/app/dashboard/hrm/employees/page.tsx`
+
+**You need to do**
+- Refresh the Employees page (Ctrl+F5). If "Network Error" still appears, check that `php artisan serve` is still running.
+
+---
+
+## 2026-11-28 – All sub-pages use full width
+
+**Problem**
+- Almost every page (finance, microfinance, mortgages, HRM, accounting, reports, savings, wallet, assistant and others) was limited to a fixed width (`max-w-5xl` to `max-w-7xl`, or 1400 / 1500 px). This left empty space on the left and right of wide screens.
+
+**What we changed**
+- Page containers on 96 pages (123 places, including top bars) now use the full width next to the side menu. Side padding is unchanged.
+- Pop-up windows keep their size (for example the microfinance customer profile / register pop-ups, the loan details pop-up, and all approval pop-ups), so forms stay easy to read.
+
+**Files**
+- 96 page files under `frontend/app/dashboard/` and `frontend/app/components/accounting/AccountingReportShell.tsx` (width class changed to `max-w-none`; no other change)
+
+**Checked**
+- Type check: 0 errors. Only the 3 pop-up windows still have a width cap. 12 pages from different modules loaded from the dev server without errors.
+
+---
+
+## 2026-11-28 – Dashboard home uses full width
+
+**Problem**
+- The dashboard home (top bar, Action Center, module cards, settings) was limited to a fixed width (`max-w-7xl`). This left big empty space on the left and right of wide screens.
+
+**What we changed**
+- The top bar and main content now use the full width next to the side menu (container-fluid), with the same small side padding as before. Pop-up windows keep their normal size.
+
+**Files**
+- `frontend/app/dashboard/page.tsx`
+
+---
+
+## 2026-11-28 – Side menu (sidebar) for the whole app
+
+**Problem**
+- There was no main menu. To move between modules, staff had to go back to the dashboard and open each module's hub page.
+
+**What we changed**
+- New side menu on every dashboard page.
+  - **Desktop (large screens):** fixed on the left. A "Collapse" button turns it into an icon-only strip, and the choice is remembered in the browser.
+  - **Phone / tablet:** a round menu button at the bottom-left opens the menu as a slide-in panel. It closes after you pick a page.
+- Menu groups: Dashboard, Credit Hub, Microfinance, Finance / Leasing, Mortgages, Loans, Office Collections, Savings & Deposits, HRM, Branches, My Wallet, Accounting, Reports, Action Center, AI Assistant, Company Settings (54 links, all checked to exist).
+- The current page is highlighted, and its group opens by itself.
+- A "Find a page..." box filters the menu.
+- The user's name, role and a Logout button are at the bottom.
+- A module the user has hidden on the dashboard is also hidden in the menu (same rule that already blocks those pages).
+- The menu is hidden when printing, and page pop-ups still appear above it.
+
+**Files**
+- `frontend/app/components/DashboardSidebar.tsx` (new)
+- `frontend/app/dashboard/layout.tsx`
+
+**Checked**
+- Type check and lint: 0 errors. 4 pages loaded from the running dev server without compile errors. Not checked by screenshot (no browser tool here). Please look at it on a PC and a phone.
+
+---
+
+## 2026-11-28 – Finance Collections page: misleading screens fixed
+
+**Problem**
+- The "last payment" summary (interest / capital / new arrears) was cleared straight after posting, so it never showed.
+- The Penalty column was calculated on the page only. Finance payments never charge a penalty, so the figure was never collected.
+- No "Settled" filter or count. The 6 settled loans could only be found under "All".
+- "Due Date Count" and "Collection Health" looked only at the next due date. The due date moves with each payment, so 12 active leasing loans that owe arrears showed "On Time" or "Xd left".
+- Speed Draft: "Due Draft Value" always showed 0, and Arrears always showed 0 (Speed Draft has no arrears).
+- If loading failed, the page showed "No collection records found" with no error. A refresh failure after posting was reported as "Failed to post collection".
+- The list loaded at most 1,000 loans in one request.
+
+**What we changed**
+- Reloading after a payment keeps the summary on screen.
+- Penalty shows the value stored on the loan by the server (no page-side calculation).
+- Added the "Settled" filter option and a "Settled" count card.
+- Arrears come first: a loan that owes arrears shows "In arrears <amount>" in the table and "In Arrears" in Collection Health. Day counts use the Sri Lanka business date.
+- Speed Draft: the capital-due line is hidden, the due amount is labelled "Interest Due (this month)", and Arrears shows "n/a" with an explanation.
+- A load failure shows a red message with a Retry button. A refresh failure no longer looks like a failed payment.
+- The list loads every page (200 per request) until all loans are loaded.
+
+**Files**
+- `frontend/app/dashboard/finance/collections/page.tsx`
+
+**Checked**
+- Frontend type check: 0 errors. Day-count logic tested with a real due date from the API, including on a PC set to another time zone.
+
+---
+
+## 2026-11-28 – Finance Collections page: receipt, payment date, payment checks, delete permission
+
+**Problem**
+- The receipt showed the old next due date (from the loan before the payment was posted).
+- "Arrears (before)" on the receipt left out installments that fell due since the last payment. Example: #42 printed 0 but really owed 24,350.
+- The default payment date used `toISOString()`, so between 00:00 and 05:30 Sri Lanka time it was yesterday.
+- Any user could delete a payment.
+- The payment form showed for settled, rejected and pending loans.
+- 0 could be entered, and an amount above the balance was saved as a refund with no warning.
+
+**What we changed**
+- The server now returns `arrears_before` and `next_due_date` with each payment (also saved in the payment's meta as `arrears_before_payment`). The receipt uses them.
+- Payment date uses the Sri Lanka business date. The date picker cannot go past today, and the page also checks for a future date.
+- Payment delete: only roles that may change loan terms (Super Admin, finance manager, loan approver, branch manager, privileged approvers) can delete. The server returns 403 for others, and the Delete button is hidden for them. Today this means users 1 and 2 (Super Admin), 8 (Recovery Manager) and 12 (Administration Clerk).
+- The payment form is replaced by a message when the loan is not active or is already fully paid.
+- Amount must be above 0. For leasing, an amount above the balance asks for confirmation, showing how much becomes a refund.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `frontend/app/dashboard/finance/collections/page.tsx`
+
+**Checked**
+- PHP lint and frontend type check passed (0 errors).
+- Tested in a rolled-back transaction: #42 payment of 24,350 returns arrears_before 24,350, new arrears 0, next due 2026-12-28. Cashier delete → 403 and the row stays. Admin delete → soft-deleted.
+- Business date at 00:10 Sri Lanka time = today (old code gave yesterday).
+
+---
+
+## 2026-11-28 – Finance (leasing) fixes: arrears, payment split, edit lock, soft delete
+
+**Problem**
+- Arrears on leasing loans grew every time someone opened the finance list or a loan. The same overdue installment was added again each time. Example: loan #42 had 5,040,450 arrears on a 584,400 contract (one installment added 207 times). 6 loans were badly wrong (#41, #42, #49, #54, #56, #63), and arrears were never capped at the balance.
+- When a payment was posted, an installment that was already overdue could be lost from arrears (example: #47 is really 175 short on its 2026-11-20 payment).
+- Fixed-rate leasing payments were split like reducing loans. Late payments went almost all to interest. Loan #41 paid the full contract (584,400) but stayed "active" with 224,803 capital showing as unpaid.
+- Editing a loan with payments could move the due date back to installment 1, and saved the arrears/penalty typed on screen.
+- The schedule builder on the issue page moved every installment date one day earlier (Sri Lanka time zone, `toISOString()`).
+- A new loan could be created directly as "active" (skipping approval). The installment amount typed in the form was trusted.
+- Payments: no future-date check, amount 0 allowed, payments allowed on settled or pending loans.
+- Deleting a payment or a loan removed it from the database for ever.
+
+**What we changed**
+- Arrears are now worked out from the payment history each time (last payment's arrears + installments due since then). Opening a page many times gives the same number. Arrears are never more than the balance. After the end date, the whole balance is overdue.
+- Payment posting starts from the due date that was open after the last payment, so no overdue installment is lost.
+- Fixed-rate leasing split = same rule as microfinance: interest = fixed interest per installment ((contract − financed) ÷ installments, for example 11,850), the rest is capital, and capital is capped at what is left. One shared function is used for new payments and for rebuilding history.
+- Fixed-rate loans are settled when the full contract is collected (balance 0).
+- Once a loan has a payment, money terms are locked (amount, down payment, rate, tenure, frequency, installment, start date, due date, schedule, product). Other details can still be edited. Arrears and penalty from the form are ignored.
+- Manual schedules: every row needs a date and an amount, no date before the start date, and the total must be at least the financed amount.
+- New loans always start as "pending approval". The server formula decides the installment, unless a full manual schedule is given.
+- Payments: no future date (Sri Lanka business date), minimum 0.01, active loans only, no payment on a fully paid loan.
+- Payments and loans are soft-deleted (`deleted_at`). After a payment is deleted, the loan is rebuilt and brought up to today.
+- Capital per installment uses the number of installments (correct for weekly / daily).
+- Issue page: dates use the local date, and month steps match the server (31 Jan → 28 Feb). The arrears box is read-only.
+- New repair command `php artisan finance:repair-ledger` (dry run by default, `--apply` to save). It rebuilds leasing loans (not Speed Draft) from payment history.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `backend/app/Services/SpeedDraftCalculator.php`
+- `backend/app/Models/Finance.php`, `backend/app/Models/FinanceCollection.php`
+- `backend/app/Console/Commands/RepairFinanceLedger.php` (new)
+- `backend/database/migrations/2026_11_27_120000_add_soft_deletes_to_finance_tables.php` (new, already run)
+- `frontend/app/dashboard/finance/issue/page.tsx`
+
+**Backup**
+- `backend/storage/app/backups/finance_ledger_repair_20261127_235912.sql` (taken before the migration)
+- `backend/storage/app/backups/finance_ledger_before_apply_20261128_000333.sql` (taken just before `--apply`)
+
+**Done on this database**
+- Migration run. Repair run as a dry run, then `--apply`: 16 of 19 leasing loans changed. A second run changed nothing. Cache cleared.
+- Arrears now: #41 0 (settled), #42 24,350, #49 26,238.33, #54 7,984.17, #56 13,798.33, #63 14,258.33, #53 5,390 (end date passed), #47 175.
+- Checks: 0 arrears above balance, 0 fully paid loans still active, 0 payments where interest + capital + refund ≠ amount paid, 0 loans with capital above financed, 0 future payments.
+- Tested in a rolled-back transaction: payment split (24,350 → 11,850 interest + 12,500 capital), future date blocked, settled loan blocked, money-term edit blocked, other edits allowed, payment delete keeps the row (`deleted_at`).
+
+**You need to do**
+- Going live: back up, deploy, run `php artisan migrate`, then `php artisan finance:repair-ledger` (dry run), check the result, then `php artisan finance:repair-ledger --apply`, then `php artisan cache:clear`.
+
+---
+
+## 2026-11-27 – New database backup imported: all data fixes applied again + Active Loans Excel
+
+**What happened**
+- A new database backup (newer data from the live server) was imported at about 22:21 Sri Lanka time. It did not have today's data fixes, and it had no `cache` table.
+
+**What we did**
+1. Took a full backup of the imported database: `backend/storage/app/backups/new_db_before_fixes_20261127_231809.sql`
+2. Created the `cache` table again.
+3. Added the L0056 correction to the repair command (it was done by hand before), so the command now covers every data fix.
+4. Ran `php artisan microfinance:repair-loan-data` (dry run, then `--apply`):
+   - 9 loans corrected (L0056, L0009, L0038, L0040, L0013, L0024, L0002, L0063, L0059) and their payments re-split
+   - 103 payment rows: over-recorded penalty removed (1,557,750.05)
+   - Payment of L0058 dated 2027-09-08 → 2026-09-08
+   - 15 fully paid loans marked paid off
+   - Loan balance and arrears reconciled on 235 loans
+   - 7 duplicate loan codes renumbered. **Note:** with the new data the two DL-002 codes became **RL-TDM-DL-002-L0101** (was L0061) and **RL-TDM-DL-002-L0102** (was L0062), because L0099 and L0100 are now used by new loans. The other five are the same as before (L0082–L0086).
+5. Night arrears job: nothing to add today.
+
+**Checked:** 0 bad payment rows, 0 future dates, 0 duplicate codes, 0 fully paid loans still active, 0 arrears above amount owed. Second repair run changes nothing. L0056 = 36,000 / 600.
+
+**Active Loans Excel**
+- File: `backend/storage/app/exports/Active_Loans_2026-11-27.xlsx`
+- 3 sheets: Microfinance (148 loans), Finance (64), Mortgage (4).
+- Columns: Loan Ref, Customer No, Customer Name, Loan Amount, Refundable Amount, Paid Total, Balance (+ total row).
+
+| Sheet | Loan Amount | Refundable | Paid Total | Balance |
+|---|---|---|---|---|
+| Microfinance | 13,292,943.00 | 18,336,519.40 | 5,293,290.00 | 13,043,229.40 |
+| Finance | 8,410,580.00 | 12,122,201.19 | 5,283,280.00 | 7,975,172.50 |
+| Mortgage | 855,280.00 | 1,550,681.20 | 493,250.00 | 1,057,431.20 |
+
+**You need to do**
+- When you import a new database again, run the repair command again (dry run first, then `--apply`), then `php artisan cache:clear`.
+- The Excel file has customer names – share it only with staff who need it.
+
+---
+
+## 2026-11-27 – Outstanding Customers report fixed
+
+**Problem**
+1. The "Outstanding Customers" report used the same code as the "Not Paid Customers" report. That code hides everyone who paid **today**. So on a collection day, 70–78 customers disappeared from the Outstanding report even though they still owe money, and the total was too low.
+2. On 10 loans the arrears were higher than what the customer still owes (too high by 21,006.46 in total; DL-L0002 alone by 17,966.67). These were saved before the night job's limit was corrected.
+3. The report's "today" used the UTC date (wrong before 5:30 am Sri Lanka time).
+
+**What we changed**
+- Outstanding Customers now has its own function: it shows **every** customer who still owes, paid today or not.
+- Not Paid Customers is unchanged: it still hides customers who paid today.
+- In both reports, arrears are never shown higher than the amount owed.
+- "Today" uses the Sri Lanka date.
+- Data: arrears of the 10 loans reduced to the amount each customer owes (repair command; also runs on the live server).
+
+| Loan | Arrears before | Arrears after |
+|---|---|---|
+| DL-L0002 | 22,166.67 | 4,200.00 |
+| RL-TDM-DL-001-L0029 | 28,841.67 | 27,300.00 |
+| DL-L0007 | 14,250.00 | 13,500.00 |
+| RL-TDM-DL-001-L0015 | 70,617.52 | 70,000.00 |
+| RL-TDM-DL-001-L0013 | 7,090.30 | 7,000.00 |
+| RL-TDM-DL-001-L0052 | 3,390.00 | 3,350.00 |
+| 4 others | rounding (0.02–0.20) | fixed |
+
+**Checked**
+- Report today: 147 accounts, outstanding 13,078,181.40 (matches dashboard), arrears 4,347,772.93, no row with arrears above amount owed.
+- Test with a payment dated today (rolled back): Outstanding report still lists the customer; Not Paid report hides them.
+
+**Files**
+- `backend/app/Http/Controllers/Api/AccountingReportsController.php`
+- `backend/routes/api.php`
+- `backend/app/Console/Commands/RepairMicrofinanceLoanData.php`
+
+**Backup**
+- `backend/storage/app/backups/pre_outstanding_report_fix_20261127_220505.sql`
+
+---
+
+## 2026-11-27 – Microfinance dashboard "Summary Report" values fixed
+
+**Problem**
+- **Total Outstanding Amount** was too high (13,348,647.27):
+  - It counted paid-off loans (`released`) – 5 settled / written-off loans added 67,000.
+  - It used "the bigger of loan balance or amount owed". On 17 loans part of the payments went to penalties, so loan balance (capital) was bigger than what the customer really owes (+203,465.87).
+- **Imagine Profit** (6,734,700.40) included interest of 85 loans that are already paid off (1,700,692.00).
+- Pending payments and default rate also counted paid-off loans, and ignored penalties paid.
+- The accounting "pending" and "outstanding" reports used the same wrong formula.
+
+**What we changed**
+- Dashboard: "active loans" = `approved` only. Paid-off loans are no longer counted.
+- Outstanding = refundable − everything paid (same rule as the rest of the system).
+- Imagine Profit = total interest of active loans (refundable − loan amount).
+- Accounting pending/outstanding reports: same formula; paid-off loans count as 0.
+
+**New values (today)**
+| Card | Before | After |
+|---|---|---|
+| Total Outstanding Amount | 13,348,647.27 | **13,078,181.40** |
+| Imagine Profit | 6,734,700.40 | **5,034,008.40** |
+| Today Collection, Asset Value, Month Collection, Today Profit, Month Profit | – | no change (already correct) |
+
+**Files**
+- `frontend/app/dashboard/microfinance/page.tsx`
+- `backend/app/Http/Controllers/Api/AccountingReportsController.php`
+
+**You need to do**
+- Nothing. If the dashboard first shows old numbers, wait for "Live Snapshot" to finish loading (the page shows saved numbers first).
+- If you want Imagine Profit to show only interest **still to collect** (3,917,607.84 today), tell me.
+
+---
+
+## 2026-11-27 – Microfinance collections page: calculations and logic fixed
+
+**Problems found**
+1. 13 loans were fully paid (customer paid the full contract amount) but stayed "active" with capital owed, and the system refused any new payment. Cause: penalties were taken from payments first, so capital never reached the loan amount.
+2. Some payments saved a penalty **bigger than the payment** (example: 10,000 paid, 34,144.45 penalty). Total over-recorded penalty: **1,557,750.05** in 103 payment rows (mostly old payments back-entered on 15–16 Oct).
+3. The "Today" list hid overdue customers (84 daily loans).
+4. Green "paid" / red "pending" row colours never showed "paid".
+5. "Grace ends" and "Arrears from" dates showed 1 day early.
+6. Between midnight and 5:30 am the page used yesterday's date (UTC time).
+7. A payment could be saved with a future date. One payment of RL-TDM-DL-002-L0058 was saved as 2027-09-08.
+8. Bulk collection said "3 failed" but not which customers.
+9. Penalty shown in the list was calculated differently from the penalty actually charged.
+10. Penalty preview in the payment popup ignored the penalty base (arrears / loan amount) and showed weekly penalties 7 times too high.
+11. Night job could add arrears to loans that cannot take any more payment.
+
+**Decision (by the engineer, no customer balance changes)**
+- What a customer owes = **refundable − everything paid** (penalties included). This is what the screens already showed, so no customer's amount owed changed.
+- A loan is finished when the full contract amount is paid **or** capital is fully paid.
+
+**What we changed**
+- Payment saving: penalty can never be more than the payment; loan becomes paid off when the full contract amount is received; future dates are rejected (uses Sri Lanka date).
+- A collector's first wallet is created safely even if two payments arrive at the same time. (Wallet balance updates were already safe.)
+- Night job: arrears capped at what the customer still owes; runs at 00:10 **Sri Lanka time** and uses the Sri Lanka date.
+- List penalty preview now uses the same method as the real charge.
+- Collections page:
+  - Today / date lists now include overdue loans and loans already paid that day.
+  - Paid (green) = paid on that date. Pending (red) = due on or before that date and not paid.
+  - Expected amount for a date = the installment, or the arrears if more is overdue.
+  - All dates use the local (Sri Lanka) date, not UTC.
+  - Bulk collection lists every customer whose payment was NOT saved, with the reason.
+  - Penalty preview uses the penalty base and weekly schemes like the server, and never shows more than the amount paid.
+- New setting `business_timezone` (default `Asia/Colombo`) in `backend/config/app.php`.
+
+**Data corrected** (repair command, backup taken first)
+- 103 payment rows: penalty reduced to what was really taken (1,557,750.05 removed). Amounts paid did not change.
+- Payment of RL-TDM-DL-002-L0058 dated 2027-09-08 → **2026-09-08** (year typo).
+- 13 fully paid loans marked paid off (balance 0, arrears 0): L0011, L0004, L0009, L0010, L0027, L0032, L0033, L0036, L0040, L0042, L0055, DL-L0012, DL-L0013.
+
+**Checked**
+- Payment test (rolled back, no data changed): future date rejected, normal payment reduces balance, final payment closes the loan, every payment row adds up.
+- After repair: 0 payment rows that don't add up, 0 future-dated payments, 0 fully paid loans still active. Second repair run changes nothing.
+
+**Files**
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+- `backend/app/Console/Commands/RecalculateMicrofinanceArrears.php`
+- `backend/app/Console/Commands/RepairMicrofinanceLoanData.php`
+- `backend/config/app.php`, `backend/routes/console.php`
+- `frontend/app/dashboard/microfinance/collections/page.tsx`
+
+**Backup**
+- `backend/storage/app/backups/pre_collection_fix_20261127_213155.sql`
+
+**You need to do**
+- Tell your accountant: penalty income in reports goes down by 1,557,750.05 (it was never really received).
+- **Before turning penalties on** (all loans use the 0% rule today): the penalty design needs review. Late days are counted from the current due date, which moves forward every night, so penalties would almost never be charged.
+- On the live server, run the repair command again (dry run first, then `--apply`).
+
+---
+
+## 2026-11-27 – Night arrears job: last installments now counted
+
+**Problem**
+- The night job stopped at the loan end date. Installments due in the last days before the end date were never added to arrears.
+- A holiday moves a due date forward, but the loan end date does not move. So a daily loan with holidays had fewer due dates before its end date than its number of installments (example: L0056 has 60 installments, but only 54 dates before its end date). The missing installments were never added to arrears.
+- Result: 26 active loans were missing **169,063.68** of arrears.
+
+**What we changed**
+- The night job now counts **installments**, not days. Every installment of the loan falls due once. If holidays push the dates forward, the loan's schedule simply runs past its end date.
+- Safety rule: arrears can never be more than what is still left on the contract (refundable minus capital and interest already paid).
+- Existing arrears are kept. The job only adds new installments when they fall due.
+
+**Decisions recorded**
+- **Holidays:** a day in the holiday list is a closed day. Every other day (including Sunday) is a working day. To close on a Sunday, add it to the holiday list.
+- **RL-TDM-DL-001-L0026 (short 2,000) and RL-TDM-DL-002-L0056 (short 10,000):** owner decided to give up these amounts. The loans stay as paid off. No change.
+
+**Files**
+- `backend/app/Console/Commands/RecalculateMicrofinanceArrears.php`
+
+**You need to do**
+- Nothing extra. When the scheduler runs tonight (00:10), these 26 loans get their missing arrears (169,063.68).
+- If you want it now, run: `php artisan microfinance:recalculate-arrears`
+
+---
+
+## 2026-11-27 – "Requested Loan List Preview" table removed from Loan Request page
+
+**Problem**
+The Loan Request page showed a "Requested Loan List Preview" table that is not needed there.
+
+**What we changed**
+- Removed the table (and its "Open Approvals" button) from the Loan Request page.
+- Loans can still be viewed and edited on the **Loan Approvals** page.
+- The edit popup code is still in the file but not used, so the table can be brought back easily if needed.
+
+**Files**
+- `frontend/app/dashboard/microfinance/loans/request/page.tsx`
+
+---
+
+## 2026-11-27 – Base prompt for AI agents added
+
+**Problem**
+AI agents had no written rules for this project. They could change live money data in an unsafe way, or not know business rules (for example: `released` means "paid off").
+
+**What we changed**
+- Added `baseprompt.md` in the project root. It has:
+  - golden safety rules (backup first, dry run first, ask before money decisions, never delete records)
+  - business rules (loan status meaning, loan formula, payment split, balances, dates, loan codes)
+  - how to work, how to verify, and the going-live checklist
+  - the rule to always update this file
+- Added `CLAUDE.md` in the project root. Claude Code reads this file automatically, and it loads `baseprompt.md`.
+
+**Files**
+- `baseprompt.md` (new)
+- `CLAUDE.md` (new)
+
+**You need to do**
+- Read `baseprompt.md` once and tell me if any rule is wrong.
+- If you use another AI tool, tell it to read `baseprompt.md` first.
+- When the business rules change, update `baseprompt.md` too.
+
+---
+
+## 2026-11-27 – Night arrears job fixed
+
+**Problem**
+- The night job that adds arrears (runs at 00:10) never ran by itself. Nothing on this computer starts Laravel's scheduler.
+- When it did run, it saved all 160 active loans every time, even when nothing changed (date comparison bug).
+- It did not skip holidays or use the center meeting day. The payment screen does. So the two could give different due dates.
+- It overwrote the "next payment date" every night, even when a customer had paid ahead.
+
+**What we changed**
+- New shared calendar code. The payment screen and the night job now use the same code for due dates, holidays and meeting days.
+- The night job now:
+  - compares dates correctly (it saves a loan only when something really changes)
+  - works only on active loans (`approved`), not paid-off loans
+  - keeps the later "next payment date" if the customer paid ahead
+  - writes a short report to `backend/storage/logs/microfinance-arrears.log` after every run
+- Added a small Windows script to start the scheduler without opening a window.
+
+**Files**
+- `backend/app/Services/Microfinance/LoanScheduleCalendar.php` (new)
+- `backend/app/Console/Commands/RecalculateMicrofinanceArrears.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+- `backend/routes/console.php`
+- `backend/scripts/windows/run-scheduler.bat` (new)
+- `backend/scripts/windows/run-scheduler-hidden.vbs` (new)
+
+**You need to do**
+1. Open **PowerShell as Administrator** and run this one time:
+   ```
+   schtasks /create /tn "MicroCredit Laravel Scheduler" /sc minute /mo 1 /ru SYSTEM /tr "C:\xampp\htdocs\microcreditv4\backend\scripts\windows\run-scheduler.bat" /f
+   ```
+2. Next morning, open `backend/storage/logs/microfinance-arrears.log` and check that the job ran.
+3. Know that after this is turned on:
+   - About 86 overdue daily loans will get one installment added to arrears on the first night. This is correct.
+   - The savings month-end interest job will also start running (on the last day of each month). It will not add interest twice for the same month.
+
+---
+
+## 2026-11-27 – Loan data repaired before go-live
+
+**Problem**
+An audit of all 236 microfinance loans found these problems:
+1. **8 loans had wrong amounts.**
+   - L0009, L0038, L0040: refundable and installment were calculated with a 26-day month instead of 30.
+   - L0013, L0024, L0002: the loan amount field was wrong. The charges and payments show the real amount.
+   - L0063, L0059: the interest rate was saved as 8.67% instead of 10%.
+2. **Loan balance was not going down.** Posting a payment did not reduce `loan_balance`. Reports showed about **1.2 million** more outstanding than the real amount.
+3. **Paid-off loans still had arrears.** The night job kept adding arrears to finished loans (about **963,000** of wrong arrears).
+4. **7 loan codes were used twice** (two different customers had the same code).
+
+**What we changed – code (so it does not happen again)**
+- The server now calculates refundable and installment itself. It does not trust the numbers sent from the form.
+- Every payment now reduces the loan balance. When a loan is fully paid, balance and arrears become 0.
+- The night job no longer touches paid-off loans.
+- New loan codes now use "highest number used + 1", not "number of loans + 1". At approval the system checks again that the code is free.
+
+**What we changed – data**
+- Corrected the 8 loans:
+  - L0009, L0038, L0040: refundable and installment fixed
+  - L0013 → loan amount 30,000
+  - L0024 → loan amount 20,000
+  - L0002 → loan amount 100,000
+  - L0063, L0059 → interest rate 10%
+- Re-split payments into capital and interest for these loans.
+- Fixed loan balance on 230 loans and removed wrong arrears from paid-off loans.
+- Gave new codes to 7 duplicate loans. The older loan kept the old code:
+
+| Old code | New code |
+|---|---|
+| RL-TDM-DL-001-L0053 | RL-TDM-DL-001-L0082 |
+| RL-TDM-DL-001-L0058 | RL-TDM-DL-001-L0083 |
+| RL-TDM-DL-001-L0064 | RL-TDM-DL-001-L0084 |
+| RL-TDM-DL-001-L0065 | RL-TDM-DL-001-L0085 |
+| RL-TDM-DL-001-L0066 | RL-TDM-DL-001-L0086 |
+| RL-TDM-DL-002-L0061 | RL-TDM-DL-002-L0099 |
+| RL-TDM-DL-002-L0062 | RL-TDM-DL-002-L0100 |
+
+**Files**
+- `backend/app/Console/Commands/RepairMicrofinanceLoanData.php` (new repair command)
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+- `backend/app/Console/Commands/RecalculateMicrofinanceArrears.php`
+
+**Backup taken before the repair**
+- `backend/storage/app/backups/pre_live_fix_20261127_200226.sql`
+
+**You need to do**
+1. **L0040** – the customer paid **1,538.46** more than they owed. Decide: refund it, or keep it as credit.
+2. Tell your accountant: interest income reports for Sep–Nov will change a little for the corrected loans.
+3. If any letters or documents were printed with the old loan codes above, update them.
+4. On the live server, run these in order:
+   1. Back up the live database.
+   2. Deploy the code.
+   3. `php artisan migrate`
+   4. `php artisan microfinance:repair-loan-data` (only shows what will change)
+   5. `php artisan microfinance:repair-loan-data --apply` (saves the changes)
+   6. `php artisan cache:clear`
+
+   It is safe to run the repair again; a second run changes nothing.
+
+---
+
+## 2026-11-27 – Loan L0056 corrected
+
+**Problem**
+Loan RL-TDM-DL-001-L0056 showed refundable **36,923.08** and installment **615.38**. Correct values are **36,000.00** and **600.00** (30,000 at 10% flat for 60 days, 30-day month). The customer was always paying 600 a day.
+
+**What we changed**
+| Field | Before | After |
+|---|---|---|
+| Refundable | 36,923.08 | 36,000.00 |
+| Installment | 615.38 | 600.00 |
+| Loan balance | 23,000.00 | 1,000.00 |
+| Arrears | -1,200.00 | 1,200.00 (2 installments still owed) |
+
+- 43 payments were re-split to 500 capital + 100 interest (same as the first payments).
+
+**Note**
+Interest income for this loan goes down by 661.34 and capital goes up by the same amount.
+
+---
+
+## 2026-11-27 – Loan product shown in loan details
+
+**Problem**
+Loans did not save which loan product was used, so the details screen could not show it.
+
+**What we changed**
+- New column `mf_loan_product_id` on loans. New loans save the product.
+- Old loans were linked to a product only when exactly one product matched (172 loans → TD Daily Flex, and others). 18 loans matched more than one product, so they were left empty.
+- The "Loan and Customer Full Details" popup now has a **Selected Loan Product** card: interest, terms, refund type, grace days, loan range and charge percentages.
+
+**Files**
+- `backend/database/migrations/2026_11_27_100000_add_mf_loan_product_id_to_mf_loan_requests_table.php` (new)
+- `backend/app/Models/MicrofinanceLoanRequest.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+- `frontend/app/dashboard/microfinance/loans/released/page.tsx`
+
+**Note**
+The card shows the product's current settings. If someone edits the product later, old loans will show the new settings.
+
+---
+
+## 2026-11-27 – Pagination on the loan table (Microfinance Settings)
+
+**What we changed**
+- The loan table (Put on Hold / Close Loan) now shows 10 rows per page.
+- You can choose 10, 25, 50 or 100 rows per page.
+- Search and filters still work on all loans. Changing a filter goes back to page 1.
+
+**Files**
+- `frontend/app/dashboard/microfinance/settings/page.tsx`
+
+---
+
+## 2026-11-26 – Finance collections screen
+
+**Problem**
+- Finance #48 showed no collection history and Total Paid 0.00.
+- The Balance column in the history table was wrong (payments were taken away twice).
+
+**What we found**
+- Finance #48 really has no payments in the system. It was entered on 2026-10-02 with a start date of 2025-07-08, and old payments were never posted. The same is true for #51, #52 and #55.
+
+**What we changed**
+- Fixed the Balance column and receipts. They now start from the full contract amount.
+- Overpayment refunds are no longer counted as paid toward the loan.
+- Renamed labels to make them clear: "Contract Total (Opening)" and "Total Payable (Refund)".
+- Added a **Total Paid** column to the Collection Accounts table.
+
+**Files**
+- `frontend/app/dashboard/finance/collections/page.tsx`
+
+**You need to do**
+- If you have old payment records for finance #48, #51, #52 and #55, post them with their real payment dates (oldest first).
+
+---
+
+## 2026-11-26 – Login error fixed (cache table missing)
+
+**Problem**
+Login failed with: `Table 'microfinanceprov4.cache' doesn't exist`. The database was restored from a backup that did not include the `cache` table. Login needs the cache to count login attempts.
+
+**What we changed**
+- Created the missing `cache` table again.
+- Added a "failover" cache: it uses the database first, and if that fails it uses files. A missing table can no longer stop login.
+
+**Files**
+- `backend/config/cache.php`
+- `backend/.env` → `CACHE_STORE=failover`
+
+**You need to do**
+- On the live server, set `CACHE_STORE=failover` in `.env`.

@@ -106,7 +106,11 @@ export default function SavingsSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [applyingInterest, setApplyingInterest] = useState(false);
   const [form, setForm] = useState<SavingsSettingsFormState>(DEFAULT_FORM);
-  const [manualInterestDate, setManualInterestDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // Sri Lanka business date (toISOString gives the UTC date, which is yesterday before 05:30).
+  const [manualInterestDate, setManualInterestDate] = useState(() =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  );
+  const [confirmInterestOpen, setConfirmInterestOpen] = useState(false);
   const [manualApplySavings, setManualApplySavings] = useState(true);
   const [manualApplyInvestment, setManualApplyInvestment] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -235,7 +239,8 @@ export default function SavingsSettingsPage() {
     }
   };
 
-  const applyInterestManual = async () => {
+  // First call opens a confirmation (this credits real money to customer accounts).
+  const applyInterestManual = async (confirmed = false) => {
     if (!token || applyingInterest) return;
 
     const accountTypes: string[] = [];
@@ -246,6 +251,12 @@ export default function SavingsSettingsPage() {
       setNotice({ type: 'error', text: 'Select at least one account type (Savings or Investment).' });
       return;
     }
+
+    if (!confirmed) {
+      setConfirmInterestOpen(true);
+      return;
+    }
+    setConfirmInterestOpen(false);
 
     setApplyingInterest(true);
     setNotice(null);
@@ -271,9 +282,15 @@ export default function SavingsSettingsPage() {
         ? (response.data.account_types as string[]).join(', ')
         : accountTypes.join(', ');
 
+      // The server output says how many accounts got interest and how many were skipped
+      // (already credited for that month, zero balance, or 0% rate).
+      const output = String(response.data?.output || '');
+      const counts = output.match(/Credited:\s*(\d+),\s*Skipped:\s*(\d+)/i);
+      const countText = counts ? ` Credited: ${counts[1]} account(s). Skipped: ${counts[2]}.` : '';
+
       setNotice({
         type: 'success',
-        text: `${baseMessage}${runDate ? ` Date: ${runDate}.` : ''} Types: ${types}.`,
+        text: `${baseMessage}${runDate ? ` Date: ${runDate}.` : ''} Types: ${types}.${countText}`,
       });
     } catch (error: any) {
       setNotice({
@@ -301,11 +318,11 @@ export default function SavingsSettingsPage() {
         <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-amber-300 blur-3xl"></div>
       </div>
 
-      <div className="relative z-10 max-w-6xl mx-auto space-y-6">
+      <div className="relative z-10 max-w-none mx-auto space-y-6">
         <div className="rounded-3xl border border-white/80 bg-white/90 shadow-lg p-6 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-700">Bank Operations</p>
-            <h1 className="text-2xl font-extrabold text-slate-900 mt-1">Savings Settings Workspace</h1>
+            <h1 className="text-2xl font-extrabold text-slate-900 mt-1">Savings Settings</h1>
             <p className="text-sm text-slate-600 mt-1 max-w-2xl">
               Control hold amount, default interest rates, withdrawal policy, and fixed deposit lock rules from one place.
             </p>
@@ -362,6 +379,7 @@ export default function SavingsSettingsPage() {
                   onChange={(e) => setForm((prev) => ({ ...prev, minimum_hold_amount: e.target.value }))}
                   className={inputClass}
                 />
+                <p className="text-[11px] text-slate-500 mt-1">Every account must keep at least this amount. A withdrawal that would go below it is blocked.</p>
               </div>
 
               <div>
@@ -406,6 +424,7 @@ export default function SavingsSettingsPage() {
                   onChange={(e) => setForm((prev) => ({ ...prev, minimum_opening_deposit: e.target.value }))}
                   className={inputClass}
                 />
+                <p className="text-[11px] text-slate-500 mt-1">Smallest first deposit allowed when a new account is opened.</p>
               </div>
 
               <div>
@@ -418,6 +437,7 @@ export default function SavingsSettingsPage() {
                   onChange={(e) => setForm((prev) => ({ ...prev, fixed_deposit_lock_months: e.target.value }))}
                   className={inputClass}
                 />
+                <p className="text-[11px] text-slate-500 mt-1">A fixed deposit cannot be withdrawn for this many months, unless early withdrawal is allowed below.</p>
               </div>
 
               <label className="flex items-center justify-between rounded-xl border border-amber-100 bg-amber-50/60 px-3 py-2">
@@ -431,7 +451,7 @@ export default function SavingsSettingsPage() {
               </label>
 
               <label className="flex items-center justify-between rounded-xl border border-amber-100 bg-amber-50/60 px-3 py-2">
-                <span className="text-sm font-medium text-slate-800">Auto apply default interest on account creation</span>
+                <span className="text-sm font-medium text-slate-800">Fill in the default interest rate when an account is opened without a rate</span>
                 <input
                   type="checkbox"
                   checked={form.auto_apply_default_interest}
@@ -458,14 +478,15 @@ export default function SavingsSettingsPage() {
                   <option value="annual">Annual</option>
                   <option value="maturity">On Maturity</option>
                 </select>
-                <p className="text-[11px] text-slate-500 mt-1">Current: {frequencyLabel}</p>
+                <p className="text-[11px] text-slate-500 mt-1">Current: {frequencyLabel}. Note: the system currently posts interest every month (last day of the month), whatever is chosen here.</p>
               </div>
             </div>
           </section>
         </div>
 
         <section className="rounded-2xl border border-amber-100 bg-white/90 p-5">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">Default Interest Matrix</h2>
+          <h2 className="text-lg font-bold text-slate-900">Default Interest Rates</h2>
+          <p className="mt-1 mb-4 text-sm text-amber-800">Important: monthly interest posting uses <span className="font-semibold">these rates for every account of that type</span>. The rate typed on each individual account is not used for posting.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {ACCOUNT_TYPES.map((accountType) => (
               <div key={accountType} className="rounded-xl border border-amber-100 bg-amber-50/40 p-4">
@@ -510,7 +531,7 @@ export default function SavingsSettingsPage() {
             Manual Interest Posting
           </h2>
           <p className="text-sm text-slate-600 mt-1">
-            Run month-end style interest posting manually when automatic schedule did not run.
+            Credits one month of interest (balance × yearly rate ÷ 12) to every active account of the chosen types, for the month of the run date. Use it only when the automatic month-end run did not happen. An account is never credited twice for the same month.
           </p>
 
           <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -548,7 +569,7 @@ export default function SavingsSettingsPage() {
           <div className="mt-4">
             <button
               type="button"
-              onClick={() => void applyInterestManual()}
+              onClick={() => void applyInterestManual(false)}
               disabled={applyingInterest}
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-70"
             >
@@ -558,6 +579,42 @@ export default function SavingsSettingsPage() {
           </div>
         </section>
       </div>
+      {confirmInterestOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4" role="dialog" aria-modal="true" aria-label="Confirm interest posting">
+          <div className="w-full max-w-md rounded-2xl border border-amber-100 bg-white p-5 shadow-2xl">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700">This adds money to customer accounts</p>
+            <h3 className="mt-1 text-lg font-extrabold text-slate-900">Post interest for {(() => {
+              const d = new Date(`${manualInterestDate}T00:00:00`);
+              return Number.isNaN(d.getTime()) ? manualInterestDate : d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+            })()}?</h3>
+            <ul className="mt-3 space-y-1.5 rounded-xl border border-slate-200 p-3 text-sm text-slate-700">
+              {manualApplySavings ? <li>Savings accounts at <span className="font-semibold">{form.default_interest_rates.savings}% a year</span></li> : null}
+              {manualApplyInvestment ? <li>Investment accounts at <span className="font-semibold">{form.default_interest_rates.investment}% a year</span></li> : null}
+            </ul>
+            <p className="mt-3 text-xs text-slate-600">
+              Each active account with a balance gets one month of interest at the rate above (the rate saved on each account is not used).
+              Accounts already credited for this month are skipped. Rates shown are from this page; save the page first if you changed them.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmInterestOpen(false)}
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={applyingInterest}
+                onClick={() => void applyInterestManual(true)}
+                className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+              >
+                Yes, post interest
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

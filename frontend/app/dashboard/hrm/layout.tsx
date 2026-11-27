@@ -122,7 +122,7 @@ export default function HRMLayout({
               ×
             </button>
           </WidgetCloseGate>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row justify-between sm:items-center py-4 gap-3 sm:gap-0">
             <div className="flex flex-col sm:flex-row sm:items-center sm:space-x-8 gap-2 sm:gap-0">
               {!hiddenWidgetKeys.includes(`${widgetPrefix}title`) && (
@@ -203,7 +203,7 @@ export default function HRMLayout({
       )}
 
       {widgetNotice && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {widgetNotice}
           </div>
@@ -211,7 +211,7 @@ export default function HRMLayout({
       )}
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+      <main className="max-w-none mx-auto py-6 px-4 sm:px-6 lg:px-8">
         {children}
       </main>
     </div>

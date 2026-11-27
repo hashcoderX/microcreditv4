@@ -208,7 +208,7 @@ export default function AllBranchExpensesPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-rose-50 via-orange-50/60 to-amber-50 p-4 sm:p-6">
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="mx-auto max-w-none space-y-6">
         <section className="overflow-hidden rounded-3xl border border-white/70 bg-white/90 shadow-xl">
           <div className="bg-gradient-to-r from-rose-700 via-orange-700 to-amber-700 px-6 py-6 text-white">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

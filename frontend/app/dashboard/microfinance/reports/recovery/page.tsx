@@ -456,7 +456,7 @@ export default function RecoveryReportPage() {
         />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-7xl space-y-6">
+      <div className="relative z-10 mx-auto max-w-none space-y-6">
         <div className="rounded-[2rem] border border-cyan-100/80 bg-gradient-to-br from-[#064e63] via-[#0f766e] to-[#065f46] p-4 text-white shadow-[0_25px_70px_-28px_rgba(6,95,70,0.65)] sm:p-5 md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>

@@ -613,7 +613,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-cyan-50 to-emerald-100 p-5 md:p-7">
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="mx-auto max-w-none space-y-6">
         <div className="rounded-3xl border border-cyan-100 bg-white/85 p-5 shadow-[0_20px_50px_-30px_rgba(14,116,144,0.35)] backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>

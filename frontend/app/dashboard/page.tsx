@@ -1,10 +1,11 @@
 'use client';
 
+import CompanyNameText from '@/app/components/CompanyNameText';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import axios from 'axios';
-import { getApiBaseUrl, getBackendOrigin } from '@/lib/api';
+import { getApiBaseUrl } from '@/lib/api';
 import { useWidgetsFixed, WidgetCloseGate } from '@/lib/useWidgetsFixed';
 
 type AuthPermission = {
@@ -212,7 +213,6 @@ export default function Dashboard() {
   const [loadingPrivileges, setLoadingPrivileges] = useState<boolean>(() => (typeof window === 'undefined' ? true : !Boolean(readCachedAuthUser())));
   const [loadingWidgets, setLoadingWidgets] = useState(false);
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<Set<string>>(() => readCachedHiddenWidgetKeys());
-  const [logoLoadFailed, setLogoLoadFailed] = useState(false);
   const [walletSummary, setWalletSummary] = useState<WalletSummary | null>(null);
   const [walletBankAccounts, setWalletBankAccounts] = useState<WalletBankAccount[]>([]);
   const [walletManagers, setWalletManagers] = useState<WalletManager[]>([]);
@@ -303,7 +303,6 @@ export default function Dashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const apiBaseUrl = getApiBaseUrl();
-  const companyLogoUrl = `${getBackendOrigin()}/media/company/logo`;
 
   const updateInternetStatus = useCallback(() => {
     if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
@@ -1723,7 +1722,7 @@ export default function Dashboard() {
 
       {/* Modern Navigation */}
       <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex-shrink-0 flex items-center space-x-3">
@@ -1731,7 +1730,7 @@ export default function Dashboard() {
                   <span className="text-white font-bold text-sm">DOF</span>
                 </div>
                 <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-red-600 to-pink-600 bg-clip-text text-transparent truncate max-w-[180px] sm:max-w-none">
-                  Desk of Finance
+                  <CompanyNameText />
                 </h1>
               </div>
             </div>
@@ -1862,7 +1861,8 @@ export default function Dashboard() {
         </div>
       </nav>
 
-      <main className="relative z-10 max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      {/* Full width (container-fluid): content uses the whole space next to the sidebar. */}
+      <main className="relative z-10 w-full py-8 px-4 sm:px-6 lg:px-8">
         {!hiddenWidgetKeys.has('action_center_section') && (
         <section className="relative mb-8 rounded-2xl border border-slate-200 bg-white/90 px-4 py-4 shadow-lg backdrop-blur-sm sm:px-5 sm:py-5">
           {canUseWidgetCloseFeature && (
@@ -1962,34 +1962,6 @@ export default function Dashboard() {
           </div>
         </section>
         )}
-
-        {/* Hero Section */}
-        <div className="text-center mb-12">
-          <div className="inline-block p-1 bg-gradient-to-r from-red-500 to-pink-500 rounded-3xl mb-6">
-            <div className="bg-white rounded-3xl p-3">
-              {logoLoadFailed ? (
-                <span className="text-3xl sm:text-4xl">🚀</span>
-              ) : (
-                <img
-                  src={companyLogoUrl}
-                  alt="Company logo"
-                  className="h-28 w-28 sm:h-36 sm:w-36 rounded-2xl object-contain"
-                  onError={() => setLogoLoadFailed(true)}
-                />
-              )}
-            </div>
-          </div>
-          <div className="flex flex-col sm:flex-row items-center justify-center mt-6 gap-2 sm:gap-4">
-            <div className="flex items-center space-x-2 text-xs sm:text-sm text-gray-500">
-              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-              <span>All Systems Operational</span>
-            </div>
-            <div className="flex items-center space-x-2 text-xs sm:text-sm text-gray-500">
-              <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-              <span>Real-time Updates</span>
-            </div>
-          </div>
-        </div>
 
         {/* Module Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-16">

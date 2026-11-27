@@ -546,6 +546,19 @@ export default function MicrofinanceSettingsPage() {
     });
   }, [loanLifecycleRows, lifecycleSearch, lifecycleStatusFilter, lifecycleActionFilter]);
 
+  const [lifecyclePage, setLifecyclePage] = useState(1);
+  const [lifecyclePageSize, setLifecyclePageSize] = useState(10);
+  const lifecycleTotalPages = Math.max(1, Math.ceil(filteredLoanLifecycleRows.length / lifecyclePageSize));
+  const safeLifecyclePage = Math.min(lifecyclePage, lifecycleTotalPages);
+  const pagedLoanLifecycleRows = useMemo(
+    () => filteredLoanLifecycleRows.slice((safeLifecyclePage - 1) * lifecyclePageSize, safeLifecyclePage * lifecyclePageSize),
+    [filteredLoanLifecycleRows, safeLifecyclePage, lifecyclePageSize],
+  );
+
+  useEffect(() => {
+    setLifecyclePage(1);
+  }, [lifecycleSearch, lifecycleStatusFilter, lifecycleActionFilter, lifecyclePageSize]);
+
   const dashboardStats = useMemo(
     () => [
       { label: 'Routes', value: routes.length, accent: 'text-cyan-700', bg: 'from-cyan-500/20 to-sky-500/20' },
@@ -609,7 +622,7 @@ export default function MicrofinanceSettingsPage() {
         <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-teal-200 blur-3xl"></div>
       </div>
 
-      <div className="max-w-7xl mx-auto space-y-6 relative z-10">
+      <div className="max-w-none mx-auto space-y-6 relative z-10">
         {!hiddenWidgetKeys.has(`${widgetPrefix}header`) && (
         <div className={`${shellCardClass} relative overflow-hidden p-6 md:p-8`}>
           <WidgetCloseGate>
@@ -1543,7 +1556,7 @@ export default function MicrofinanceSettingsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredLoanLifecycleRows.map((loan) => {
+                  {pagedLoanLifecycleRows.map((loan) => {
                     const status = String(loan.status || '').toLowerCase();
 
                     return (
@@ -1606,6 +1619,63 @@ export default function MicrofinanceSettingsPage() {
                 </tbody>
               </table>
             </div>
+            {filteredLoanLifecycleRows.length > 0 && (
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-sm text-slate-600">
+                <div className="flex items-center gap-2">
+                  <span>
+                    Showing {(safeLifecyclePage - 1) * lifecyclePageSize + 1}–
+                    {Math.min(safeLifecyclePage * lifecyclePageSize, filteredLoanLifecycleRows.length)} of {filteredLoanLifecycleRows.length}
+                  </span>
+                  <select
+                    aria-label="Rows per page"
+                    value={lifecyclePageSize}
+                    onChange={(event) => setLifecyclePageSize(Number(event.target.value))}
+                    className="rounded-lg border border-cyan-200 bg-white px-2 py-1 text-sm"
+                  >
+                    {[10, 25, 50, 100].map((size) => (
+                      <option key={size} value={size}>{size} / page</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setLifecyclePage(1)}
+                    disabled={safeLifecyclePage <= 1}
+                    className="rounded-lg border border-cyan-200 bg-white px-2.5 py-1 font-semibold text-cyan-700 hover:bg-cyan-50 disabled:opacity-40"
+                  >
+                    «
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLifecyclePage(safeLifecyclePage - 1)}
+                    disabled={safeLifecyclePage <= 1}
+                    className="rounded-lg border border-cyan-200 bg-white px-3 py-1 font-semibold text-cyan-700 hover:bg-cyan-50 disabled:opacity-40"
+                  >
+                    Prev
+                  </button>
+                  <span className="px-2 font-semibold text-slate-700">
+                    Page {safeLifecyclePage} of {lifecycleTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLifecyclePage(safeLifecyclePage + 1)}
+                    disabled={safeLifecyclePage >= lifecycleTotalPages}
+                    className="rounded-lg border border-cyan-200 bg-white px-3 py-1 font-semibold text-cyan-700 hover:bg-cyan-50 disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLifecyclePage(lifecycleTotalPages)}
+                    disabled={safeLifecyclePage >= lifecycleTotalPages}
+                    className="rounded-lg border border-cyan-200 bg-white px-2.5 py-1 font-semibold text-cyan-700 hover:bg-cyan-50 disabled:opacity-40"
+                  >
+                    »
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

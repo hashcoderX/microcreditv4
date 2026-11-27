@@ -433,7 +433,7 @@ function BranchCollectionReportContent() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-amber-50/40 to-rose-50 p-4 sm:p-6">
-      <div className="max-w-[1500px] mx-auto space-y-6">
+      <div className="max-w-none mx-auto space-y-6">
         <div className="rounded-3xl border border-white/80 bg-white/90 shadow-xl overflow-hidden">
           <div className="bg-gradient-to-r from-orange-600 via-amber-600 to-rose-600 px-6 py-6">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
