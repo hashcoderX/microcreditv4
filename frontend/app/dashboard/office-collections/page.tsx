@@ -4,7 +4,7 @@ import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from "axios";
 import { getApiBaseUrl } from "@/lib/api";
 import { WidgetCloseGate } from "@/lib/useWidgetsFixed";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -17,7 +17,6 @@ import {
   Home,
   Landmark,
   RefreshCw,
-  Search,
   Sparkles,
   Wallet,
   X,
@@ -134,6 +133,12 @@ function parseMoney(value: unknown): number {
   return 0;
 }
 
+// Business date (Sri Lanka) as YYYY-MM-DD. toISOString() gives the UTC date, which is
+// still "yesterday" between 00:00 and 05:30 in Sri Lanka.
+function businessTodayText(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
 function formatDate(value: string | null): string {
   if (!value) return "—";
   const d = new Date(value);
@@ -150,8 +155,6 @@ export default function OfficeCollectionsPage() {
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<Set<string>>(new Set());
   const [widgetNotice, setWidgetNotice] = useState("");
   const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filterCustomerName, setFilterCustomerName] = useState("");
   const [filterCustomerNo, setFilterCustomerNo] = useState("");
   const [filterNic, setFilterNic] = useState("");
@@ -184,7 +187,7 @@ export default function OfficeCollectionsPage() {
   const [collecting, setCollecting] = useState(false);
   const [collectError, setCollectError] = useState("");
   const [collectSuccess, setCollectSuccess] = useState("");
-  const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [paymentDate, setPaymentDate] = useState(() => businessTodayText());
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentType, setPaymentType] = useState("cash");
   const [paymentReference, setPaymentReference] = useState("");
@@ -287,25 +290,57 @@ export default function OfficeCollectionsPage() {
     }
   }, [router, fetchWidgetPreferences, fetchNotificationPreview]);
 
+  // Typed filters (name, customer no, NIC) wait 350 ms after the last key before searching.
+  const textFilters = useMemo(
+    () => ({
+      customer_name: filterCustomerName.trim(),
+      customer_no: filterCustomerNo.trim(),
+      nic: filterNic.trim(),
+    }),
+    [filterCustomerName, filterCustomerNo, filterNic]
+  );
+  const [debouncedTextFilters, setDebouncedTextFilters] = useState(textFilters);
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(searchQuery), 350);
+    const timer = window.setTimeout(() => setDebouncedTextFilters(textFilters), 350);
     return () => window.clearTimeout(timer);
-  }, [searchQuery]);
+  }, [textFilters]);
 
+  // Route / center / group names that exist in the results (for the dropdowns).
+  const [filterOptions, setFilterOptions] = useState<{ routes: string[]; centers: string[]; groups: string[] }>({
+    routes: [],
+    centers: [],
+    groups: [],
+  });
+
+  // Only the newest request may update the screen (a slow older reply must not overwrite it).
+  const latestRequestRef = useRef(0);
+
+  // All filters are applied on the server before paging, so results, page count and totals
+  // are correct. (Before, the extra filters only filtered the rows of the current page.)
   const searchAccounts = useCallback(async () => {
     if (!token) return;
+    const requestId = ++latestRequestRef.current;
     setLoading(true);
     setCollectError("");
     try {
       const response = await axios.get(`${apiBase}/office-collections/search`, {
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
         params: {
-          q: debouncedSearch.trim() || undefined,
           type: typeFilter,
           page,
           per_page: perPage,
+          customer_name: debouncedTextFilters.customer_name || undefined,
+          customer_no: debouncedTextFilters.customer_no || undefined,
+          nic: debouncedTextFilters.nic || undefined,
+          route: filterRoute || undefined,
+          center: filterCenter || undefined,
+          group: filterGroup || undefined,
+          due_date: filterDueDay || undefined,
+          next_payment_date: filterNextPaymentDate || undefined,
         },
       });
+      if (requestId !== latestRequestRef.current) return;
+
       setAccounts(Array.isArray(response.data?.data) ? response.data.data : []);
       const meta = response.data?.meta;
       setPagination({
@@ -324,90 +359,47 @@ export default function OfficeCollectionsPage() {
         microfinance: Number(apiStats?.microfinance ?? 0),
         mortgage: Number(apiStats?.mortgage ?? 0),
       });
+      const options = response.data?.filter_options;
+      setFilterOptions({
+        routes: Array.isArray(options?.routes) ? options.routes : [],
+        centers: Array.isArray(options?.centers) ? options.centers : [],
+        groups: Array.isArray(options?.groups) ? options.groups : [],
+      });
     } catch {
+      if (requestId !== latestRequestRef.current) return;
       setAccounts([]);
       setPagination({ current_page: 1, last_page: 1, per_page: perPage, total: 0, from: null, to: null });
       setStats({ total: 0, loan: 0, finance: 0, microfinance: 0, mortgage: 0 });
       setCollectError("Unable to load collectible accounts.");
     } finally {
-      setLoading(false);
+      if (requestId === latestRequestRef.current) setLoading(false);
     }
-  }, [token, apiBase, debouncedSearch, typeFilter, page, perPage]);
+  }, [
+    token,
+    apiBase,
+    debouncedTextFilters,
+    filterRoute,
+    filterCenter,
+    filterGroup,
+    filterDueDay,
+    filterNextPaymentDate,
+    typeFilter,
+    page,
+    perPage,
+  ]);
 
+  // Any change in search or filters starts again from page 1.
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch]);
+  }, [debouncedTextFilters, filterRoute, filterCenter, filterGroup, filterDueDay, filterNextPaymentDate]);
 
   useEffect(() => {
     if (!token) return;
     searchAccounts();
   }, [token, searchAccounts]);
 
-  const includesText = (source: unknown, needle: string) => {
-    const text = String(source ?? "").toLowerCase().trim();
-    const query = String(needle || "").toLowerCase().trim();
-    if (!query) return true;
-    return text.includes(query);
-  };
-
-  const normalizeDateKey = useCallback((value: unknown) => {
-    const raw = String(value ?? "").trim();
-    if (!raw) return "";
-    return raw.includes("T") ? raw.split("T")[0] : raw.slice(0, 10);
-  }, []);
-
-  const filteredAccounts = useMemo(() => {
-    return accounts.filter((account) => {
-      const raw = account as CollectibleAccount & Record<string, unknown>;
-      const routeObj = (raw.route as { name?: string } | undefined) || undefined;
-      const groupObj = (raw.group as { name?: string } | undefined) || undefined;
-      const centerObj = (raw.center as { name?: string } | undefined) || undefined;
-
-      const customerName = account.customer_name || "";
-      const customerNo = account.customer_no || String(raw.customer_code || "");
-      const nic = String(raw.customer_nic || raw.nic || raw.national_id || raw.national_identity_card || "");
-      const routeName = String(raw.route_name || routeObj?.name || "");
-      const groupName = String(raw.group_name || groupObj?.name || "");
-      const centerName = String(raw.center_name || centerObj?.name || "");
-      const dueDate = normalizeDateKey(
-        account.due_date ??
-          (raw.due_date as string | null | undefined) ??
-          (raw.dueDate as string | null | undefined) ??
-          (raw.next_due_date as string | null | undefined) ??
-          ""
-      );
-      const nextPaymentDate = normalizeDateKey(
-        (raw.next_payment_date as string | null | undefined) ??
-          (raw.nextPaymentDate as string | null | undefined) ??
-          (raw.next_due_date as string | null | undefined) ??
-          account.next_payment_date ??
-          ""
-      );
-      const dueDayMatches = filterDueDay.trim() === "" || dueDate === normalizeDateKey(filterDueDay);
-
-      return (
-        includesText(customerName, filterCustomerName) &&
-        includesText(customerNo, filterCustomerNo) &&
-        includesText(nic, filterNic) &&
-        includesText(routeName, filterRoute) &&
-        includesText(groupName, filterGroup) &&
-        includesText(centerName, filterCenter) &&
-        dueDayMatches &&
-        (filterNextPaymentDate.trim() === "" || nextPaymentDate === filterNextPaymentDate)
-      );
-    });
-  }, [
-    accounts,
-    filterCenter,
-    filterCustomerName,
-    filterCustomerNo,
-    filterDueDay,
-    filterGroup,
-    filterNextPaymentDate,
-    filterNic,
-    filterRoute,
-    normalizeDateKey,
-  ]);
+  // Rows come already filtered and paged from the server.
+  const filteredAccounts = accounts;
 
   const hasAdvancedFilters = useMemo(
     () =>
@@ -433,13 +425,24 @@ export default function OfficeCollectionsPage() {
     ]
   );
 
+  const clearAllFilters = () => {
+    setFilterCustomerName("");
+    setFilterCustomerNo("");
+    setFilterNic("");
+    setFilterRoute("");
+    setFilterGroup("");
+    setFilterCenter("");
+    setFilterDueDay("");
+    setFilterNextPaymentDate("");
+  };
+
   const openCollectModal = (account: CollectibleAccount) => {
     if (account.can_collect === false) {
       return;
     }
     setSelected(account);
     setPaymentAmount(String(account.due_amount || account.installment_amount || ""));
-    setPaymentDate(new Date().toISOString().slice(0, 10));
+    setPaymentDate(businessTodayText());
     setPaymentType("cash");
     setPaymentReference("");
     setPaymentNote("");
@@ -746,75 +749,76 @@ export default function OfficeCollectionsPage() {
             </button>
           </WidgetCloseGate>
           <div className="border-b border-slate-100 px-4 sm:px-6 py-4 space-y-4">
-            <div className="relative max-w-xl">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500/70" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search customer name, number, reference, product…"
-                className="w-full rounded-xl border border-indigo-100 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-              />
-            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               <input
                 value={filterCustomerName}
                 onChange={(e) => setFilterCustomerName(e.target.value)}
-                placeholder="Filter by customer name"
+                placeholder="Customer name"
                 className="w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
               <input
                 value={filterCustomerNo}
                 onChange={(e) => setFilterCustomerNo(e.target.value)}
-                placeholder="Filter by customer no"
+                placeholder="Customer no"
                 className="w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
               <input
                 value={filterNic}
                 onChange={(e) => setFilterNic(e.target.value)}
-                placeholder="Filter by NIC"
+                placeholder="NIC"
                 className="w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
-              <input
+              <select
                 value={filterRoute}
                 onChange={(e) => setFilterRoute(e.target.value)}
-                placeholder="Filter by route"
                 className="w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-              />
-              <input
-                value={filterGroup}
-                onChange={(e) => setFilterGroup(e.target.value)}
-                placeholder="Filter by group"
-                className="w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-              />
-              <div className="flex gap-2">
-                <input
-                  value={filterCenter}
-                  onChange={(e) => setFilterCenter(e.target.value)}
-                  placeholder="Filter by center"
+                aria-label="Filter by route"
+              >
+                <option value="">All routes</option>
+                {filterOptions.routes.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+              {/* Hidden when no loan has a group (nothing to choose). */}
+              {filterOptions.groups.length > 0 || filterGroup ? (
+                <select
+                  value={filterGroup}
+                  onChange={(e) => setFilterGroup(e.target.value)}
                   className="w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-                />
+                  aria-label="Filter by group"
+                >
+                  <option value="">All groups</option>
+                  {filterOptions.groups.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              ) : null}
+              <div className="flex gap-2">
+                {filterOptions.centers.length > 0 || filterCenter ? (
+                  <select
+                    value={filterCenter}
+                    onChange={(e) => setFilterCenter(e.target.value)}
+                    className="w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                    aria-label="Filter by center"
+                  >
+                    <option value="">All centers</option>
+                    {filterOptions.centers.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => {
-                    setFilterCustomerName("");
-                    setFilterCustomerNo("");
-                    setFilterNic("");
-                    setFilterRoute("");
-                    setFilterGroup("");
-                    setFilterCenter("");
-                    setFilterDueDay("");
-                    setFilterNextPaymentDate("");
-                  }}
+                  onClick={clearAllFilters}
                   className="shrink-0 rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50"
                 >
-                  Clear
+                  Clear all
                 </button>
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-600 mb-1">Due Day</label>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-600 mb-1">Due date</label>
                 <input
                   type="date"
                   value={filterDueDay}
@@ -922,6 +926,16 @@ export default function OfficeCollectionsPage() {
                     {filteredAccounts.map((account) => {
                       const styles = typeStyles(account.type);
                       const canCollect = account.can_collect !== false;
+                      // "Complete" only when nothing is owed. A loan that still has a balance but no
+                      // installment due today is "Not due yet" (it used to show "Complete").
+                      const rowStatus = String(account.status || "").toLowerCase();
+                      const isFinished = ["closed", "released", "settled"].includes(rowStatus) || parseMoney(account.balance) <= 0;
+                      const statusText = canCollect ? statusLabel(account.status) : isFinished ? (rowStatus === "released" ? "Paid off" : "Complete") : "Not due yet";
+                      const statusClass = canCollect
+                        ? "bg-slate-100 text-slate-800"
+                        : isFinished
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-800";
                       const rawAccount = account as CollectibleAccount & Record<string, unknown>;
                       const arrearsAmount = parseMoney(
                         rawAccount.arrears_amount ??
@@ -1018,8 +1032,8 @@ export default function OfficeCollectionsPage() {
                             if (column.key === "status") {
                               return (
                                 <td key={column.key} className="py-3.5 pr-4 whitespace-nowrap">
-                                    <span className={`inline-flex rounded-lg px-2 py-0.5 text-xs font-semibold ${canCollect ? "bg-slate-100 text-slate-800" : "bg-emerald-100 text-emerald-800"}`}>
-                                    {canCollect ? statusLabel(account.status) : "Complete"}
+                                    <span className={`inline-flex rounded-lg px-2 py-0.5 text-xs font-semibold ${statusClass}`} title={!canCollect && !isFinished ? "Nothing is due yet. Next payment date: " + formatDate(account.next_payment_date || account.due_date || null) : undefined}>
+                                    {statusText}
                                   </span>
                                 </td>
                               );
@@ -1037,7 +1051,7 @@ export default function OfficeCollectionsPage() {
                                     }`}
                                 >
                                   <HandCoins className="h-3.5 w-3.5" />
-                                    {canCollect ? "Collect" : "Completed"}
+                                    {canCollect ? "Collect" : isFinished ? "Completed" : "Not due"}
                                 </button>
                               </td>
                             );
@@ -1064,7 +1078,7 @@ export default function OfficeCollectionsPage() {
                 </WidgetCloseGate>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
                   <span className="font-semibold text-slate-900">
-                    Showing {hasAdvancedFilters ? filteredAccounts.length : `${pagination.from ?? 0}–${pagination.to ?? 0}`} of {hasAdvancedFilters ? filteredAccounts.length : pagination.total}
+                    Showing {pagination.from ?? 0}–{pagination.to ?? 0} of {pagination.total}{hasAdvancedFilters ? " (filtered)" : ""}
                   </span>
                   <label className="inline-flex items-center gap-2">
                     <span className="font-medium">Per page</span>

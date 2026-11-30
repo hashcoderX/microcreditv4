@@ -11,6 +11,66 @@ Each update says:
 
 ---
 
+## 2026-11-30 – Finance Customers page works on phones and tablets
+
+**Problem**
+- On phones the page needed sideways scrolling. The record table has 12 columns (4 of them repeat the customer details already shown above it), and the customer summary boxes had a fixed minimum width. Padding was large and the "Full Finance Record" window did not fit a phone screen.
+
+**What we changed**
+- Smaller padding and title on phones. The summary cards are 2 + 1 on phones and 3 in a row on tablets and up.
+- Customer card: the summary boxes use the full width on phones (no fixed minimum), and long names, emails and addresses wrap.
+- Records: on phones each finance record is a card (ID, type, product, status, financed, installment, terms, with full-width View / Edit buttons). From tablet size up it is the table. The 4 repeated customer columns show only on wide screens.
+- Paging bars stack on phones.
+- "Full Finance Record" window: full screen on phones, with the header stacked; a centred window on tablets and up.
+
+**Files**
+- `frontend/app/dashboard/finance/customers/page.tsx`
+
+**Checked**
+- Type check and lint: 0 errors. The page loads without errors. Not checked on a real phone here, so please check it on a phone.
+
+---
+
+## 2026-11-30 – Office Collection Center: general search box removed
+
+**What we changed**
+- Removed the "Search customer name, number, reference, product…" box, as requested. Customers are found with the Customer name, Customer no and NIC filters (and route, date and product filters).
+- Note: searching by loan reference (e.g. DL-L0047) or product name is no longer possible on this page.
+
+**Files**
+- `frontend/app/dashboard/office-collections/page.tsx`
+
+---
+
+## 2026-11-30 – Office Collection Center: filters fixed
+
+**Problem**
+- The extra filters (customer name, customer no, NIC, route, group, center, due date, next payment date) filtered only the 15 rows on the current page. A customer on another page was never found, and the page count and totals ignored the filters.
+- The server never sent NIC, route, group or center, so those filters always showed "no records".
+- Group and center are not set on any loan, so typing in them could never match anything.
+- The Status column showed "Complete" for every row that could not be collected right now, even when the customer still owed money. Example: DL-L0047, active, 56,168 outstanding, next payment 2026-12-27, shown as "Complete".
+- Search did not match microfinance NIC. The payment date default used the UTC date.
+
+**What we changed**
+- All filters now run on the server before paging, so results, page numbers, "Showing x–y of N" and the product counts are correct.
+- The server returns customer NIC and route / center / group names for each row, and search matches microfinance NIC.
+- Route, group and center are dropdowns with the values that really exist. Group and center are hidden while no loan uses them.
+- Typed filters wait 350 ms after the last key. Only the newest search result is shown (an older slow reply cannot overwrite it). Any filter change goes back to page 1. "Clear all" also clears the search box.
+- Status: "Not due yet" (amber, with the next payment date on hover) when a balance is owed but nothing is due today. "Complete" or "Paid off" only when nothing is owed. The button says "Not due" instead of "Completed".
+- Payment date default uses the Sri Lanka business date. The "Due Day" label is now "Due date".
+
+**Files**
+- `backend/app/Http/Controllers/Api/OfficeCollectionController.php`
+- `frontend/app/dashboard/office-collections/page.tsx`
+
+**Checked**
+- Tested in a rolled-back transaction: no filter = 215 accounts. Route filter = 44, matching the database (active loans on that route). A row from page 3 is found from page 1 by NIC. The due date filter returns only matching rows. An unknown center returns 0. Type check and lint: 0 errors. Page loads without errors. Cache cleared.
+
+**You need to do – owner decision**
+- On this page a microfinance loan can be collected only when an installment is due. Customers who come in early to pay ahead cannot pay here, but the Microfinance Collections page allows it. Should the office counter also accept early payments?
+
+---
+
 ## 2026-11-28 – Customer names removed from this log (before pushing to GitHub)
 
 **What we changed**

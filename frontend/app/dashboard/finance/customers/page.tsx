@@ -159,6 +159,13 @@ function toNumber(v: unknown): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
+// Same status colours in the table (tablet / desktop) and the record cards (phone).
+function statusBadgeClass(status: string | null | undefined): string {
+  if (status === 'active') return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+  if (status === 'pending_approval') return 'bg-amber-100 text-amber-800 border border-amber-200';
+  return 'bg-slate-100 text-slate-700 border border-slate-200';
+}
+
 function formatAmount(v: unknown): string {
   const n = toNumber(v);
   if (!Number.isFinite(n)) return '-';
@@ -527,7 +534,7 @@ export default function FinanceCustomersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-6 relative overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-3 sm:p-6 relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 opacity-45">
         <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
         <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
@@ -592,38 +599,39 @@ export default function FinanceCustomersPage() {
           </div>
         </nav>
 
-        <div className="bg-white/90 rounded-3xl border border-cyan-100 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
+        <div className="bg-white/90 rounded-2xl sm:rounded-3xl border border-cyan-100 p-4 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Finance Section</p>
-            <h1 className="text-2xl font-extrabold text-slate-900 mt-2">Finance Customer Handling</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 sm:mt-2">Finance Customer Handling</h1>
             <p className="text-sm text-slate-600 mt-1">Loaded customer profile view with linked finance records and exposure details.</p>
           </div>
           <button
             type="button"
             onClick={() => router.push('/dashboard/finance')}
-            className="px-4 py-2 rounded-xl bg-white border border-cyan-200 text-cyan-800 text-sm font-semibold inline-flex items-center gap-2"
+            className="self-start md:self-auto px-4 py-2 rounded-xl bg-white border border-cyan-200 text-cyan-800 text-sm font-semibold inline-flex items-center gap-2"
           >
             <ArrowLeft className="h-4 w-4" />
             Back
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Customers</p>
-            <p className="mt-2 text-2xl font-extrabold text-slate-900">{totalCustomers}</p>
+        {/* Phone: customers + records side by side, exposure full width. Tablet and up: 3 in a row. */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-3 sm:p-4">
+            <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-cyan-700">Customers</p>
+            <p className="mt-1 sm:mt-2 text-xl sm:text-2xl font-extrabold text-slate-900">{totalCustomers}</p>
           </div>
-          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Finance Records</p>
-            <p className="mt-2 text-2xl font-extrabold text-slate-900">{totalRecords}</p>
+          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-3 sm:p-4">
+            <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-cyan-700">Finance Records</p>
+            <p className="mt-1 sm:mt-2 text-xl sm:text-2xl font-extrabold text-slate-900">{totalRecords}</p>
           </div>
-          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Total Exposure</p>
-            <p className="mt-2 text-2xl font-extrabold text-slate-900">{formatAmount(totalExposure)}</p>
+          <div className="col-span-2 sm:col-span-1 rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-3 sm:p-4">
+            <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-cyan-700">Total Exposure</p>
+            <p className="mt-1 sm:mt-2 text-xl sm:text-2xl font-extrabold text-slate-900 break-words tabular-nums">{formatAmount(totalExposure)}</p>
           </div>
         </div>
 
-        <div className="bg-white/90 rounded-3xl border border-cyan-100 p-5">
+        <div className="bg-white/90 rounded-2xl sm:rounded-3xl border border-cyan-100 p-3 sm:p-5">
           <div className="flex items-center gap-2 rounded-xl border border-cyan-100 bg-cyan-50/50 px-3 py-2">
             <Search className="h-4 w-4 text-cyan-700" />
             <input
@@ -671,29 +679,30 @@ export default function FinanceCustomersPage() {
             </div>
           ) : (
             pagedCustomerGroups.map((group) => (
-              <div key={group.customerId} className="bg-white/90 rounded-3xl border border-cyan-100 p-5 space-y-4">
+              <div key={group.customerId} className="bg-white/90 rounded-2xl sm:rounded-3xl border border-cyan-100 p-3 sm:p-5 space-y-3 sm:space-y-4">
                 <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">{group.customerCode}</p>
-                    <h2 className="text-lg font-extrabold text-slate-900 mt-1">{group.name}</h2>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700 break-all">{group.customerCode}</p>
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1 break-words">{group.name}</h2>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                       <span>NIC: <span className="font-semibold text-slate-800">{group.nic}</span></span>
                       <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{group.phone}</span>
-                      <span>{group.email}</span>
+                      <span className="break-all">{group.email}</span>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">{group.address}</p>
+                    <p className="mt-1 text-xs text-slate-500 break-words">{group.address}</p>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 min-w-[280px]">
-                    <div className="rounded-xl border border-cyan-100 bg-cyan-50/50 px-3 py-2 text-center">
+                  {/* Full width on phones (no fixed minimum width, which overflowed small screens). */}
+                  <div className="grid w-full grid-cols-3 gap-2 md:w-auto md:min-w-[280px] md:shrink-0">
+                    <div className="rounded-xl border border-cyan-100 bg-cyan-50/50 px-2 sm:px-3 py-2 text-center">
                       <p className="text-[10px] uppercase font-bold tracking-wide text-cyan-700">Exposure</p>
-                      <p className="text-sm font-bold text-slate-900">{formatAmount(group.totalFinanced)}</p>
+                      <p className="text-xs sm:text-sm font-bold text-slate-900 break-words tabular-nums">{formatAmount(group.totalFinanced)}</p>
                     </div>
-                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 px-3 py-2 text-center">
+                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 px-2 sm:px-3 py-2 text-center">
                       <p className="text-[10px] uppercase font-bold tracking-wide text-emerald-700">Active</p>
                       <p className="text-sm font-bold text-slate-900">{group.activeCount}</p>
                     </div>
-                    <div className="rounded-xl border border-amber-100 bg-amber-50/50 px-3 py-2 text-center">
+                    <div className="rounded-xl border border-amber-100 bg-amber-50/50 px-2 sm:px-3 py-2 text-center">
                       <p className="text-[10px] uppercase font-bold tracking-wide text-amber-700">Pending</p>
                       <p className="text-sm font-bold text-slate-900">{group.pendingCount}</p>
                     </div>
@@ -707,15 +716,17 @@ export default function FinanceCustomersPage() {
                   const pagedRecords = group.records.slice(startIndex, startIndex + RECORDS_PER_PAGE);
 
                   return (
-                <div className="overflow-x-auto rounded-xl border border-cyan-100">
+                <div className="overflow-hidden rounded-xl border border-cyan-100">
+                  {/* Tablet / desktop: table. The customer columns repeat the card header, so they show on wide screens only. */}
+                  <div className="hidden md:block overflow-x-auto">
                   <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                     <thead className="bg-cyan-50/70 text-slate-700">
                       <tr>
-                        <th className="px-3 py-2 font-semibold">Finance ID</th>
-                        <th className="px-3 py-2 font-semibold">Customer No</th>
-                        <th className="px-3 py-2 font-semibold">Customer Name</th>
-                        <th className="px-3 py-2 font-semibold">Phone</th>
-                        <th className="px-3 py-2 font-semibold">NIC</th>
+                        <th className="px-3 py-2 font-semibold whitespace-nowrap">Finance ID</th>
+                        <th className="hidden xl:table-cell px-3 py-2 font-semibold whitespace-nowrap">Customer No</th>
+                        <th className="hidden xl:table-cell px-3 py-2 font-semibold whitespace-nowrap">Customer Name</th>
+                        <th className="hidden xl:table-cell px-3 py-2 font-semibold">Phone</th>
+                        <th className="hidden xl:table-cell px-3 py-2 font-semibold">NIC</th>
                         <th className="px-3 py-2 font-semibold">Type</th>
                         <th className="px-3 py-2 font-semibold">Product</th>
                         <th className="px-3 py-2 font-semibold">Financed</th>
@@ -729,10 +740,10 @@ export default function FinanceCustomersPage() {
                       {pagedRecords.map((record) => (
                         <tr key={record.id} className="border-b border-cyan-100 last:border-b-0">
                           <td className="px-3 py-2 font-semibold text-slate-900">#{record.id}</td>
-                          <td className="px-3 py-2">{group.customerCode}</td>
-                          <td className="px-3 py-2">{group.name}</td>
-                          <td className="px-3 py-2">{group.phone}</td>
-                          <td className="px-3 py-2">{group.nic}</td>
+                          <td className="hidden xl:table-cell px-3 py-2">{group.customerCode}</td>
+                          <td className="hidden xl:table-cell px-3 py-2">{group.name}</td>
+                          <td className="hidden xl:table-cell px-3 py-2">{group.phone}</td>
+                          <td className="hidden xl:table-cell px-3 py-2">{group.nic}</td>
                           <td className="px-3 py-2 capitalize">{record.finance_type || '-'}</td>
                           <td className="px-3 py-2">{record.product_type || '-'}</td>
                           <td className="px-3 py-2">{formatAmount(record.financed_amount)}</td>
@@ -741,7 +752,7 @@ export default function FinanceCustomersPage() {
                             {Number.isFinite(toNumber(record.interest_rate)) ? `${toNumber(record.interest_rate).toFixed(2)}%` : '-'} / {record.tenure_months || '-'} mo
                           </td>
                           <td className="px-3 py-2">
-                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold ${record.status === 'active' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : record.status === 'pending_approval' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}`}>
+                            <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-bold ${statusBadgeClass(record.status)}`}>
                               <ShieldCheck className="h-3.5 w-3.5" />
                               {record.status || '-'}
                             </span>
@@ -772,9 +783,66 @@ export default function FinanceCustomersPage() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
+
+                  {/* Phone: one card per finance record (no sideways scrolling). */}
+                  <div className="md:hidden divide-y divide-cyan-100 bg-white">
+                    {pagedRecords.map((record) => (
+                      <div key={record.id} className="space-y-2 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-slate-900">
+                              #{record.id} <span className="font-semibold capitalize text-slate-600">· {record.finance_type || '-'}</span>
+                            </p>
+                            <p className="text-xs text-slate-600 break-words">{record.product_type || '-'}</p>
+                          </div>
+                          <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${statusBadgeClass(record.status)}`}>
+                            <ShieldCheck className="h-3 w-3" />
+                            {record.status || '-'}
+                          </span>
+                        </div>
+                        <dl className="grid grid-cols-3 gap-2 text-xs">
+                          <div>
+                            <dt className="text-[10px] font-bold uppercase text-slate-500">Financed</dt>
+                            <dd className="font-semibold tabular-nums text-slate-900 break-words">{formatAmount(record.financed_amount)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] font-bold uppercase text-slate-500">Installment</dt>
+                            <dd className="font-semibold tabular-nums text-slate-900 break-words">{formatAmount(record.installment_amount)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] font-bold uppercase text-slate-500">Terms</dt>
+                            <dd className="font-semibold text-slate-900">
+                              {Number.isFinite(toNumber(record.interest_rate)) ? `${toNumber(record.interest_rate).toFixed(2)}%` : '-'} / {record.tenure_months || '-'} mo
+                            </dd>
+                          </div>
+                        </dl>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openFullRecord(record.id)}
+                            className="flex-1 rounded-lg bg-cyan-100 hover:bg-cyan-200 border border-cyan-200 px-3 py-2 text-xs font-semibold text-cyan-800 inline-flex items-center justify-center gap-1.5"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            View Full Record
+                          </button>
+                          {canShowEditOption(record) && (
+                            <button
+                              type="button"
+                              onClick={() => openEditRecord(record)}
+                              className="flex-1 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-800 inline-flex items-center justify-center gap-1.5"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              Edit Terms
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
 
                   {pageCount > 1 && (
-                    <div className="flex items-center justify-between gap-3 px-3 py-2 border-t border-cyan-100 bg-cyan-50/30">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-3 py-2 border-t border-cyan-100 bg-cyan-50/30">
                       <p className="text-xs text-slate-600">
                         Showing {startIndex + 1} - {Math.min(startIndex + RECORDS_PER_PAGE, group.records.length)} of {group.records.length}
                       </p>
@@ -809,17 +877,18 @@ export default function FinanceCustomersPage() {
       </div>
 
       {detailOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center px-4 py-6">
-          <div className="w-full max-w-5xl h-[88vh] rounded-2xl bg-white border border-cyan-100 shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-cyan-100 bg-gradient-to-r from-cyan-50 to-blue-50 flex items-start justify-between gap-3">
-              <div>
+        // Phone: full screen. Tablet and up: centred window.
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-stretch sm:items-center justify-center p-0 sm:px-4 sm:py-6">
+          <div className="w-full max-w-5xl h-full sm:h-[88vh] rounded-none sm:rounded-2xl bg-white border border-cyan-100 shadow-2xl overflow-hidden flex flex-col">
+            <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-cyan-100 bg-gradient-to-r from-cyan-50 to-blue-50 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Full Finance Record</p>
-                <h3 className="text-xl font-extrabold text-slate-900 mt-1">
+                <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
                   {selectedRecord ? `Finance #${selectedRecord.id}` : 'Loading Record'}
                 </h3>
-                <p className="text-sm text-slate-600 mt-1">Complete details with related documents.</p>
+                <p className="hidden sm:block text-sm text-slate-600 mt-1">Complete details with related documents.</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 sm:shrink-0">
                 {selectedRecord && canShowEditOption(selectedRecord) && (
                   <button
                     type="button"
@@ -847,7 +916,7 @@ export default function FinanceCustomersPage() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6 bg-slate-50/40 space-y-4">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-50/40 space-y-4">
               {detailLoading && (
                 <div className="h-full min-h-[260px] flex items-center justify-center">
                   <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-600"></div>

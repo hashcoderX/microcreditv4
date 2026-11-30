@@ -589,6 +589,10 @@ class OfficeCollectionController extends Controller
                 'reference' => $loan->request_no,
                 'customer_name' => $loan->customer_full_name,
                 'customer_no' => $loan->customer_no,
+                'customer_nic' => $loan->customer_nic,
+                'route_name' => null,
+                'center_name' => null,
+                'group_name' => null,
                 'product' => $loan->loan_product,
                 'installment_amount' => (float) $loan->installment_amount,
                 'due_amount' => $balance,
@@ -652,6 +656,10 @@ class OfficeCollectionController extends Controller
                 'reference' => 'FIN-' . $finance->id,
                 'customer_name' => $customerName !== '' ? $customerName : null,
                 'customer_no' => $this->resolveCustomerNo($customer),
+                'customer_nic' => $customer?->nic_passport,
+                'route_name' => null,
+                'center_name' => null,
+                'group_name' => null,
                 'product' => (string) ($finance->product_type ?: $finance->finance_type ?: 'Finance'),
                 'installment_amount' => (float) ($finance->installment_amount ?? 0),
                 'due_amount' => (float) ($finance->due_amount ?? $finance->installment_amount ?? 0),
@@ -675,6 +683,7 @@ class OfficeCollectionController extends Controller
     private function searchMicrofinanceAccounts(string $q, ?int $branchId, bool $includeCompletedPreview): array
     {
         $mfQuery = MicrofinanceLoanRequest::query()
+            ->with(['route:id,name', 'center:id,name', 'group:id,name'])
             ->withSum('collections as total_collected_sum', 'collected_amount')
             ->orderByDesc('id');
 
@@ -693,6 +702,7 @@ class OfficeCollectionController extends Controller
             'customer_no',
             'customer_name',
             'loan_product',
+            'nic',
         ]);
 
         return $mfQuery->get()->map(function ($loan) {
@@ -739,6 +749,10 @@ class OfficeCollectionController extends Controller
                 'reference' => (string) ($loan->loan_code ?: ('MF-' . $loan->id)),
                 'customer_name' => $loan->customer_name,
                 'customer_no' => $loan->customer_no,
+                'customer_nic' => $loan->nic,
+                'route_name' => $loan->route?->name,
+                'center_name' => $loan->center?->name,
+                'group_name' => $loan->group?->name,
                 'product' => (string) ($loan->loan_product ?: 'Micro Loan'),
                 'installment_amount' => $installmentAmount,
                 'due_amount' => $dueAmount,
@@ -809,6 +823,10 @@ class OfficeCollectionController extends Controller
                 'reference' => 'MORT-' . $mortgage->id,
                 'customer_name' => $customerName !== '' ? $customerName : null,
                 'customer_no' => $this->resolveCustomerNo($customer),
+                'customer_nic' => $customer?->nic_passport,
+                'route_name' => null,
+                'center_name' => null,
+                'group_name' => null,
                 'product' => ucfirst((string) ($mortgage->mortgage_type ?: 'Mortgage')),
                 'installment_amount' => (float) ($mortgage->installment_amount ?? 0),
                 'due_amount' => $dueTotal,
@@ -834,6 +852,16 @@ class OfficeCollectionController extends Controller
             'type' => ['nullable', 'in:all,loan,finance,microfinance,mortgage'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+            // Extra filters. Applied here, before paging, so results, page count and
+            // totals are correct (they used to filter only the 15 rows on screen).
+            'customer_name' => ['nullable', 'string', 'max:120'],
+            'customer_no' => ['nullable', 'string', 'max:120'],
+            'nic' => ['nullable', 'string', 'max:60'],
+            'route' => ['nullable', 'string', 'max:120'],
+            'center' => ['nullable', 'string', 'max:120'],
+            'group' => ['nullable', 'string', 'max:120'],
+            'due_date' => ['nullable', 'date'],
+            'next_payment_date' => ['nullable', 'date'],
         ]);
 
         $q = trim((string) ($validated['q'] ?? ''));
@@ -861,6 +889,19 @@ class OfficeCollectionController extends Controller
         usort($accounts, static function (array $a, array $b) {
             return ((int) ($b['sort_id'] ?? 0)) <=> ((int) ($a['sort_id'] ?? 0));
         });
+
+        // Dropdown options: the route / center / group names that really exist in these accounts.
+        $filterOptions = [];
+        foreach (['route' => 'route_name', 'center' => 'center_name', 'group' => 'group_name'] as $optionKey => $field) {
+            $values = array_values(array_unique(array_filter(array_map(
+                static fn (array $row) => trim((string) ($row[$field] ?? '')),
+                $accounts
+            ))));
+            sort($values, SORT_NATURAL | SORT_FLAG_CASE);
+            $filterOptions[$optionKey . 's'] = $values;
+        }
+
+        $accounts = $this->applyOfficeCollectionFilters($accounts, $validated);
 
         $stats = [
             'loan' => 0,
@@ -904,7 +945,60 @@ class OfficeCollectionController extends Controller
                 'microfinance' => $stats['microfinance'],
                 'mortgage' => $stats['mortgage'],
             ],
+            'filter_options' => $filterOptions,
         ]);
+    }
+
+    /**
+     * Extra filters for the office collection list.
+     * Text filters: contains, ignoring case. Route / center / group: exact name.
+     * Dates: exact day.
+     *
+     * @param array<int, array<string, mixed>> $accounts
+     * @param array<string, mixed> $filters
+     * @return array<int, array<string, mixed>>
+     */
+    private function applyOfficeCollectionFilters(array $accounts, array $filters): array
+    {
+        $text = static fn ($value): string => mb_strtolower(trim((string) ($value ?? '')));
+        $contains = [
+            'customer_name' => 'customer_name',
+            'customer_no' => 'customer_no',
+            'nic' => 'customer_nic',
+        ];
+        $exact = [
+            'route' => 'route_name',
+            'center' => 'center_name',
+            'group' => 'group_name',
+            'due_date' => 'due_date',
+            'next_payment_date' => 'next_payment_date',
+        ];
+
+        $active = [];
+        foreach (array_merge($contains, $exact) as $filterKey => $field) {
+            $value = $text($filters[$filterKey] ?? '');
+            if ($value !== '') {
+                if (in_array($filterKey, ['due_date', 'next_payment_date'], true)) {
+                    $value = Carbon::parse($value)->toDateString();
+                }
+                $active[$filterKey] = [$field, $value, isset($contains[$filterKey])];
+            }
+        }
+
+        if (empty($active)) {
+            return $accounts;
+        }
+
+        return array_values(array_filter($accounts, static function (array $row) use ($active, $text): bool {
+            foreach ($active as [$field, $value, $isContains]) {
+                $rowValue = $text($row[$field] ?? '');
+                if ($isContains ? !str_contains($rowValue, $value) : $rowValue !== $value) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
     }
 
     public function collect(Request $request): JsonResponse
