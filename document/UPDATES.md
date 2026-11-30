@@ -11,6 +11,24 @@ Each update says:
 
 ---
 
+## 2026-11-30 – Pop-up windows no longer go under the side menu
+
+**Problem**
+- On desktop, some pop-up windows (for example "Register New Customer" on Microfinance Customers) opened under the side menu, so their left part was hidden.
+- Cause: many pages wrap their content (and their pop-ups) in a "relative z-10" layer. A pop-up cannot rise above its wrapper's layer, so it stayed under the side menu (layer 40).
+
+**What we changed**
+- Fixed once for all pages, in the side menu component. On desktop the page area is now its own layer above the side menu, so every page pop-up covers the whole screen including the menu.
+- The page area now starts beside the menu (left margin instead of padding), so it never sits on top of the menu and the menu stays clickable. Phone layout is unchanged.
+
+**Files**
+- `frontend/app/components/DashboardSidebar.tsx`
+
+**Checked**
+- Type check and lint: 0 errors. Dashboard, Microfinance Customers and HRM Employees load without errors. Please open "Register New Customer" again to confirm (refresh with Ctrl+F5).
+
+---
+
 ## 2026-11-30 – Finance Customers page works on phones and tablets
 
 **Problem**

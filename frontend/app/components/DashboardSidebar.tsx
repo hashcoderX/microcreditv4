@@ -556,7 +556,13 @@ export default function DashboardSidebar({ children }: { children: React.ReactNo
         </div>
       )}
 
-      <div className={`transition-[padding] duration-200 ${collapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-64'} print:pl-0`}>
+      {/*
+        Page area. On desktop it is its own layer ABOVE the side menu (z-45 > z-40), so page
+        pop-ups (fixed, full screen) always cover the menu, even when a page wraps them in a
+        low layer such as "relative z-10". It uses a left margin (not padding) so the page box
+        starts beside the menu and never sits on top of it (the menu stays clickable).
+      */}
+      <div className={`transition-[margin] duration-200 lg:relative lg:z-[45] ${collapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-64'} print:ml-0`}>
         {children}
       </div>
     </div>
