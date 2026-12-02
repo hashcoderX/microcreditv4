@@ -4660,6 +4660,17 @@ class FinanceController extends Controller
                 ->where('finance_id', $finance->id)
                 ->whereBetween('payment_date', [$periodStart, $periodEnd])
                 ->sum('interest_paid'), 2);
+
+            // This month's interest was already added to the draft value as arrears, so it is not
+            // charged again: the payment goes fully to the draft value (clearing arrears first).
+            $arrearsAddedThisMonth = FinanceCollection::query()
+                ->where('finance_id', $finance->id)
+                ->whereBetween('payment_date', [$periodStart, $paymentDate->toDateString()])
+                ->where('reference_no', 'like', 'AUTO-ARREARS-%')
+                ->exists();
+            if ($arrearsAddedThisMonth) {
+                $paidInterestInPeriod = self::SPEED_DRAFT_INTEREST_ALREADY_CHARGED;
+            }
         }
 
         $openingOutstanding = (float) $finance->balance_amount;
@@ -4774,8 +4785,9 @@ class FinanceController extends Controller
             : (($isSpeedDraft)
             ? 0.0
             : round(max(-$scheduleRawOutstanding, 0), 2));
+        // Speed Draft: arrears = unpaid interest added to the draft value; capital paid reduces it.
         $finalArrears = $isSpeedDraft
-            ? round((float) $calculation['new_arrears'], 2)
+            ? $this->speedDraftArrearsAfterChange($currentArrears, $currentCapital, (float) $calculation['new_capital'])
             : $this->capFinanceArrears($finance, $scheduleArrears, $newBalance, $paymentDate);
 
         $updatedInstallmentIndex = $currentInstallmentIndex;
@@ -4855,7 +4867,7 @@ class FinanceController extends Controller
                     'opening_schedule_credit' => round($effectivePreviousScheduleCredit, 2),
                     'schedule_credit' => $scheduleCredit,
                     'interest_rate_period' => round($periodRatePercent, 4),
-                    'interest_paid_in_period_before' => round($paidInterestInPeriod, 2),
+                    'interest_paid_in_period_before' => $paidInterestInPeriod >= self::SPEED_DRAFT_INTEREST_ALREADY_CHARGED ? 'interest already added as arrears this month' : round($paidInterestInPeriod, 2),
                     'due_amount' => $currentDueAmount,
                 ],
                 'created_by' => $user?->id,
@@ -5097,6 +5109,49 @@ class FinanceController extends Controller
             $paymentDate = Carbon::parse((string) $entry->payment_date);
             $paidInterestInPeriod = 0.0;
 
+            // Speed Draft "arrears added" row: interest on the draft value at that point is added
+            // to the draft value. Recalculated here so it stays right after a payment is deleted.
+            if ($isSpeedDraft && $this->isSpeedDraftArrearsRow($entry)) {
+                $addedInterest = round($runningCapital * $periodRateDecimal, 2);
+                $capitalAfter = round($runningCapital + $addedInterest, 2);
+                $arrearsAfter = $this->speedDraftArrearsAfterChange($runningArrears, $runningCapital, $capitalAfter);
+                $nextInterestAfter = round($capitalAfter * $periodRateDecimal, 2);
+                $meta = is_array($entry->meta) ? $entry->meta : [];
+                $nextDueAfter = (string) ($meta['next_due_date'] ?? '');
+
+                $entry->forceFill([
+                    'refund_amount' => 0,
+                    'interest_charged' => $addedInterest,
+                    'interest_paid' => 0,
+                    'principal_paid' => 0,
+                    'arrears' => $arrearsAfter,
+                    'remaining_capital' => $capitalAfter,
+                    'meta' => array_merge($meta, ['opening_capital' => round($runningCapital, 2)]),
+                ]);
+                $entry->save();
+
+                $finance->forceFill([
+                    'status' => in_array((string) $finance->status, ['pending_approval', 'rejected'], true) ? $finance->status : 'active',
+                    'balance_amount' => $capitalAfter,
+                    'installment_amount' => $nextInterestAfter,
+                    'due_amount' => $nextInterestAfter,
+                    'due_interest_amount' => $nextInterestAfter,
+                    'arrears' => $arrearsAfter,
+                    'due_date' => $nextDueAfter !== '' ? $nextDueAfter : $finance->due_date,
+                    'next_collection_date' => $nextDueAfter !== '' ? $nextDueAfter : $finance->next_collection_date,
+                ]);
+                $finance->save();
+
+                $runningCapital = $capitalAfter;
+                $runningBalance = $capitalAfter;
+                $openingOutstanding = $capitalAfter;
+                $runningArrears = $arrearsAfter;
+                $previousPaymentDate = clone $paymentDate;
+                // Same rule as storeCollection: no second interest charge in this calendar month.
+                $speedDraftInterestPaidByPeriod[$paymentDate->format('Y-m')] = self::SPEED_DRAFT_INTEREST_ALREADY_CHARGED;
+                continue;
+            }
+
             if ($isSpeedDraft) {
                 $periodKey = $paymentDate->format('Y-m');
                 $paidInterestInPeriod = round((float) ($speedDraftInterestPaidByPeriod[$periodKey] ?? 0), 2);
@@ -5180,7 +5235,7 @@ class FinanceController extends Controller
                 ? 0.0
                 : round(max(-$scheduleRawOutstanding, 0), 2));
             $finalArrears = $isSpeedDraft
-                ? round((float) $calculation['new_arrears'], 2)
+                ? $this->speedDraftArrearsAfterChange($runningArrears, $runningCapital, (float) $calculation['new_capital'])
                 : $this->capFinanceArrears($finance, $scheduleArrears, $newBalance, $paymentDate);
 
             $updatedInstallmentIndex = $currentInstallmentIndex;
@@ -5242,7 +5297,7 @@ class FinanceController extends Controller
                     'opening_schedule_credit' => round($effectiveRunningScheduleCredit, 2),
                     'schedule_credit' => $scheduleCredit,
                     'interest_rate_period' => round($periodRatePercent, 4),
-                    'interest_paid_in_period_before' => round($paidInterestInPeriod, 2),
+                    'interest_paid_in_period_before' => $paidInterestInPeriod >= self::SPEED_DRAFT_INTEREST_ALREADY_CHARGED ? 'interest already added as arrears this month' : round($paidInterestInPeriod, 2),
                     'due_amount' => $currentDueAmount,
                 ],
             ]);
@@ -5325,6 +5380,155 @@ class FinanceController extends Controller
         }
 
         $this->syncDraftLoanFromFinance($finance);
+    }
+
+    public const SPEED_DRAFT_ARREARS_MODEL = 'speed_draft_arrears_added';
+
+    /** Marks "this month's interest is already charged" so the calculator charges 0 interest. */
+    private const SPEED_DRAFT_INTEREST_ALREADY_CHARGED = 999999999.99;
+
+    /**
+     * Grace days for a Speed Draft: the loan's own repayment_plan.grace_period_days,
+     * otherwise the default in config/finance.php.
+     */
+    private function speedDraftGraceDays(Finance $finance): int
+    {
+        $plan = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
+        if (isset($plan['grace_period_days']) && $plan['grace_period_days'] !== '' && $plan['grace_period_days'] !== null) {
+            return max(0, (int) $plan['grace_period_days']);
+        }
+
+        return max(0, (int) config('finance.speed_draft_grace_days', 3));
+    }
+
+    private function isSpeedDraftArrearsRow(FinanceCollection $collection): bool
+    {
+        return data_get($collection->meta, 'model') === self::SPEED_DRAFT_ARREARS_MODEL;
+    }
+
+    /**
+     * Speed Draft arrears = unpaid interest that was added to the draft value and is not paid back yet.
+     * Any change of the draft value moves it: added interest raises it, capital paid lowers it.
+     * Never below 0 and never more than the draft value.
+     */
+    private function speedDraftArrearsAfterChange(float $arrearsBefore, float $capitalBefore, float $capitalAfter): float
+    {
+        $arrears = round($arrearsBefore + ($capitalAfter - $capitalBefore), 2);
+
+        return round(min(max($arrears, 0), max($capitalAfter, 0)), 2);
+    }
+
+    /**
+     * Speed Draft: for every due date whose grace period has passed without a payment,
+     * add that month's interest to the draft value (as arrears) and move the due date one month.
+     * Each addition is saved as a 0-amount history row, so it shows in the payment history,
+     * survives a payment delete (replay) and is never added twice.
+     *
+     * @return array<int, array{due_date: string, added_on: string, interest: float, draft_value_before: float, draft_value_after: float, arrears_after: float}>
+     */
+    public function applySpeedDraftAutoArrears(Finance $finance, ?Carbon $asOfDate = null, bool $persist = true): array
+    {
+        if (!self::isDraftLoanProductType((string) ($finance->product_type ?? ''))) {
+            return [];
+        }
+        if ((string) ($finance->status ?? '') !== 'active' || empty($finance->due_date)) {
+            return [];
+        }
+
+        $asOf = $asOfDate ? $asOfDate->copy()->startOfDay() : $this->businessToday();
+        $graceDays = $this->speedDraftGraceDays($finance);
+        $monthlyRate = ((float) ($finance->interest_rate ?? 0)) / 12 / 100;
+        if ($monthlyRate <= 0) {
+            return [];
+        }
+
+        /** @var FinanceCollection|null $latest */
+        $latest = FinanceCollection::query()
+            ->where('finance_id', $finance->id)
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->first();
+
+        $capital = $latest ? round((float) $latest->remaining_capital, 2) : round((float) $finance->financed_amount, 2);
+        $arrears = $latest ? round(max((float) $latest->arrears, 0), 2) : 0.0;
+        $dueDate = Carbon::parse((string) $finance->due_date)->startOfDay();
+        $additions = [];
+        $guard = 0;
+
+        while ($capital > 0 && $guard < 120 && $asOf->gt((clone $dueDate)->addDays($graceDays))) {
+            $guard++;
+            $reference = 'AUTO-ARREARS-' . $dueDate->format('Ymd');
+            $alreadyAdded = FinanceCollection::query()
+                ->where('finance_id', $finance->id)
+                ->where('reference_no', $reference)
+                ->exists();
+            if ($alreadyAdded) {
+                break;
+            }
+
+            $addedOn = (clone $dueDate)->addDays($graceDays + 1);
+            $interest = round($capital * $monthlyRate, 2);
+            $capitalBefore = $capital;
+            $capital = round($capital + $interest, 2);
+            $arrears = $this->speedDraftArrearsAfterChange($arrears, $capitalBefore, $capital);
+            $nextDueDate = (clone $dueDate)->addMonthNoOverflow();
+
+            $additions[] = [
+                'due_date' => $dueDate->toDateString(),
+                'added_on' => $addedOn->toDateString(),
+                'interest' => $interest,
+                'draft_value_before' => $capitalBefore,
+                'draft_value_after' => $capital,
+                'arrears_after' => $arrears,
+            ];
+
+            if ($persist) {
+                FinanceCollection::create([
+                    'finance_id' => $finance->id,
+                    'branch_id' => $finance->branch_id,
+                    'collector_id' => null,
+                    'payment_date' => $addedOn->toDateString(),
+                    'payment_amount' => 0,
+                    'refund_amount' => 0,
+                    'pay_type' => 'system',
+                    'reference_no' => $reference,
+                    'interest_charged' => $interest,
+                    'interest_paid' => 0,
+                    'principal_paid' => 0,
+                    'arrears' => $arrears,
+                    'remaining_capital' => $capital,
+                    'meta' => [
+                        'model' => self::SPEED_DRAFT_ARREARS_MODEL,
+                        'note' => 'Interest not paid by due date + grace; added to draft value as arrears.',
+                        'due_date' => $dueDate->toDateString(),
+                        'grace_days' => $graceDays,
+                        'next_due_date' => $nextDueDate->toDateString(),
+                        'opening_capital' => $capitalBefore,
+                        'interest_rate_period' => round($monthlyRate * 100, 4),
+                    ],
+                    'created_by' => null,
+                ]);
+            }
+
+            $dueDate = $nextDueDate;
+        }
+
+        if ($persist && !empty($additions)) {
+            $nextInterest = round($capital * $monthlyRate, 2);
+            $finance->forceFill([
+                'balance_amount' => $capital,
+                'installment_amount' => $nextInterest,
+                'due_amount' => $nextInterest,
+                'due_interest_amount' => $nextInterest,
+                'arrears' => $arrears,
+                'due_date' => $dueDate->toDateString(),
+                'next_collection_date' => $dueDate->toDateString(),
+            ]);
+            $finance->save();
+            $this->syncDraftLoanFromFinance($finance);
+        }
+
+        return $additions;
     }
 
     private function syncDraftLoanFromFinance(Finance $finance): void

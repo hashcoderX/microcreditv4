@@ -80,6 +80,8 @@ type FinanceRow = {
       opening_capital?: number | string | null;
       opening_arrears?: number | string | null;
       arrears_before_payment?: number | string | null;
+      model?: string | null;
+      due_date?: string | null;
       interest_rate_period?: number | string | null;
       interest_rate_monthly?: number | string | null;
     } | null;
@@ -200,9 +202,9 @@ function daysPastDue(v: unknown): number | null {
   return Math.round((today - due) / (24 * 60 * 60 * 1000));
 }
 
-// Speed Draft has no arrears: unpaid interest is added to the draft value instead.
+// Arrears owed. For Speed Draft this is the unpaid interest that was added to the draft value
+// after the due date + grace days (not paid back yet).
 function rowArrears(row: Pick<FinanceRow, 'arrears' | 'product_type'>): number | null {
-  if (isDraftProductType(row.product_type)) return null;
   const arrears = toNumber(row.arrears);
   return Number.isFinite(arrears) ? Math.max(arrears, 0) : 0;
 }
@@ -322,6 +324,8 @@ export default function FinanceCollectionsPage() {
   const [widgetNotice, setWidgetNotice] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending_approval' | 'settled' | 'rejected'>('all');
+  // Product filter ('all' or an exact product name from the loaded loans).
+  const [productFilter, setProductFilter] = useState<string>('all');
   const [page, setPage] = useState(1);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -673,12 +677,25 @@ export default function FinanceCollectionsPage() {
     void fetchWidgetPreferences(token);
   }, [token, fetchWidgetPreferences]);
 
+  // Product names that exist in the loans, with a count for each (for the product dropdown).
+  const productOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const name = String(row.product_type || '').trim();
+      if (name) counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+  }, [rows]);
+
   const filteredRows = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
 
-    const statusMatched = statusFilter === 'all'
-      ? rows
-      : rows.filter((r) => (r.status || '') === statusFilter);
+    const statusMatched = rows.filter((r) =>
+      (statusFilter === 'all' || (r.status || '') === statusFilter)
+      && (productFilter === 'all' || String(r.product_type || '').trim() === productFilter)
+    );
 
     if (!term) return statusMatched;
 
@@ -698,7 +715,7 @@ export default function FinanceCollectionsPage() {
         || product.includes(term)
         || vehicleNo.includes(term);
     });
-  }, [rows, searchTerm, statusFilter]);
+  }, [rows, searchTerm, statusFilter, productFilter]);
 
   const totalAccounts = filteredRows.length;
   const activeAccounts = filteredRows.filter((r) => r.status === 'active').length;
@@ -1237,7 +1254,7 @@ export default function FinanceCollectionsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [searchTerm, statusFilter]);
+  }, [searchTerm, statusFilter, productFilter]);
 
   if (!token || loading) {
     return (
@@ -1440,9 +1457,24 @@ export default function FinanceCollectionsPage() {
             </div>
 
             <select
+              value={productFilter}
+              onChange={(e) => setProductFilter(e.target.value)}
+              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900 md:min-w-[220px]"
+              aria-label="Filter by product"
+            >
+              <option value="all">All Products</option>
+              {productOptions.map((option) => (
+                <option key={option.name} value={option.name}>
+                  {option.name} ({option.count})
+                </option>
+              ))}
+            </select>
+
+            <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'pending_approval' | 'settled' | 'rejected')}
-              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900 min-w-[180px]"
+              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900 md:min-w-[180px]"
+              aria-label="Filter by status"
             >
               <option value="all">All Status</option>
               <option value="active">Active</option>
@@ -1532,9 +1564,9 @@ export default function FinanceCollectionsPage() {
                               <td
                                 key={column.key}
                                 className={`px-3 py-2 ${arrearsValue !== null && arrearsValue > 0.009 ? 'font-semibold text-rose-700' : ''}`}
-                                title={arrearsValue === null ? 'Speed Draft has no arrears: unpaid interest is added to the draft value.' : undefined}
+                                title={isDraftProductType(row.product_type) ? 'Speed Draft: unpaid interest added to the draft value after the grace period.' : undefined}
                               >
-                                {arrearsValue === null ? 'n/a' : formatAmount(arrearsValue)}
+                                {formatAmount(arrearsValue ?? 0)}
                               </td>
                             );
                           }
@@ -1693,11 +1725,10 @@ export default function FinanceCollectionsPage() {
                       <div><span className="text-slate-500">Total Payable (Refund): </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.refund_amount)}</span></div>
                       <div>
                         <span className="text-slate-500">Arrears: </span>
+                        <span className={`font-semibold ${toNumber(selectedRecord.arrears) > 0.009 ? 'text-rose-700' : 'text-slate-900'}`}>{formatAmount(selectedRecord.arrears)}</span>
                         {isSelectedRecordDraft ? (
-                          <span className="font-semibold text-slate-500" title="Speed Draft has no arrears: unpaid interest is added to the draft value.">n/a (unpaid interest is added to draft value)</span>
-                        ) : (
-                          <span className={`font-semibold ${toNumber(selectedRecord.arrears) > 0.009 ? 'text-rose-700' : 'text-slate-900'}`}>{formatAmount(selectedRecord.arrears)}</span>
-                        )}
+                          <span className="block text-[11px] text-slate-500">Unpaid interest added to the draft value after due date + grace days. Included in the balance.</span>
+                        ) : null}
                       </div>
                       <div><span className="text-slate-500">Penalty: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecordPenalty)}</span></div>
                     </div>
@@ -1980,23 +2011,39 @@ export default function FinanceCollectionsPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {selectedRecord.collections.map((item) => (
-                              <tr key={item.id} className="border-b border-cyan-100 last:border-b-0">
+                            {selectedRecord.collections.map((item) => {
+                              // Automatic Speed Draft row: interest not paid by due date + grace, added to draft value.
+                              const isArrearsRow = item.meta?.model === 'speed_draft_arrears_added';
+                              return (
+                              <tr key={item.id} className={`border-b border-cyan-100 last:border-b-0 ${isArrearsRow ? 'bg-amber-50/70' : ''}`}>
                                 <td className="px-2 py-2">{formatDate(item.payment_date)}</td>
-                                <td className="px-2 py-2">{formatAmount(item.payment_amount)}</td>
-                                <td className="px-2 py-2">{formatAmount(item.refund_amount)}</td>
-                                <td className="px-2 py-2 capitalize">{String(item.pay_type || 'cash').replace('_', ' ')}</td>
-                                <td className="px-2 py-2">{item.reference_no || '-'}</td>
+                                <td className="px-2 py-2">{isArrearsRow ? '—' : formatAmount(item.payment_amount)}</td>
+                                <td className="px-2 py-2">{isArrearsRow ? '—' : formatAmount(item.refund_amount)}</td>
+                                <td className="px-2 py-2 capitalize">
+                                  {isArrearsRow ? (
+                                    <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold normal-case text-amber-800">Arrears added (not paid)</span>
+                                  ) : (
+                                    String(item.pay_type || 'cash').replace('_', ' ')
+                                  )}
+                                </td>
+                                <td className="px-2 py-2">{isArrearsRow ? `Due ${formatDate(String(item.meta?.due_date || ''))} not paid` : (item.reference_no || '-')}</td>
                                 <td className="px-2 py-2">
                                   {item.pay_type === 'cheque'
                                     ? `${item.cheque_no || '-'} / ${formatDate(item.cheque_date)} / ${item.cheque_bank || '-'}`
                                     : '-'}
                                 </td>
-                                <td className="px-2 py-2">{formatAmount(item.interest_paid)}</td>
-                                <td className="px-2 py-2">{formatAmount(item.principal_paid)}</td>
-                                <td className="px-2 py-2">{isSelectedRecordDraft ? 'n/a' : formatAmount(item.arrears)}</td>
+                                <td className="px-2 py-2">
+                                  {isArrearsRow ? (
+                                    <span className="font-semibold text-amber-800" title="Interest moved into the draft value">+{formatAmount(item.interest_charged)} added</span>
+                                  ) : (
+                                    formatAmount(item.interest_paid)
+                                  )}
+                                </td>
+                                <td className="px-2 py-2">{isArrearsRow ? '—' : formatAmount(item.principal_paid)}</td>
+                                <td className={`px-2 py-2 ${toNumber(item.arrears) > 0.009 ? 'font-semibold text-rose-700' : ''}`}>{formatAmount(item.arrears)}</td>
                                 <td className="px-2 py-2">{formatAmount(collectionOutstandingById.get(Number(item.id)) ?? item.remaining_capital)}</td>
                                 <td className="px-2 py-2">
+                                  {!isArrearsRow && (
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -2011,6 +2058,7 @@ export default function FinanceCollectionsPage() {
                                   >
                                     Download receipt
                                   </button>
+                                  )}
                                   {canDeletePayment && (
                                     <button
                                       type="button"
@@ -2024,7 +2072,8 @@ export default function FinanceCollectionsPage() {
                                   )}
                                 </td>
                               </tr>
-                            ))}
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>

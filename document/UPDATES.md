@@ -11,6 +11,67 @@ Each update says:
 
 ---
 
+## 2026-12-02 – Finance collection report: click a row to see its payment history
+
+**What we changed**
+- In the Finance collection report (Reports → Finance collections), clicking a row (or pressing Enter on it) opens a "Payment history" window for that loan:
+  - Summary: financed / draft value at start, total paid, outstanding / draft value now, arrears.
+  - Every entry, oldest first: date, type (Payment + pay type, or the amber **"Arrears added (not paid)"** row for Speed Draft), paid, interest, capital / draft value paid, arrears after, balance (or draft value) after, and reference.
+  - Totals: payments, interest, capital, and interest added as arrears.
+- Close with the button, Esc, or a click outside. Full screen on phones.
+
+**Files**
+- `frontend/app/dashboard/finance/reports/collections/page.tsx`
+
+**Also recorded**
+- Speed Draft arrears were applied on this database at 07:15 on 2026-12-02 (`finance:speed-draft-arrears --apply`, run outside this session). 6 loans and 8 additions, 35,496.51 in total, exactly as in the dry run (#3, #17, #18, #24, #32, #35). Log: `storage/logs/finance-speed-draft-arrears.log`.
+
+---
+
+## 2026-12-02 – Finance Collections: filter by product
+
+**What we changed**
+- Added an "All Products" dropdown next to the search box and the status filter. It lists every product that exists in the loans, with a count (for example "TD Speed Draft (52)"). It works together with the search and status filter, updates the record count and totals, and returns to page 1 when changed.
+
+**Files**
+- `frontend/app/dashboard/finance/collections/page.tsx`
+
+---
+
+## 2026-12-02 – Speed Draft: unpaid interest added as arrears after the grace period
+
+**Problem**
+- When a Speed Draft customer did not pay the monthly interest, nothing happened. The balance stayed the same, no arrears were shown, and that month's interest was effectively lost. On 2026-12-02, 19 active Speed Draft loans were past their due date (for example #34, due since 2026-10-01).
+- The screens showed "Arrears: n/a" for Speed Draft.
+
+**What we changed**
+- New rule: when due date + grace days pass and the month's interest is not paid, that interest (draft value × rate ÷ 12) is **added to the draft value and shown as arrears**. The due date moves one month, and the next interest is calculated on the new draft value.
+- Grace days come from the loan (`finances.repayment_plan.grace_period_days`). If empty (true for all Speed Drafts today), the default in `config/finance.php` is used: **3 days** (`FINANCE_SPEED_DRAFT_GRACE_DAYS`).
+- Each addition is a 0-amount row in the payment history, "Arrears added (not paid)" (reference `AUTO-ARREARS-<due date>`). It is never added twice, and it is rebuilt correctly if a payment is deleted. It is not counted as money collected.
+- Arrears = unpaid interest added and not paid back. Money paid above the month's interest reduces it.
+- In a month where interest was already added as arrears, a payment in that same month is **not charged interest again**: it goes fully to the draft value (clearing arrears first).
+- Speed Draft arrears now show as an amount (not "n/a") in the Finance Collections list, detail and status ("In Arrears"), and in the Finance Collection report (which reads the loan's arrears). The `draft_loans` mirror is updated as well.
+- New command `php artisan finance:speed-draft-arrears` (dry run by default, `--apply` to save, `--date=`, `--id=`). It is scheduled daily at 00:20 (Sri Lanka), but **switched off** until `FINANCE_SPEED_DRAFT_AUTO_ARREARS=true` is set in `.env`. Log: `storage/logs/finance-speed-draft-arrears.log`.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `backend/app/Console/Commands/ApplySpeedDraftArrears.php` (new)
+- `backend/config/finance.php` (new)
+- `backend/routes/console.php`
+- `frontend/app/dashboard/finance/collections/page.tsx`
+
+**Checked**
+- Dry run (2026-12-02, 3 grace days): 11 loans, 15 additions, 71,169.89 interest added in total. Nothing saved.
+- Rolled-back test on #34: 2 additions (draft 29,926.75 → 33,943.67, arrears 4,016.92, next interest 2,206.34). A second run adds nothing. A payment of 5,000 in the same month went fully to the draft value and cleared the arrears. Deleting it rebuilt the same state. Every row: interest + capital + refund = payment.
+- PHP lint, type check and lint: 0 errors. Page loads. Cache cleared.
+
+**You need to do**
+1. Check the dry run: `php artisan finance:speed-draft-arrears`.
+2. If correct: back up the database, run `php artisan finance:speed-draft-arrears --apply`, then set `FINANCE_SPEED_DRAFT_AUTO_ARREARS=true` in `.env` and run `php artisan config:clear` so it runs every night.
+3. Optional: change the default grace days with `FINANCE_SPEED_DRAFT_GRACE_DAYS` in `.env`.
+
+---
+
 ## 2026-11-30 – Pop-up windows no longer go under the side menu
 
 **Problem**

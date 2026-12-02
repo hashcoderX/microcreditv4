@@ -20,6 +20,15 @@ Schedule::command('microfinance:recalculate-arrears')
     ->appendOutputTo(storage_path('logs/microfinance-arrears.log'))
     ->name('microfinance-recalculate-arrears');
 
+// Speed Draft: add unpaid interest to the draft value after due date + grace (see config/finance.php).
+// Off until FINANCE_SPEED_DRAFT_AUTO_ARREARS=true is set in .env (after the owner checks the dry run).
+Schedule::command('finance:speed-draft-arrears --apply')
+    ->dailyAt('00:20')
+    ->timezone(config('app.business_timezone', 'Asia/Colombo'))
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('finance.speed_draft_auto_arrears_enabled', false))
+    ->name('finance-speed-draft-arrears');
+
 Schedule::command('cache:prune-expired-database --chunk=1000')
     ->everyThirtyMinutes()
     ->withoutOverlapping()

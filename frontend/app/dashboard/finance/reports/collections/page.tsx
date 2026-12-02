@@ -47,6 +47,21 @@ type FinanceRow = {
   } | null;
 };
 
+type HistoryItem = {
+  id: number;
+  payment_date?: string | null;
+  payment_amount?: number | string | null;
+  refund_amount?: number | string | null;
+  pay_type?: string | null;
+  reference_no?: string | null;
+  interest_charged?: number | string | null;
+  interest_paid?: number | string | null;
+  principal_paid?: number | string | null;
+  arrears?: number | string | null;
+  remaining_capital?: number | string | null;
+  meta?: { model?: string | null; due_date?: string | null } | null;
+};
+
 type AuthUser = {
   id?: number;
   name?: string;
@@ -170,6 +185,48 @@ export default function FinanceCollectionReportPage() {
   const [collectionFilter, setCollectionFilter] = useState<'all' | 'with' | 'without'>('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  // Payment history pop-up (opened by clicking a row).
+  const [historyRow, setHistoryRow] = useState<FinanceRow | null>(null);
+  const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+
+  const openHistory = async (row: FinanceRow) => {
+    setHistoryRow(row);
+    setHistoryItems([]);
+    setHistoryError('');
+    setHistoryLoading(true);
+    try {
+      const response = await fetch(`/api/finances/${row.id}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = await response.json();
+      const items = Array.isArray(payload?.collections) ? (payload.collections as HistoryItem[]) : [];
+      // Oldest first, so the running balance reads top to bottom.
+      items.sort((a, b) => String(a.payment_date || '').localeCompare(String(b.payment_date || '')) || a.id - b.id);
+      setHistoryItems(items);
+    } catch {
+      setHistoryError('Could not load the payment history. Please try again.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const closeHistory = () => {
+    setHistoryRow(null);
+    setHistoryItems([]);
+    setHistoryError('');
+  };
+
+  useEffect(() => {
+    if (!historyRow) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeHistory();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [historyRow]);
 
   useEffect(() => {
     const t = localStorage.getItem('token');
@@ -565,7 +622,10 @@ export default function FinanceCollectionReportPage() {
 
         <div className="rounded-3xl border border-cyan-100 bg-white/95 shadow-lg p-4 sm:p-5">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-sm font-bold text-slate-900">Finance collection details</p>
+            <div>
+              <p className="text-sm font-bold text-slate-900">Finance collection details</p>
+              <p className="text-[11px] text-slate-500">Click a row to see its payment history.</p>
+            </div>
             <p className="text-xs text-slate-500">{filteredRows.length} records</p>
           </div>
 
@@ -599,7 +659,20 @@ export default function FinanceCollectionReportPage() {
                     const status = String(row.status || '-');
 
                     return (
-                      <tr key={row.id} className="border-b border-cyan-100 last:border-b-0 hover:bg-cyan-50/40">
+                      <tr
+                        key={row.id}
+                        onClick={() => void openHistory(row)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            void openHistory(row);
+                          }
+                        }}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`Show payment history for finance #${row.id}`}
+                        className="cursor-pointer border-b border-cyan-100 last:border-b-0 hover:bg-cyan-50/60 focus:bg-cyan-50/60 focus:outline-none"
+                      >
                         <td className="px-3 py-2 font-semibold text-slate-900">#{row.id}</td>
                         <td className="px-3 py-2">
                           <div className="font-semibold text-slate-900">{customerName}</div>
@@ -642,6 +715,156 @@ export default function FinanceCollectionReportPage() {
 
         <div className="pb-4" />
       </div>
+
+      {historyRow ? (() => {
+        const isDraft = String(historyRow.product_type || '').toLowerCase().includes('draft');
+        const customerName = `${historyRow.customer?.first_name || ''} ${historyRow.customer?.last_name || ''}`.trim() || '-';
+        // Leasing: balance after each payment = contract total - money applied so far.
+        // Speed Draft: the draft value left after each entry (remaining_capital).
+        const contractTotal = toNumber(historyRow.balance_amount) + toNumber(historyRow.total_paid_amount);
+        let applied = 0;
+        let totalPaid = 0;
+        let totalInterest = 0;
+        let totalCapital = 0;
+        let totalAdded = 0;
+        const lines = historyItems.map((item) => {
+          const isArrearsRow = item.meta?.model === 'speed_draft_arrears_added';
+          const paid = toNumber(item.payment_amount);
+          const refund = toNumber(item.refund_amount);
+          if (isArrearsRow) {
+            totalAdded += toNumber(item.interest_charged);
+          } else {
+            applied += Math.max(paid - Math.max(refund, 0), 0);
+            totalPaid += paid;
+            totalInterest += toNumber(item.interest_paid);
+            totalCapital += toNumber(item.principal_paid);
+          }
+          const balanceAfter = isDraft ? toNumber(item.remaining_capital) : Math.max(contractTotal - applied, 0);
+          return { item, isArrearsRow, balanceAfter };
+        });
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Payment history for finance #${historyRow.id}`}
+            onClick={closeHistory}
+          >
+            <div
+              className="flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-none border border-cyan-100 bg-white shadow-2xl sm:h-auto sm:max-h-[88vh] sm:rounded-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-cyan-100 bg-gradient-to-r from-cyan-50 to-blue-50 px-4 py-3 sm:px-6 sm:py-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Payment history</p>
+                  <h3 className="mt-1 text-lg font-extrabold text-slate-900">Finance #{historyRow.id} · {customerName}</h3>
+                  <p className="text-xs text-slate-600">
+                    {historyRow.customer?.customer_code || '-'} · {historyRow.product_type || '-'} · {String(historyRow.status || '-')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeHistory}
+                  className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 border-b border-cyan-100 px-4 py-3 text-xs sm:grid-cols-4 sm:px-6">
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">{isDraft ? 'Draft value (start)' : 'Financed'}</p>
+                  <p className="font-bold tabular-nums text-slate-900">{formatAmount(historyRow.financed_amount)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Total paid</p>
+                  <p className="font-bold tabular-nums text-emerald-700">{formatAmount(historyRow.total_paid_amount)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">{isDraft ? 'Draft value now' : 'Outstanding'}</p>
+                  <p className="font-bold tabular-nums text-slate-900">{formatAmount(historyRow.balance_amount)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Arrears</p>
+                  <p className={`font-bold tabular-nums ${toNumber(historyRow.arrears) > 0.009 ? 'text-rose-700' : 'text-slate-900'}`}>{formatAmount(historyRow.arrears)}</p>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-6">
+                {historyLoading ? (
+                  <div className="py-10 text-center text-sm text-slate-500">Loading payment history...</div>
+                ) : historyError ? (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{historyError}</div>
+                ) : lines.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-slate-500">No payments recorded for this loan yet.</div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-cyan-100">
+                    <table className="min-w-full text-xs text-left text-slate-700 bg-white">
+                      <thead className="bg-cyan-50/70">
+                        <tr>
+                          <th className="px-2 py-2 font-semibold">Date</th>
+                          <th className="px-2 py-2 font-semibold">Type</th>
+                          <th className="px-2 py-2 font-semibold text-right">Paid</th>
+                          <th className="px-2 py-2 font-semibold text-right">Interest</th>
+                          <th className="px-2 py-2 font-semibold text-right">{isDraft ? 'Draft value paid' : 'Capital'}</th>
+                          <th className="px-2 py-2 font-semibold text-right">Arrears after</th>
+                          <th className="px-2 py-2 font-semibold text-right">{isDraft ? 'Draft value after' : 'Balance after'}</th>
+                          <th className="px-2 py-2 font-semibold">Reference</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lines.map(({ item, isArrearsRow, balanceAfter }) => (
+                          <tr key={item.id} className={`border-b border-cyan-100 last:border-b-0 ${isArrearsRow ? 'bg-amber-50/70' : ''}`}>
+                            <td className="whitespace-nowrap px-2 py-2">{formatDate(item.payment_date ?? null)}</td>
+                            <td className="px-2 py-2">
+                              {isArrearsRow ? (
+                                <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Arrears added (not paid)</span>
+                              ) : (
+                                <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold capitalize text-emerald-800">
+                                  Payment · {String(item.pay_type || 'cash').replace(/_/g, ' ')}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-2 py-2 text-right tabular-nums">{isArrearsRow ? '—' : formatAmount(item.payment_amount)}</td>
+                            <td className="px-2 py-2 text-right tabular-nums">
+                              {isArrearsRow ? (
+                                <span className="font-semibold text-amber-800">+{formatAmount(item.interest_charged)} added</span>
+                              ) : (
+                                formatAmount(item.interest_paid)
+                              )}
+                            </td>
+                            <td className="px-2 py-2 text-right tabular-nums">{isArrearsRow ? '—' : formatAmount(item.principal_paid)}</td>
+                            <td className={`px-2 py-2 text-right tabular-nums ${toNumber(item.arrears) > 0.009 ? 'font-semibold text-rose-700' : ''}`}>{formatAmount(item.arrears)}</td>
+                            <td className="px-2 py-2 text-right font-semibold tabular-nums text-slate-900">{formatAmount(balanceAfter)}</td>
+                            <td className="px-2 py-2">
+                              {isArrearsRow ? `Due ${formatDate(item.meta?.due_date ?? null)} not paid` : (item.reference_no || '-')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot className="bg-slate-50 font-semibold text-slate-900">
+                        <tr>
+                          <td className="px-2 py-2" colSpan={2}>
+                            Total ({lines.filter((line) => !line.isArrearsRow).length} payments{totalAdded > 0 ? `, ${lines.filter((line) => line.isArrearsRow).length} arrears added` : ''})
+                          </td>
+                          <td className="px-2 py-2 text-right tabular-nums">{formatAmount(totalPaid)}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">
+                            {formatAmount(totalInterest)}
+                            {totalAdded > 0 ? <span className="block text-[10px] font-semibold text-amber-800">+{formatAmount(totalAdded)} added</span> : null}
+                          </td>
+                          <td className="px-2 py-2 text-right tabular-nums">{formatAmount(totalCapital)}</td>
+                          <td className="px-2 py-2" colSpan={3}></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })() : null}
     </div>
   );
 }
