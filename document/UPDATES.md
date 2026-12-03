@@ -11,6 +11,27 @@ Each update says:
 
 ---
 
+## 2026-12-03 – Savings: month-end interest uses each account's own rate
+
+**Problem**
+- The month-end interest job used one default rate per account type, not the rate set on each account.
+- It used the server date (UTC), not the Sri Lanka business date.
+- Some accounts with a yearly rate never had any interest recorded.
+
+**What we changed**
+- `savings:apply-monthly-interest` now uses each account's own yearly rate. Accounts at 0% get nothing.
+- It uses the business date (Asia/Colombo) and has a new `--dry-run` option that shows the interest without saving.
+- New command `savings:backfill-interest` adds the missing month-end interest for a fixed list of 49 accounts (month-end balance × own rate / 12, compounded monthly, reference `INT-YYYYMM` so a month is never credited twice). It is a dry run unless `--apply` is given.
+
+**Files**
+- `backend/app/Console/Commands/ApplyMonthlySavingsInterest.php`
+- `backend/app/Console/Commands/BackfillSavingsInterest.php`
+
+**You need to do**
+- Before using `savings:backfill-interest --apply` on live: back up the savings tables, run it without `--apply` and check the list.
+
+---
+
 ## 2026-12-03 – Microfinance loan request: issue a loan without a product
 
 **Problem**

@@ -7,56 +7,12 @@ use App\Models\SavingsAccountTransaction;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class ApplyMonthlySavingsInterest extends Command
 {
-    private const SAVINGS_SETTINGS_KEY = 'savings_deposits_settings';
+    protected $signature = 'savings:apply-monthly-interest {--date=} {--force : Run even if date is not month-end} {--types= : Comma-separated account types (savings,current,fixed_deposit,investment)} {--dry-run : Show what would be credited without saving}';
 
-    protected $signature = 'savings:apply-monthly-interest {--date=} {--force : Run even if date is not month-end} {--types= : Comma-separated account types (savings,current,fixed_deposit,investment)}';
-
-    protected $description = 'Apply monthly interest to savings/fixed deposit accounts on month end';
-
-    /**
-     * @return array<string, float>
-     */
-    private function defaultInterestRates(): array
-    {
-        $defaults = [
-            'savings' => 4.5,
-            'current' => 0.0,
-            'fixed_deposit' => 10.5,
-            'investment' => 12.0,
-        ];
-
-        if (!Schema::hasTable('system_settings')) {
-            return $defaults;
-        }
-
-        $rawValue = DB::table('system_settings')
-            ->where('key', self::SAVINGS_SETTINGS_KEY)
-            ->value('value');
-
-        if (!is_string($rawValue) || trim($rawValue) === '') {
-            return $defaults;
-        }
-
-        $decoded = json_decode($rawValue, true);
-        if (!is_array($decoded)) {
-            return $defaults;
-        }
-
-        $matrix = is_array($decoded['default_interest_rates'] ?? null)
-            ? $decoded['default_interest_rates']
-            : [];
-
-        foreach ($defaults as $accountType => $fallbackRate) {
-            $rate = (float) ($matrix[$accountType] ?? $fallbackRate);
-            $defaults[$accountType] = round(max($rate, 0), 4);
-        }
-
-        return $defaults;
-    }
+    protected $description = 'Apply monthly interest to savings/investment accounts on month end (each account\'s own rate, month-end balance)';
 
     /**
      * @return list<string>
@@ -86,7 +42,8 @@ class ApplyMonthlySavingsInterest extends Command
     {
         $asOfDate = $this->option('date')
             ? Carbon::parse((string) $this->option('date'))->endOfDay()
-            : Carbon::now()->endOfDay();
+            : Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString())->endOfDay();
+        $dryRun = (bool) $this->option('dry-run');
 
         $isMonthEnd = $asOfDate->isSameDay($asOfDate->copy()->endOfMonth());
         if (!$isMonthEnd && !$this->option('force')) {
@@ -96,7 +53,6 @@ class ApplyMonthlySavingsInterest extends Command
 
         $periodKey = $asOfDate->format('Ym');
         $transactionDate = $asOfDate->toDateString();
-        $defaultRates = $this->defaultInterestRates();
         $selectedAccountTypes = $this->resolveSelectedAccountTypes();
 
         $eligibleAccounts = SavingsAccount::query()
@@ -108,6 +64,7 @@ class ApplyMonthlySavingsInterest extends Command
 
         $credited = 0;
         $skipped = 0;
+        $totalInterest = 0.0;
 
         foreach ($eligibleAccounts as $account) {
             /** @var \App\Models\SavingsAccount $account */
@@ -122,8 +79,8 @@ class ApplyMonthlySavingsInterest extends Command
                 continue;
             }
 
-            $accountType = strtolower(trim((string) $account->account_type));
-            $annualRatePercent = (float) ($defaultRates[$accountType] ?? 0.0);
+            // Each account's own yearly rate (set when the account was opened). 0% accounts earn nothing.
+            $annualRatePercent = round(max((float) ($account->interest_rate ?? 0), 0), 4);
             if ($annualRatePercent <= 0) {
                 $skipped++;
                 continue;
@@ -138,6 +95,14 @@ class ApplyMonthlySavingsInterest extends Command
                 continue;
             }
 
+            $totalInterest += $interestAmount;
+            if ($dryRun) {
+                $this->line(sprintf('#%d %s %s @ %s%% on %s = %s', $account->id, $account->account_number, $account->account_type,
+                    number_format($annualRatePercent, 2), number_format($balanceBefore, 2), number_format($interestAmount, 2)));
+                $credited++;
+                continue;
+            }
+
             DB::transaction(function () use ($account, $balanceBefore, $interestAmount, $transactionDate, $periodKey, $annualRatePercent) {
                 $balanceAfter = round($balanceBefore + $interestAmount, 2);
 
@@ -149,7 +114,7 @@ class ApplyMonthlySavingsInterest extends Command
                     'balance_after' => $balanceAfter,
                     'transaction_date' => $transactionDate,
                     'reference_no' => 'INT-' . $periodKey,
-                    'note' => 'Auto month-end interest credit @ ' . number_format($annualRatePercent, 4, '.', '') . '% p.a. (default matrix)',
+                    'note' => 'Month-end interest @ ' . number_format($annualRatePercent, 2, '.', '') . '% p.a. on balance ' . number_format($balanceBefore, 2, '.', ''),
                     'created_by' => null,
                 ]);
 
@@ -161,7 +126,8 @@ class ApplyMonthlySavingsInterest extends Command
         }
 
         $typesLabel = implode(', ', $selectedAccountTypes);
-        $this->info("Monthly interest process completed. Types: {$typesLabel}. Credited: {$credited}, Skipped: {$skipped}");
+        $this->info(sprintf('Monthly interest %s. Date: %s. Types: %s. Credited: %d, Skipped: %d, Total interest: %s',
+            $dryRun ? 'DRY RUN (nothing saved)' : 'completed', $transactionDate, $typesLabel, $credited, $skipped, number_format($totalInterest, 2)));
 
         return self::SUCCESS;
     }
