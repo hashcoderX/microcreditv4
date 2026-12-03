@@ -56,6 +56,36 @@ Each update says:
 
 ---
 
+## 2026-12-03 – Leasing arrears follow the contract schedule (missed months were lost)
+
+**Problem**
+- For leasing loans without a manual schedule, the next due date was counted from "last payment date + one month", not from the contract date. Every payment (even a small or late one) moved the due date, so missed months dropped out of arrears.
+- Example #61 (2.5-year T-D leasing, installment 15,295, due on the 17th from 2025-10-17): 14 installments due by 2026-12-03 = 214,130, paid 115,250, so arrears should be 98,880. The loan showed 68,290 (the 2026-10-17 and 2026-11-17 installments were missing).
+- 8 of 20 active leasing loans were too low and 1 too high (#56, by 1,183.38).
+- The Payment History pop-up showed only payments, so months without a payment were not visible.
+
+**What we changed** (owner decision 2026-12-03)
+- New rule, one source of truth (`financeContractArrears` in FinanceController): arrears = every installment whose contract due date (+ grace days) has passed − everything paid up to that date, kept between 0 and the balance owed (paid ahead = 0). After the last due date (+ grace) the whole balance is due. Contract dates = the manual schedule if there is one, else start date + 1, 2, 3 … months.
+- Used for the loan's arrears and next due date (night job, opening / editing a loan, after a payment) and for "arrears after this payment" on every payment row (new payment, payment deleted).
+- Payment History pop-up: every contract due date is a row ("Installment due – not paid  +15,295", or "covered by earlier payment"), in date order with the payments; the arrears balance after each row follows the same rule.
+- New command `finance:repair-contract-arrears` (dry run by default, `--apply` to save).
+- Applied on the live server 2026-12-03: 17 loans changed, 31 payment rows corrected, total leasing arrears +105,705.44 (776,043.84 → 881,749.28). A second run changed nothing.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `backend/app/Console/Commands/RepairFinanceContractArrears.php` (new)
+- `frontend/app/dashboard/finance/collections/page.tsx`
+
+**Checked**
+- Dry run → apply → second run (0 changes). Stored arrears = contract rule on all 20 active leasing loans.
+- Rolled-back test: a 15,295 payment on #61 gives arrears 98,880 → 83,585 on the receipt, the payment row and the loan.
+- PHP lint, TypeScript check: 0 errors.
+
+**You need to do**
+- Backups: `backend/storage/app/backups/finance_tables_20261203_121420.sql` and `db-pre-contract-arrears-20261203_121420.sql.gz`.
+
+---
+
 ## 2026-12-03 – Savings: month-end interest uses each account's own rate
 
 **Problem**

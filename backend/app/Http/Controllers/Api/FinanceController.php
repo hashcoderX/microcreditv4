@@ -4494,117 +4494,178 @@ class FinanceController extends Controller
     }
 
     /**
-     * Arrears as of a date, worked out only from the payment history (no running total),
-     * so it gives the same answer however many times it runs.
+     * Leasing arrears as of a date (owner decision 2026-12-03): follow the CONTRACT schedule.
      *
-     * arrears = arrears left after the last payment
-     *         + every installment whose due date (+ grace days) has passed since then
-     *         - schedule credit (manual schedules only)
-     * capped between 0 and the balance still owed. After the schedule end date
+     * arrears = every installment whose contract due date (+ grace days) has passed
+     *         - everything paid up to that date
+     * kept between 0 and the balance still owed (paid ahead = 0). After the last due date
      * (+ grace) the whole balance is overdue.
      *
-     * @return array{arrears: float, next_due_date: ?string, accrued_count: int, accrued_items: list<array{due_date: string, amount: float}>, opening_arrears: float, last_payment_date: ?string, schedule_credit: float, whole_balance_due: bool, schedule_end_date: ?string, grace_days: int}
+     * Before this, due dates were counted from "last payment date + one period", so a late or
+     * small payment moved the due date and the missed months were lost from arrears.
+     *
+     * @return array{arrears: float, next_due_date: ?string, accrued_count: int, accrued_items: list<array{due_date: string, amount: float}>, opening_arrears: float, last_payment_date: ?string, schedule_credit: float, whole_balance_due: bool, schedule_end_date: ?string, grace_days: int, paid_total: float, due_total: float}
      */
     private function computeFinanceArrearsAsOf(Finance $finance, Carbon $asOf): array
     {
-        $asOf = $asOf->copy()->startOfDay();
-        $repaymentPlan = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
-        $planRows = $this->extractInstallmentPlanRows($repaymentPlan);
-        $graceDays = max(0, (int) ($repaymentPlan['grace_period_days'] ?? 0));
-        $balance = round(max((float) ($finance->balance_amount ?? 0), 0), 2);
-        $scheduleEndDate = $this->resolveFinanceScheduleEndDate($finance);
+        $state = $this->financeContractArrears($finance, $asOf);
 
-        /** @var FinanceCollection|null $latest */
-        $latest = FinanceCollection::query()
+        $lastPaymentDate = FinanceCollection::query()
             ->where('finance_id', $finance->id)
-            ->orderByDesc('payment_date')
-            ->orderByDesc('id')
-            ->first();
-        $previousPaymentDate = $latest && !empty($latest->payment_date)
-            ? Carbon::parse((string) $latest->payment_date)->startOfDay()
-            : null;
-        $openingArrears = $latest ? round(max((float) $latest->arrears, 0), 2) : 0.0;
-
-        $accrued = 0.0;
-        $accruedCount = 0;
-        $accruedItems = [];
-        $nextDueDate = null;
-        $scheduleCredit = 0.0;
-
-        if (!empty($planRows)) {
-            $scheduleCredit = $latest ? max(0.0, round((float) data_get($latest->meta, 'schedule_credit', 0), 2)) : 0.0;
-            $index = max(0, (int) ($repaymentPlan['next_installment_index'] ?? 0));
-
-            while (isset($planRows[$index])) {
-                $row = $planRows[$index];
-                $rowDue = Carbon::parse((string) $row['payment_date'])->startOfDay();
-                $rowGraceEnd = (clone $rowDue)->addDays($graceDays);
-
-                // Already counted when the last payment was posted.
-                if ($previousPaymentDate && $previousPaymentDate->gt($rowGraceEnd)) {
-                    $index++;
-                    continue;
-                }
-
-                if (!$asOf->gt($rowGraceEnd)) {
-                    $nextDueDate = $rowDue->toDateString();
-                    break;
-                }
-
-                $accrued = round($accrued + (float) $row['amount'], 2);
-                $accruedCount++;
-                $accruedItems[] = ['due_date' => $rowDue->toDateString(), 'amount' => round((float) $row['amount'], 2)];
-                $index++;
-            }
-
-            if ($nextDueDate === null) {
-                $lastRow = $planRows[count($planRows) - 1];
-                $nextDueDate = Carbon::parse((string) $lastRow['payment_date'])->toDateString();
-            }
-
-            $arrears = round($openingArrears + $accrued - $scheduleCredit, 2);
-        } else {
-            $installmentAmount = round(max((float) ($finance->installment_amount ?? 0), (float) ($finance->due_amount ?? 0), 0), 2);
-            $cursor = $this->resolveFinanceRollingDueDate($finance, $latest);
-            $guard = 0;
-
-            while ($installmentAmount > 0 && $guard < 5000 && $asOf->gt((clone $cursor)->addDays($graceDays))) {
-                $accrued = round($accrued + $installmentAmount, 2);
-                $accruedCount++;
-                $accruedItems[] = ['due_date' => $cursor->toDateString(), 'amount' => $installmentAmount];
-                $guard++;
-
-                // Last due date reached; capFinanceArrears() makes the whole balance due after it.
-                if ($scheduleEndDate && !$cursor->lt($scheduleEndDate)) {
-                    break;
-                }
-
-                $cursor = $this->computeNextDueDate($cursor, (string) $finance->installment_frequency);
-                if ($scheduleEndDate && $cursor->gt($scheduleEndDate)) {
-                    $cursor = $scheduleEndDate->copy();
-                }
-            }
-
-            $nextDueDate = $cursor->toDateString();
-            $arrears = round($openingArrears + $accrued, 2);
-        }
-
-        $arrears = $this->capFinanceArrears($finance, $arrears, $balance, $asOf);
-        $wholeBalanceDue = $scheduleEndDate !== null
-            && $asOf->gt((clone $scheduleEndDate)->addDays($graceDays));
+            ->whereDate('payment_date', '<=', $asOf->toDateString())
+            ->where('payment_amount', '>', 0)
+            ->max('payment_date');
 
         return [
-            'arrears' => $arrears,
+            'arrears' => $state['arrears'],
+            'next_due_date' => $state['next_due_date'],
+            'accrued_count' => count($state['due_items']),
+            'accrued_items' => $state['due_items'],
+            'opening_arrears' => 0.0,
+            'last_payment_date' => $lastPaymentDate ? Carbon::parse((string) $lastPaymentDate)->toDateString() : null,
+            'schedule_credit' => 0.0,
+            'whole_balance_due' => $state['whole_balance_due'],
+            'schedule_end_date' => $state['schedule_end_date'],
+            'grace_days' => $state['grace_days'],
+            'paid_total' => $state['paid_total'],
+            'due_total' => $state['due_total'],
+        ];
+    }
+
+    /**
+     * Contract installment schedule of a leasing loan: the manual plan rows if there are any,
+     * otherwise one installment per period from the first due date (start date + one period).
+     *
+     * @return list<array{due_date: Carbon, amount: float}>
+     */
+    private function financeContractSchedule(Finance $finance): array
+    {
+        $repaymentPlan = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
+        $planRows = $this->extractInstallmentPlanRows($repaymentPlan);
+        if (!empty($planRows)) {
+            return array_map(static fn (array $row): array => [
+                'due_date' => Carbon::parse((string) $row['payment_date'])->startOfDay(),
+                'amount' => round((float) ($row['amount'] ?? 0), 2),
+            ], $planRows);
+        }
+
+        $amount = round(max((float) ($finance->installment_amount ?? 0), 0), 2);
+        if ($amount <= 0) {
+            return [];
+        }
+
+        $first = $this->resolveFinanceFirstDueDate($finance);
+        $frequency = strtolower((string) $finance->installment_frequency);
+        $rows = [];
+        for ($i = 0, $count = $this->computeInstallmentCount($finance); $i < $count; $i++) {
+            // Counted from the first due date each time, so a 31st never drifts to the 28th for good.
+            $rows[] = [
+                'due_date' => match ($frequency) {
+                    'daily' => $first->copy()->addDays($i),
+                    'weekly' => $first->copy()->addWeeks($i),
+                    'quarterly' => $first->copy()->addMonthsNoOverflow(3 * $i),
+                    'yearly' => $first->copy()->addYears($i),
+                    default => $first->copy()->addMonthsNoOverflow($i),
+                },
+                'amount' => $amount,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Contract-schedule arrears (see computeFinanceArrearsAsOf). One source of truth for the loan,
+     * each payment row ("arrears after this payment") and the Payment History pop-up.
+     *
+     * @param float|null $paid    total paid to count (default: all payments dated on or before $asOf)
+     * @param float|null $balance balance owed at that point (default: the loan's current balance)
+     * @return array{arrears: float, due_total: float, paid_total: float, due_items: list<array{due_date: string, amount: float}>, next_due_date: ?string, whole_balance_due: bool, schedule_end_date: ?string, grace_days: int}
+     */
+    private function financeContractArrears(Finance $finance, Carbon $asOf, ?float $paid = null, ?float $balance = null): array
+    {
+        $asOf = $asOf->copy()->startOfDay();
+        $repaymentPlan = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
+        $graceDays = max(0, (int) ($repaymentPlan['grace_period_days'] ?? 0));
+        $scheduleEndDate = $this->resolveFinanceScheduleEndDate($finance);
+
+        if ($paid === null) {
+            $paid = (float) FinanceCollection::query()
+                ->where('finance_id', $finance->id)
+                ->whereDate('payment_date', '<=', $asOf->toDateString())
+                ->selectRaw('COALESCE(SUM(GREATEST(payment_amount - COALESCE(refund_amount, 0), 0)), 0) AS paid')
+                ->value('paid');
+        }
+        $paid = round(max($paid, 0), 2);
+        $balance = round(max($balance ?? (float) ($finance->balance_amount ?? 0), 0), 2);
+
+        $dueTotal = 0.0;
+        $dueItems = [];
+        $nextDueDate = null;
+        $schedule = $this->financeContractSchedule($finance);
+        foreach ($schedule as $row) {
+            if ($asOf->gt((clone $row['due_date'])->addDays($graceDays))) {
+                $dueTotal = round($dueTotal + $row['amount'], 2);
+                $dueItems[] = ['due_date' => $row['due_date']->toDateString(), 'amount' => $row['amount']];
+            } elseif ($nextDueDate === null) {
+                $nextDueDate = $row['due_date']->toDateString();
+            }
+        }
+        if ($nextDueDate === null && !empty($schedule)) {
+            $nextDueDate = $schedule[count($schedule) - 1]['due_date']->toDateString();
+        }
+
+        return [
+            'arrears' => $this->capFinanceArrears($finance, round($dueTotal - $paid, 2), $balance, $asOf),
+            'due_total' => $dueTotal,
+            'paid_total' => $paid,
+            'due_items' => $dueItems,
             'next_due_date' => $nextDueDate,
-            'accrued_count' => $accruedCount,
-            'accrued_items' => $accruedItems,
-            'opening_arrears' => $openingArrears,
-            'last_payment_date' => $previousPaymentDate?->toDateString(),
-            'schedule_credit' => round($scheduleCredit, 2),
-            'whole_balance_due' => $wholeBalanceDue,
+            'whole_balance_due' => $scheduleEndDate !== null && $asOf->gt((clone $scheduleEndDate)->addDays($graceDays)),
             'schedule_end_date' => $scheduleEndDate?->toDateString(),
             'grace_days' => $graceDays,
         ];
+    }
+
+    /**
+     * Leasing: write "arrears after this payment" on every payment row from the contract schedule,
+     * using only the payments up to and including that row. Returns how many rows changed.
+     */
+    public function syncFinanceCollectionArrears(Finance $finance, bool $persist = true): int
+    {
+        if (self::isDraftLoanProductType((string) ($finance->product_type ?? ''))) {
+            return 0;
+        }
+
+        $contractTotal = round(max((float) ($finance->refund_amount ?? 0), 0), 2);
+        $paidSoFar = 0.0;
+        $changed = 0;
+
+        $rows = FinanceCollection::query()
+            ->where('finance_id', $finance->id)
+            ->orderBy('payment_date')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($rows as $row) {
+            $paidSoFar = round($paidSoFar + max((float) $row->payment_amount - (float) ($row->refund_amount ?? 0), 0), 2);
+            $state = $this->financeContractArrears(
+                $finance,
+                Carbon::parse((string) $row->payment_date),
+                $paidSoFar,
+                max($contractTotal - $paidSoFar, 0)
+            );
+
+            if (abs((float) $row->arrears - $state['arrears']) > 0.004) {
+                $changed++;
+                if ($persist) {
+                    $row->arrears = $state['arrears'];
+                    $row->save();
+                }
+            }
+        }
+
+        return $changed;
     }
 
     /**
@@ -4632,6 +4693,9 @@ class FinanceController extends Controller
 
         return [
             'as_of' => $asOf->toDateString(),
+            'rule' => 'contract_schedule',
+            'paid_total' => $state['paid_total'],
+            'due_total' => $state['due_total'],
             'arrears' => $state['arrears'],
             'opening_arrears' => $state['opening_arrears'],
             'last_payment_date' => $state['last_payment_date'],
@@ -4654,6 +4718,7 @@ class FinanceController extends Controller
         if ($hasCollections) {
             $this->recalculateFinanceCollectionsState($finance);
             $finance->refresh();
+            $this->syncFinanceCollectionArrears($finance);
         }
 
         $this->applyAutomaticFinanceArrearsAccrual($finance);
@@ -5111,8 +5176,19 @@ class FinanceController extends Controller
                 }
             }
 
+            if (!$isSpeedDraft) {
+                // Leasing: arrears follow the contract schedule (owner decision 2026-12-03).
+                $this->syncFinanceCollectionArrears($finance);
+                $this->applyAutomaticFinanceArrearsAccrual($finance);
+                $created->refresh();
+            }
+
             return $created;
         });
+
+        if (!$isSpeedDraft) {
+            $finalArrears = round((float) $collection->arrears, 2);
+        }
 
         $finance->loadMissing('customer:id,first_name,last_name,phone');
         $customerPhone = trim((string) optional($finance->customer)->phone);

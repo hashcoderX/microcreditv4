@@ -115,6 +115,10 @@ type FinanceRow = {
   // Same calculation as the stored arrears, so the rows add up to it.
   arrears_breakdown?: {
     as_of?: string | null;
+    // 'contract_schedule': items = every contract due date that has passed (since 2026-12-03).
+    rule?: string | null;
+    paid_total?: number | string | null;
+    due_total?: number | string | null;
     arrears?: number | string | null;
     opening_arrears?: number | string | null;
     last_payment_date?: string | null;
@@ -1003,10 +1007,90 @@ export default function FinanceCollectionsPage() {
       };
     });
 
-    // Leasing: installments that fell due unpaid since the last payment (from the server).
-    // Running arrears never goes above the loan's arrears (it is capped at the balance owed).
+    // Leasing (contract schedule): every contract due date and every payment in date order.
+    // Arrears after each line = installments due so far - paid so far, between 0 and the balance owed.
+    // Same rule as the server, so the last line equals the loan's arrears.
     const breakdown = record.arrears_breakdown;
-    if (breakdown && Array.isArray(breakdown.items)) {
+    if (breakdown && breakdown.rule === 'contract_schedule' && Array.isArray(breakdown.items)) {
+      const asOf = String(breakdown.as_of || businessTodayText());
+      const opening = openingOutstandingFor(record);
+      const finalArrears = Math.max(0, toNumber(breakdown.arrears) || 0);
+
+      // Which installments are still (partly) unpaid today: payments cover the oldest first.
+      let coverage = Math.max(0, toNumber(breakdown.paid_total) || 0);
+      const unpaidByIndex = breakdown.items.map((due) => {
+        const amount = Math.max(0, toNumber(due.amount) || 0);
+        const covered = Math.min(amount, coverage);
+        coverage = roundCurrency(coverage - covered);
+        return roundCurrency(amount - covered);
+      });
+
+      type Event = { date: string; order: number; due?: { amount: number; index: number }; line?: PaymentHistoryLine; paid?: number };
+      const events: Event[] = [
+        ...lines.map((line, i) => ({
+          date: line.date.slice(0, 10),
+          order: i,
+          line,
+          paid: Math.max(0, (line.paid || 0) - line.refund),
+        })),
+        ...breakdown.items.map((due, index) => ({
+          date: String(due.due_date || '').slice(0, 10),
+          // A payment on the due date itself is on time, so it is listed before the installment.
+          order: 100000 + index,
+          due: { amount: Math.max(0, toNumber(due.amount) || 0), index },
+        })),
+      ].sort((a, b) => (a.date === b.date ? a.order - b.order : a.date < b.date ? -1 : 1));
+
+      let dueSoFar = 0;
+      let paidSoFar = 0;
+      let running = 0;
+      const merged: PaymentHistoryLine[] = [];
+      events.forEach((event) => {
+        if (event.due) {
+          dueSoFar = roundCurrency(dueSoFar + event.due.amount);
+        } else {
+          paidSoFar = roundCurrency(paidSoFar + (event.paid || 0));
+        }
+        const balanceAtLine = Math.max(0, roundCurrency(opening - paidSoFar));
+        const next = Math.min(balanceAtLine, Math.max(0, roundCurrency(dueSoFar - paidSoFar)));
+        if (event.due) {
+          const unpaid = unpaidByIndex[event.due.index] || 0;
+          const added = roundCurrency(Math.max(0, next - running));
+          merged.push({
+            key: `d-${event.due.index}-${event.date}`,
+            kind: 'due',
+            date: event.date,
+            lateDays: unpaid > 0.009 ? daysBetweenDateTexts(event.date, asOf) : null,
+            paid: null,
+            refund: 0,
+            // null = this installment was already covered by earlier (advance) payments.
+            arrearsAdded: added > 0.009 ? added : null,
+            arrearsBalance: next,
+            balance: balanceAtLine,
+          });
+        } else if (event.line) {
+          merged.push({ ...event.line, arrearsBalance: next });
+        }
+        running = next;
+      });
+
+      if (breakdown.whole_balance_due && breakdown.schedule_end_date) {
+        merged.push({
+          key: 'contract-end',
+          kind: 'contract_end',
+          date: String(breakdown.schedule_end_date),
+          lateDays: daysBetweenDateTexts(String(breakdown.schedule_end_date), asOf),
+          paid: null,
+          refund: 0,
+          arrearsAdded: roundCurrency(Math.max(0, finalArrears - running)),
+          arrearsBalance: finalArrears,
+          balance: Number.isFinite(currentBalance) ? currentBalance : 0,
+        });
+      }
+
+      lines.splice(0, lines.length, ...merged);
+    } else if (breakdown && Array.isArray(breakdown.items)) {
+      // Older server response: installments that fell due unpaid since the last payment.
       const finalArrears = Math.max(0, toNumber(breakdown.arrears) || 0);
       const asOf = String(breakdown.as_of || businessTodayText());
       const balanceNow = Number.isFinite(currentBalance) ? currentBalance : 0;
@@ -2404,7 +2488,7 @@ export default function FinanceCollectionsPage() {
                         <tbody>
                           {paymentHistoryView.lines.map((line, index) => {
                             const isPayment = line.kind === 'payment';
-                            const rowTone = line.kind === 'due' || line.kind === 'contract_end'
+                            const rowTone = (line.kind === 'due' && line.arrearsAdded !== null) || line.kind === 'contract_end'
                               ? 'bg-rose-50/60'
                               : line.kind === 'draft_arrears'
                                 ? 'bg-amber-50/70'
@@ -2416,7 +2500,9 @@ export default function FinanceCollectionsPage() {
                                 <td className="px-3 py-2 text-xs">
                                   {isPayment && <span className="font-semibold text-emerald-800">Payment received</span>}
                                   {line.kind === 'draft_arrears' && <span className="font-semibold text-amber-800">Interest not paid – added as arrears</span>}
-                                  {line.kind === 'due' && <span className="font-semibold text-rose-800">Installment due – not paid</span>}
+                                  {line.kind === 'due' && (line.arrearsAdded !== null
+                                    ? <span className="font-semibold text-rose-800">Installment due – not paid</span>
+                                    : <span className="font-semibold text-slate-600">Installment due – covered by earlier payment</span>)}
                                   {line.kind === 'contract_end' && <span className="font-semibold text-rose-800">Contract ended – whole balance is due</span>}
                                   {line.lateDays !== null && line.lateDays > 0 && (
                                     <span className="block text-[11px] text-slate-500">{line.lateDays} day{line.lateDays === 1 ? '' : 's'} late</span>
