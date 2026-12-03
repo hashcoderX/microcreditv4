@@ -11,6 +11,51 @@ Each update says:
 
 ---
 
+## 2026-12-03 – Delete functions list and activity log design
+
+**Problem**
+- We need an activity log, but we did not know every place where the system deletes data, or what each delete really removes.
+
+**What we changed**
+- New document `document/DELETE_FUNCTIONS_AND_ACTIVITY_LOG.md` (no code or data changed):
+  - All 56 delete functions, with API route, function, what is removed, who may do it, and log priority.
+  - Critical findings: system reset runs `migrate:fresh` from the web app; deleting a microfinance route / center / group or a customer also deletes loans, payments and savings through database cascades; 18 deletes have no permission check; microfinance loan delete is a hard delete; saving penalty settings changes the rule ids (244 loans now point to `rule_1`, which no longer exists).
+  - A design for the activity log (append-only table + file copy that survives a reset) and an order of work.
+
+**Files**
+- `document/DELETE_FUNCTIONS_AND_ACTIVITY_LOG.md`
+
+**You need to do**
+- Read section 2 (critical findings) and answer the owner questions in section 8, mainly: switch off system reset on the live server, and who may delete routes, centers, groups and customers.
+
+---
+
+## 2026-12-03 – Finance collections: Payment History button
+
+**Problem**
+- In the Collection Accounts table, staff had to open the full record to see a loan's past payments.
+
+**What we changed**
+- New **Payment History** button next to **View** in each row.
+- It opens a pop-up with every payment: pay date, amount, arrears balance and loan balance after that payment (oldest first). Refunded overpayments and Speed Draft "arrears added" rows are marked.
+- Arrears balance = arrears still unpaid right after that payment (the value saved with the payment). Shown in red when above zero, so staff can explain to the customer how the arrears changed.
+- **Arrears date and amount (leasing):** after the payments, the pop-up lists each installment that fell due and was not paid since the last payment: due date, how many days late, arrears amount, and the arrears balance after it. Columns: Date, Details, Paid Amount, Arrears Amount, Arrears Balance, Loan Balance.
+  - The list comes from the server (new `arrears_breakdown` in the loan details, `GET /finances/{id}`). It uses the same calculation that sets the stored arrears, so the rows always add up to the arrears on the loan. Read-only – nothing is saved.
+  - If the contract end date has passed, a last row "Contract ended – whole balance is due" is shown. The arrears balance never goes above what the customer still owes.
+  - Speed Draft loans: their "arrears added" rows (date and interest amount) already come from the payment records and are shown in the same columns.
+- The top of the pop-up shows the contract total, total paid, the balance now and the arrears now (same value as the Arrears column in the table).
+- The balance after each payment uses the same calculation as the Collection History table in the full record (moved into one shared function, so both always agree).
+- Checked against the database: for all 18 leasing loans and 42 Speed Draft loans with payments, the last balance in the pop-up equals the loan's stored balance. For all 20 active leasing loans, the arrears rows add up to the stored arrears (example #63: due 2026-11-07, 14,258.33 not paid).
+
+**Files**
+- `frontend/app/dashboard/finance/collections/page.tsx`
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+
+**You need to do**
+- Leasing arrears follow the current rule (next due date = last payment date + one month). If the owner changes that rule (issue L1 in `FINANCE_ARREARS_PENALTY_ISSUES.md`), these rows will change with it.
+
+---
+
 ## 2026-12-03 – Savings: month-end interest uses each account's own rate
 
 **Problem**

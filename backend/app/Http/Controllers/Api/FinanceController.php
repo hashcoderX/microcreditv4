@@ -1092,7 +1092,10 @@ class FinanceController extends Controller
         $viewerUser = $viewer instanceof User ? $viewer : null;
         $this->appendFinanceWorkflowPermissions($finance, $viewerUser);
 
-        return response()->json($finance);
+        $payload = $finance->toArray();
+        $payload['arrears_breakdown'] = $this->buildFinanceArrearsBreakdown($finance);
+
+        return response()->json($payload);
     }
 
     public function update(Request $request, int $id): JsonResponse
@@ -4500,7 +4503,7 @@ class FinanceController extends Controller
      * capped between 0 and the balance still owed. After the schedule end date
      * (+ grace) the whole balance is overdue.
      *
-     * @return array{arrears: float, next_due_date: ?string, accrued_count: int}
+     * @return array{arrears: float, next_due_date: ?string, accrued_count: int, accrued_items: list<array{due_date: string, amount: float}>, opening_arrears: float, last_payment_date: ?string, schedule_credit: float, whole_balance_due: bool, schedule_end_date: ?string, grace_days: int}
      */
     private function computeFinanceArrearsAsOf(Finance $finance, Carbon $asOf): array
     {
@@ -4524,7 +4527,9 @@ class FinanceController extends Controller
 
         $accrued = 0.0;
         $accruedCount = 0;
+        $accruedItems = [];
         $nextDueDate = null;
+        $scheduleCredit = 0.0;
 
         if (!empty($planRows)) {
             $scheduleCredit = $latest ? max(0.0, round((float) data_get($latest->meta, 'schedule_credit', 0), 2)) : 0.0;
@@ -4548,6 +4553,7 @@ class FinanceController extends Controller
 
                 $accrued = round($accrued + (float) $row['amount'], 2);
                 $accruedCount++;
+                $accruedItems[] = ['due_date' => $rowDue->toDateString(), 'amount' => round((float) $row['amount'], 2)];
                 $index++;
             }
 
@@ -4565,6 +4571,7 @@ class FinanceController extends Controller
             while ($installmentAmount > 0 && $guard < 5000 && $asOf->gt((clone $cursor)->addDays($graceDays))) {
                 $accrued = round($accrued + $installmentAmount, 2);
                 $accruedCount++;
+                $accruedItems[] = ['due_date' => $cursor->toDateString(), 'amount' => $installmentAmount];
                 $guard++;
 
                 // Last due date reached; capFinanceArrears() makes the whole balance due after it.
@@ -4583,11 +4590,56 @@ class FinanceController extends Controller
         }
 
         $arrears = $this->capFinanceArrears($finance, $arrears, $balance, $asOf);
+        $wholeBalanceDue = $scheduleEndDate !== null
+            && $asOf->gt((clone $scheduleEndDate)->addDays($graceDays));
 
         return [
             'arrears' => $arrears,
             'next_due_date' => $nextDueDate,
             'accrued_count' => $accruedCount,
+            'accrued_items' => $accruedItems,
+            'opening_arrears' => $openingArrears,
+            'last_payment_date' => $previousPaymentDate?->toDateString(),
+            'schedule_credit' => round($scheduleCredit, 2),
+            'whole_balance_due' => $wholeBalanceDue,
+            'schedule_end_date' => $scheduleEndDate?->toDateString(),
+            'grace_days' => $graceDays,
+        ];
+    }
+
+    /**
+     * Where a leasing loan's current arrears come from, for the Payment History pop-up:
+     * arrears left after the last payment + each installment that fell due unpaid since then.
+     * Read-only. Uses computeFinanceArrearsAsOf(), the same calculation that sets the stored
+     * arrears, so the rows always add up to the arrears on the loan.
+     * Null for Speed Draft (its arrears are saved as "arrears added" collection rows) and for
+     * loans that are not active.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function buildFinanceArrearsBreakdown(Finance $finance): ?array
+    {
+        if (self::isDraftLoanProductType((string) ($finance->product_type ?? ''))) {
+            return null;
+        }
+
+        if (in_array((string) ($finance->status ?? ''), ['settled', 'pending_approval', 'rejected'], true)) {
+            return null;
+        }
+
+        $asOf = $this->businessToday();
+        $state = $this->computeFinanceArrearsAsOf($finance, $asOf);
+
+        return [
+            'as_of' => $asOf->toDateString(),
+            'arrears' => $state['arrears'],
+            'opening_arrears' => $state['opening_arrears'],
+            'last_payment_date' => $state['last_payment_date'],
+            'schedule_credit' => $state['schedule_credit'],
+            'items' => $state['accrued_items'],
+            'whole_balance_due' => $state['whole_balance_due'],
+            'schedule_end_date' => $state['schedule_end_date'],
+            'grace_days' => $state['grace_days'],
         ];
     }
 

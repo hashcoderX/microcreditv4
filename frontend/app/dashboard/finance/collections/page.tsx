@@ -9,7 +9,7 @@ import axios from 'axios';
 import CollectionReceiptBill, { type CollectionReceipt } from '@/app/components/collections/CollectionReceiptBill';
 import { getApiBaseUrl, getBackendOrigin, resolveStorageAssetUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
-import { ArrowLeft, CalendarDays, Eye, HandCoins, Search, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Eye, HandCoins, History, Search, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react';
 
 type FinanceRow = {
   id: number;
@@ -111,6 +111,19 @@ type FinanceRow = {
   workflow_permissions?: {
     can_delete_payment?: boolean | null;
   } | null;
+  // Leasing only (from GET /finances/{id}): where the current arrears come from.
+  // Same calculation as the stored arrears, so the rows add up to it.
+  arrears_breakdown?: {
+    as_of?: string | null;
+    arrears?: number | string | null;
+    opening_arrears?: number | string | null;
+    last_payment_date?: string | null;
+    schedule_credit?: number | string | null;
+    items?: Array<{ due_date?: string | null; amount?: number | string | null }> | null;
+    whole_balance_due?: boolean | null;
+    schedule_end_date?: string | null;
+    grace_days?: number | string | null;
+  } | null;
   customer?: {
     customer_code?: string | null;
     first_name?: string | null;
@@ -121,6 +134,27 @@ type FinanceRow = {
     address?: string | null;
   } | null;
 };
+
+// One line of the Payment History pop-up.
+type PaymentHistoryLine = {
+  key: string;
+  kind: 'payment' | 'draft_arrears' | 'due' | 'contract_end';
+  date: string;
+  lateDays: number | null;
+  paid: number | null;
+  refund: number;
+  arrearsAdded: number | null;
+  arrearsBalance: number;
+  balance: number;
+};
+
+// Whole days from one YYYY-MM-DD date to another (no time zone shift).
+function daysBetweenDateTexts(from: string, to: string): number | null {
+  const a = Date.parse(`${String(from).slice(0, 10)}T00:00:00Z`);
+  const b = Date.parse(`${String(to).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return null;
+  return Math.round((b - a) / 86400000);
+}
 
 type AuthUser = {
   id?: number;
@@ -178,6 +212,79 @@ function formatDate(v: unknown): string {
 }
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+// Opening (contract) outstanding = what was owed before any collection.
+// balance_amount is already net of payments, so add total_paid back.
+function openingOutstandingFor(record: FinanceRow | null): number {
+  if (!record) return 0;
+
+  if (isDraftProductType(record.product_type)) {
+    const draftValue = toNumber(record.financed_amount);
+    if (Number.isFinite(draftValue)) {
+      return roundCurrency(Math.max(draftValue, 0));
+    }
+  }
+
+  const outstanding = toNumber(record.balance_amount);
+  const paid = toNumber(record.total_paid_amount);
+  if (Number.isFinite(outstanding)) {
+    return roundCurrency(Math.max(outstanding, 0) + (Number.isFinite(paid) ? Math.max(paid, 0) : 0));
+  }
+
+  const refundable = toNumber(record.refund_amount);
+  if (Number.isFinite(refundable)) {
+    return roundCurrency(Math.max(refundable, 0));
+  }
+
+  const financed = toNumber(record.financed_amount);
+  return Number.isFinite(financed) ? roundCurrency(Math.max(financed, 0)) : 0;
+}
+
+// Collections oldest first (by payment date, then id).
+function sortCollectionsByDate(collections: FinanceCollectionItem[]): FinanceCollectionItem[] {
+  return [...collections].sort((a, b) => {
+    const aTime = Date.parse(String(a.payment_date || ''));
+    const bTime = Date.parse(String(b.payment_date || ''));
+    const safeATime = Number.isNaN(aTime) ? 0 : aTime;
+    const safeBTime = Number.isNaN(bTime) ? 0 : bTime;
+    if (safeATime !== safeBTime) {
+      return safeATime - safeBTime;
+    }
+
+    return Number(a.id || 0) - Number(b.id || 0);
+  });
+}
+
+// Loan balance left after each collection, by collection id.
+// Used by the Collection History table and the Payment History pop-up (one source of truth).
+function collectionBalancesFor(record: FinanceRow | null): Map<number, number> {
+  const outstandingById = new Map<number, number>();
+  if (!record || !Array.isArray(record.collections)) {
+    return outstandingById;
+  }
+
+  const isDraft = isDraftProductType(record.product_type);
+  const openingOutstanding = openingOutstandingFor(record);
+  let runningPaid = 0;
+  for (const item of sortCollectionsByDate(record.collections)) {
+    const key = Number(item.id);
+    if (!Number.isFinite(key)) {
+      continue;
+    }
+
+    if (isDraft) {
+      outstandingById.set(key, roundCurrency(Math.max(Number(item.remaining_capital || 0), 0)));
+      continue;
+    }
+
+    // Overpayment is refunded, so only the applied portion reduces the balance.
+    const paidNow = Math.max(0, Number(item.payment_amount || 0) - Math.max(0, Number(item.refund_amount || 0)));
+    runningPaid = roundCurrency(runningPaid + paidNow);
+    outstandingById.set(key, roundCurrency(Math.max(openingOutstanding - runningPaid, 0)));
+  }
+
+  return outstandingById;
 }
 
 // Business date (Sri Lanka) as YYYY-MM-DD. Never use toISOString() for a date:
@@ -343,6 +450,14 @@ export default function FinanceCollectionsPage() {
   const [chequeBank, setChequeBank] = useState('');
   const [collectionError, setCollectionError] = useState('');
   const [deletingCollectionId, setDeletingCollectionId] = useState<number | null>(null);
+  // Payment History pop-up (from the Collection Accounts table): pay date, amount, loan balance.
+  const [paymentHistory, setPaymentHistory] = useState<{
+    open: boolean;
+    financeId: number | null;
+    loading: boolean;
+    error: string;
+    record: FinanceRow | null;
+  }>({ open: false, financeId: null, loading: false, error: '', record: null });
   const [lastCalculation, setLastCalculation] = useState<{
     interest: number;
     interest_paid: number;
@@ -795,73 +910,11 @@ export default function FinanceCollectionsPage() {
     return { allowed: true, reason: '' };
   }, [selectedRecord]);
   const canDeletePayment = Boolean(selectedRecord?.workflow_permissions?.can_delete_payment);
-  const openingOutstandingAmount = useMemo(() => {
-    if (!selectedRecord) return 0;
-
-    // Opening (contract) outstanding = what was owed before any collection.
-    // balance_amount is already net of payments, so add total_paid back.
-    if (isSelectedRecordDraft) {
-      const draftValue = toNumber(selectedRecord.financed_amount);
-      if (Number.isFinite(draftValue)) {
-        return roundCurrency(Math.max(draftValue, 0));
-      }
-    }
-
-    const outstanding = toNumber(selectedRecord.balance_amount);
-    const paid = toNumber(selectedRecord.total_paid_amount);
-    if (Number.isFinite(outstanding)) {
-      return roundCurrency(Math.max(outstanding, 0) + (Number.isFinite(paid) ? Math.max(paid, 0) : 0));
-    }
-
-    const refundable = toNumber(selectedRecord.refund_amount);
-    if (Number.isFinite(refundable)) {
-      return roundCurrency(Math.max(refundable, 0));
-    }
-
-    const financed = toNumber(selectedRecord.financed_amount);
-    return Number.isFinite(financed) ? roundCurrency(Math.max(financed, 0)) : 0;
-  }, [isSelectedRecordDraft, selectedRecord]);
+  const openingOutstandingAmount = useMemo(() => openingOutstandingFor(selectedRecord), [selectedRecord]);
   // Penalty = the value stored on the loan by the server. The page no longer makes up its own
   // penalty: finance payments do not charge a penalty, so a page-side figure was never collected.
   const selectedRecordPenalty = Number.isFinite(toNumber(selectedRecord?.penalty)) ? toNumber(selectedRecord?.penalty) : 0;
-  const collectionOutstandingById = useMemo(() => {
-    const outstandingById = new Map<number, number>();
-    if (!selectedRecord || !Array.isArray(selectedRecord.collections)) {
-      return outstandingById;
-    }
-
-    const orderedCollections = [...selectedRecord.collections].sort((a, b) => {
-      const aTime = Date.parse(String(a.payment_date || ''));
-      const bTime = Date.parse(String(b.payment_date || ''));
-      const safeATime = Number.isNaN(aTime) ? 0 : aTime;
-      const safeBTime = Number.isNaN(bTime) ? 0 : bTime;
-      if (safeATime !== safeBTime) {
-        return safeATime - safeBTime;
-      }
-
-      return Number(a.id || 0) - Number(b.id || 0);
-    });
-
-    let runningPaid = 0;
-    for (const item of orderedCollections) {
-      const key = Number(item.id);
-      if (!Number.isFinite(key)) {
-        continue;
-      }
-
-      if (isSelectedRecordDraft) {
-        outstandingById.set(key, roundCurrency(Math.max(Number(item.remaining_capital || 0), 0)));
-        continue;
-      }
-
-      // Overpayment is refunded, so only the applied portion reduces the balance.
-      const paidNow = Math.max(0, Number(item.payment_amount || 0) - Math.max(0, Number(item.refund_amount || 0)));
-      runningPaid = roundCurrency(runningPaid + paidNow);
-      outstandingById.set(key, roundCurrency(Math.max(openingOutstandingAmount - runningPaid, 0)));
-    }
-
-    return outstandingById;
-  }, [isSelectedRecordDraft, openingOutstandingAmount, selectedRecord]);
+  const collectionOutstandingById = useMemo(() => collectionBalancesFor(selectedRecord), [selectedRecord]);
   const loanEndDatePreview = useMemo(() => {
     if (!selectedRecord) return null;
 
@@ -892,6 +945,118 @@ export default function FinanceCollectionsPage() {
   }, [selectedRecord]);
 
   // keepResult: reload after posting a payment without clearing the "last payment" summary.
+  const openPaymentHistory = async (id: number) => {
+    if (!token) return;
+    setPaymentHistory({ open: true, financeId: id, loading: true, error: '', record: null });
+
+    try {
+      const response = await fetch(`/api/finances/${id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const payload = (await response.json()) as FinanceRow;
+      // Ignore the answer if the user closed the pop-up or opened another loan meanwhile.
+      setPaymentHistory((prev) => (prev.open && prev.financeId === id
+        ? { ...prev, loading: false, error: '', record: payload }
+        : prev));
+    } catch (error) {
+      const detail = error instanceof Error ? ` (${error.message})` : '';
+      setPaymentHistory((prev) => (prev.open && prev.financeId === id
+        ? { ...prev, loading: false, error: `Could not load payment history${detail}. Please try again.` }
+        : prev));
+    }
+  };
+
+  const closePaymentHistory = () => {
+    setPaymentHistory({ open: false, financeId: null, loading: false, error: '', record: null });
+  };
+
+  const paymentHistoryView = useMemo(() => {
+    const record = paymentHistory.record;
+    if (!record) return null;
+
+    const balances = collectionBalancesFor(record);
+    const items = sortCollectionsByDate(Array.isArray(record.collections) ? record.collections : []);
+    const totalPaid = items.reduce((sum, item) => {
+      if (item.meta?.model === 'speed_draft_arrears_added') return sum;
+      const applied = Math.max(0, toNumber(item.payment_amount) || 0) - Math.max(0, toNumber(item.refund_amount) || 0);
+      return roundCurrency(sum + Math.max(applied, 0));
+    }, 0);
+
+    const currentBalance = toNumber(record.balance_amount);
+    const lines: PaymentHistoryLine[] = items.map((item) => {
+      const isArrearsRow = item.meta?.model === 'speed_draft_arrears_added';
+      return {
+        key: `c-${item.id}`,
+        kind: isArrearsRow ? 'draft_arrears' : 'payment',
+        date: String(item.payment_date || ''),
+        lateDays: null,
+        paid: isArrearsRow ? null : toNumber(item.payment_amount) || 0,
+        refund: isArrearsRow ? 0 : Math.max(0, toNumber(item.refund_amount) || 0),
+        arrearsAdded: isArrearsRow ? toNumber(item.interest_charged) || 0 : null,
+        arrearsBalance: Math.max(0, toNumber(item.arrears) || 0),
+        balance: balances.get(Number(item.id)) ?? (toNumber(item.remaining_capital) || 0),
+      };
+    });
+
+    // Leasing: installments that fell due unpaid since the last payment (from the server).
+    // Running arrears never goes above the loan's arrears (it is capped at the balance owed).
+    const breakdown = record.arrears_breakdown;
+    if (breakdown && Array.isArray(breakdown.items)) {
+      const finalArrears = Math.max(0, toNumber(breakdown.arrears) || 0);
+      const asOf = String(breakdown.as_of || businessTodayText());
+      const balanceNow = Number.isFinite(currentBalance) ? currentBalance : 0;
+      let running = Math.min(
+        finalArrears,
+        Math.max(0, roundCurrency((toNumber(breakdown.opening_arrears) || 0) - (toNumber(breakdown.schedule_credit) || 0))),
+      );
+      breakdown.items.forEach((due, index) => {
+        const dueDate = String(due.due_date || '');
+        const next = Math.min(finalArrears, roundCurrency(running + Math.max(0, toNumber(due.amount) || 0)));
+        lines.push({
+          key: `d-${index}-${dueDate}`,
+          kind: 'due',
+          date: dueDate,
+          lateDays: daysBetweenDateTexts(dueDate, asOf),
+          paid: null,
+          refund: 0,
+          arrearsAdded: roundCurrency(next - running),
+          arrearsBalance: next,
+          balance: balanceNow,
+        });
+        running = next;
+      });
+
+      if (breakdown.whole_balance_due && breakdown.schedule_end_date) {
+        lines.push({
+          key: 'contract-end',
+          kind: 'contract_end',
+          date: String(breakdown.schedule_end_date),
+          lateDays: daysBetweenDateTexts(String(breakdown.schedule_end_date), asOf),
+          paid: null,
+          refund: 0,
+          arrearsAdded: roundCurrency(Math.max(0, finalArrears - running)),
+          arrearsBalance: finalArrears,
+          balance: balanceNow,
+        });
+      }
+    }
+
+    return {
+      record,
+      lines,
+      isDraft: isDraftProductType(record.product_type),
+      opening: openingOutstandingFor(record),
+      totalPaid,
+      currentBalance,
+      currentArrears: rowArrears(record),
+    };
+  }, [paymentHistory.record]);
+
   const openFullRecord = async (id: number, options: { keepResult?: boolean } = {}) => {
     if (!token) return;
     setDetailOpen(true);
@@ -1538,14 +1703,24 @@ export default function FinanceCollectionsPage() {
                           }
                           return (
                             <td key={column.key} className="px-3 py-2">
-                              <button
-                                type="button"
-                                onClick={() => openFullRecord(row.id)}
-                                className="rounded-lg bg-cyan-100 hover:bg-cyan-200 border border-cyan-200 px-3 py-1.5 text-xs font-semibold text-cyan-800 inline-flex items-center gap-1.5"
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                                View
-                              </button>
+                              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => openFullRecord(row.id)}
+                                  className="rounded-lg bg-cyan-100 hover:bg-cyan-200 border border-cyan-200 px-3 py-1.5 text-xs font-semibold text-cyan-800 inline-flex items-center gap-1.5"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                  View
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void openPaymentHistory(row.id)}
+                                  className="rounded-lg bg-white hover:bg-cyan-50 border border-cyan-200 px-3 py-1.5 text-xs font-semibold text-cyan-800 inline-flex items-center gap-1.5"
+                                >
+                                  <History className="h-3.5 w-3.5" />
+                                  Payment History
+                                </button>
+                              </div>
                             </td>
                           );
                         })}
@@ -2127,6 +2302,152 @@ export default function FinanceCollectionsPage() {
               >
                 {confirmBusy ? 'Please wait...' : (uiConfirm.confirmLabel || 'Confirm')}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {paymentHistory.open && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-900/55 flex items-center justify-center px-4 py-6"
+          onClick={closePaymentHistory}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="payment-history-title"
+            className="w-full max-w-4xl max-h-[88vh] rounded-lg bg-white border border-cyan-100 shadow-xl overflow-hidden flex flex-col"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-cyan-100 bg-cyan-50 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Payment History</p>
+                <h3 id="payment-history-title" className="text-lg font-extrabold text-slate-900 mt-1">
+                  Finance #{paymentHistory.financeId}
+                  {paymentHistoryView?.record.customer
+                    ? ` · ${`${paymentHistoryView.record.customer.first_name || ''} ${paymentHistoryView.record.customer.last_name || ''}`.trim()}`
+                    : ''}
+                </h3>
+                {paymentHistoryView && (
+                  <p className="text-xs text-slate-600 mt-1">
+                    {paymentHistoryView.record.product_type || '-'}
+                    {paymentHistoryView.record.vehicle_details?.vehicle_no ? ` · ${paymentHistoryView.record.vehicle_details.vehicle_no}` : ''}
+                    {paymentHistoryView.record.status ? ` · ${paymentHistoryView.record.status}` : ''}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={closePaymentHistory}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-cyan-200 bg-white text-cyan-700 hover:bg-cyan-50"
+                aria-label="Close payment history"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              {paymentHistory.loading ? (
+                <InlineSkeleton />
+              ) : paymentHistory.error ? (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                  <p>{paymentHistory.error}</p>
+                  <button
+                    type="button"
+                    onClick={() => paymentHistory.financeId && void openPaymentHistory(paymentHistory.financeId)}
+                    className="mt-2 rounded-md border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : paymentHistoryView ? (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 px-3 py-2">
+                      <p className="text-[11px] font-semibold text-slate-500">{paymentHistoryView.isDraft ? 'Opening draft value' : 'Contract total (opening)'}</p>
+                      <p className="text-sm font-bold text-slate-900">{formatAmount(paymentHistoryView.opening)}</p>
+                    </div>
+                    <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 px-3 py-2">
+                      <p className="text-[11px] font-semibold text-slate-500">Total paid</p>
+                      <p className="text-sm font-bold text-emerald-700">{formatAmount(paymentHistoryView.totalPaid)}</p>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                      <p className="text-[11px] font-semibold text-slate-500">{paymentHistoryView.isDraft ? 'Draft balance now' : 'Loan balance now'}</p>
+                      <p className="text-sm font-bold text-slate-900">{formatAmount(paymentHistoryView.currentBalance)}</p>
+                    </div>
+                    <div className="rounded-lg border border-rose-100 bg-rose-50/40 px-3 py-2">
+                      <p className="text-[11px] font-semibold text-slate-500">Arrears now</p>
+                      <p className={`text-sm font-bold ${(paymentHistoryView.currentArrears ?? 0) > 0.009 ? 'text-rose-700' : 'text-slate-900'}`}>
+                        {formatAmount(paymentHistoryView.currentArrears ?? 0)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {paymentHistoryView.lines.length === 0 ? (
+                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/35 p-6 text-center text-sm text-slate-600">
+                      No payments recorded for this loan yet.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto rounded-lg border border-cyan-100">
+                      <table className="min-w-full text-sm text-left text-slate-700 bg-white">
+                        <thead className="bg-cyan-50/70 text-slate-700">
+                          <tr>
+                            <th className="px-3 py-2 font-semibold">#</th>
+                            <th className="px-3 py-2 font-semibold">Date</th>
+                            <th className="px-3 py-2 font-semibold">Details</th>
+                            <th className="px-3 py-2 font-semibold text-right">Paid Amount</th>
+                            <th className="px-3 py-2 font-semibold text-right" title="Installment or interest that fell due and was not paid">Arrears Amount</th>
+                            <th className="px-3 py-2 font-semibold text-right" title="Total arrears still unpaid after this line">Arrears Balance</th>
+                            <th className="px-3 py-2 font-semibold text-right">{paymentHistoryView.isDraft ? 'Draft Balance' : 'Loan Balance'}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {paymentHistoryView.lines.map((line, index) => {
+                            const isPayment = line.kind === 'payment';
+                            const rowTone = line.kind === 'due' || line.kind === 'contract_end'
+                              ? 'bg-rose-50/60'
+                              : line.kind === 'draft_arrears'
+                                ? 'bg-amber-50/70'
+                                : '';
+                            return (
+                              <tr key={line.key} className={`border-b border-cyan-100 last:border-b-0 ${rowTone}`}>
+                                <td className="px-3 py-2 text-slate-500">{index + 1}</td>
+                                <td className="px-3 py-2 whitespace-nowrap">{formatDate(line.date)}</td>
+                                <td className="px-3 py-2 text-xs">
+                                  {isPayment && <span className="font-semibold text-emerald-800">Payment received</span>}
+                                  {line.kind === 'draft_arrears' && <span className="font-semibold text-amber-800">Interest not paid – added as arrears</span>}
+                                  {line.kind === 'due' && <span className="font-semibold text-rose-800">Installment due – not paid</span>}
+                                  {line.kind === 'contract_end' && <span className="font-semibold text-rose-800">Contract ended – whole balance is due</span>}
+                                  {line.lateDays !== null && line.lateDays > 0 && (
+                                    <span className="block text-[11px] text-slate-500">{line.lateDays} day{line.lateDays === 1 ? '' : 's'} late</span>
+                                  )}
+                                  {line.refund > 0.009 && (
+                                    <span className="block text-[11px] text-slate-500">Refunded {formatAmount(line.refund)}</span>
+                                  )}
+                                </td>
+                                <td className="px-3 py-2 text-right whitespace-nowrap">
+                                  {line.paid !== null ? <span className="font-semibold text-emerald-700">{formatAmount(line.paid)}</span> : <span className="text-slate-400">—</span>}
+                                </td>
+                                <td className="px-3 py-2 text-right whitespace-nowrap">
+                                  {line.arrearsAdded !== null ? (
+                                    <span className={`font-semibold ${line.kind === 'draft_arrears' ? 'text-amber-800' : 'text-rose-700'}`}>+{formatAmount(line.arrearsAdded)}</span>
+                                  ) : (
+                                    <span className="text-slate-400">—</span>
+                                  )}
+                                </td>
+                                <td className={`px-3 py-2 text-right whitespace-nowrap ${line.arrearsBalance > 0.009 ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>
+                                  {formatAmount(line.arrearsBalance)}
+                                </td>
+                                <td className="px-3 py-2 text-right font-semibold text-slate-900 whitespace-nowrap">{formatAmount(line.balance)}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              ) : null}
             </div>
           </div>
         </div>
