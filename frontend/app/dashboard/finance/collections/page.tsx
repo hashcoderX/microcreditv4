@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -1258,86 +1260,34 @@ export default function FinanceCollectionsPage() {
 
   if (!token || loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-5">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                  <span className="text-sm font-bold text-white">DOF</span>
-                </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/finance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Finance
-              </button>
-
-              <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                <div className="leading-tight">
-                  <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
+        <ModuleTopBar
+          title="Finance collections"
+          onBack={() => router.push('/dashboard/finance')}
+          backLabel="Back to Finance"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
         {widgetNotice ? (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800">
             {widgetNotice}
           </div>
         ) : null}
 
         {loadError ? (
-          <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 sm:flex-row sm:items-center sm:justify-between">
             <span>{loadError}</span>
             <button
               type="button"
@@ -1358,13 +1308,13 @@ export default function FinanceCollectionsPage() {
         ) : null}
 
         {!showAnyWidget ? (
-          <div className="rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-5 text-sm font-semibold text-cyan-900">
+          <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-5 text-sm font-semibold text-cyan-900">
             All widgets are currently hidden. Use `Restore Hidden Widgets` from the main dashboard to show them again.
           </div>
         ) : null}
 
         {showHeaderWidget ? (
-        <div className="relative bg-white/90 rounded-3xl border border-cyan-100 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="relative bg-white rounded-lg border border-cyan-100 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <WidgetCloseGate>
             <button
               type="button"
@@ -1377,13 +1327,13 @@ export default function FinanceCollectionsPage() {
           </WidgetCloseGate>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Finance Section</p>
-            <h1 className="text-2xl font-extrabold text-slate-900 mt-2">Finance Collection</h1>
+            <h1 className="text-slate-900 mt-2 text-xl font-semibold">Finance Collection</h1>
             <p className="text-sm text-slate-600 mt-1">Collections desk with active account tracking and installment monitoring.</p>
           </div>
           <button
             type="button"
             onClick={() => router.push('/dashboard/finance')}
-            className="px-4 py-2 rounded-xl bg-white border border-cyan-200 text-cyan-800 text-sm font-semibold inline-flex items-center gap-2"
+            className="px-4 py-2 rounded-lg bg-white border border-cyan-200 text-cyan-800 text-sm font-semibold inline-flex items-center gap-2"
           >
             <ArrowLeft className="h-4 w-4" />
             Back
@@ -1406,7 +1356,7 @@ export default function FinanceCollectionsPage() {
             {visibleStatsCards.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                 {visibleStatsCards.map((card) => (
-                  <div key={card.key} className={`relative rounded-2xl border ${card.border} bg-white/86 backdrop-blur-xl p-4`}>
+                  <div key={card.key} className={`relative rounded-lg border ${card.border} bg-white p-4`}>
                     <WidgetCloseGate>
                       <button
                         type="button"
@@ -1426,7 +1376,7 @@ export default function FinanceCollectionsPage() {
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-4 text-sm font-medium text-cyan-900">
+              <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-4 text-sm font-medium text-cyan-900">
                 All collection stat widgets are hidden.
               </div>
             )}
@@ -1434,7 +1384,7 @@ export default function FinanceCollectionsPage() {
         ) : null}
 
         {showFiltersWidget ? (
-        <div className="relative bg-white/90 rounded-3xl border border-cyan-100 p-5 space-y-3">
+        <div className="relative bg-white rounded-lg border border-cyan-100 p-5 space-y-3">
           <WidgetCloseGate>
             <button
               type="button"
@@ -1446,7 +1396,7 @@ export default function FinanceCollectionsPage() {
             </button>
           </WidgetCloseGate>
           <div className="flex flex-col md:flex-row gap-3">
-            <div className="flex-1 flex items-center gap-2 rounded-xl border border-cyan-100 bg-cyan-50/50 px-3 py-2">
+            <div className="flex-1 flex items-center gap-2 rounded-lg border border-cyan-100 bg-cyan-50/50 px-3 py-2">
               <Search className="h-4 w-4 text-cyan-700" />
               <input
                 value={searchTerm}
@@ -1459,7 +1409,7 @@ export default function FinanceCollectionsPage() {
             <select
               value={productFilter}
               onChange={(e) => setProductFilter(e.target.value)}
-              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900 md:min-w-[220px]"
+              className="rounded-lg border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900 md:min-w-[220px]"
               aria-label="Filter by product"
             >
               <option value="all">All Products</option>
@@ -1473,7 +1423,7 @@ export default function FinanceCollectionsPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'pending_approval' | 'settled' | 'rejected')}
-              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900 md:min-w-[180px]"
+              className="rounded-lg border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900 md:min-w-[180px]"
               aria-label="Filter by status"
             >
               <option value="all">All Status</option>
@@ -1487,7 +1437,7 @@ export default function FinanceCollectionsPage() {
         ) : null}
 
         {showTableWidget ? (
-        <div className="relative bg-white/90 rounded-3xl border border-cyan-100 p-5">
+        <div className="relative bg-white rounded-lg border border-cyan-100 p-5">
           <WidgetCloseGate>
             <button
               type="button"
@@ -1507,17 +1457,17 @@ export default function FinanceCollectionsPage() {
           </div>
 
           {filteredRows.length === 0 ? (
-            <div className="rounded-2xl border border-cyan-100 bg-cyan-50/35 p-8 text-center">
+            <div className="rounded-lg border border-cyan-100 bg-cyan-50/35 p-8 text-center">
               <HandCoins className="h-10 w-10 text-cyan-700 mx-auto" />
               <p className="mt-3 text-lg font-bold text-slate-900">No collection records found</p>
               <p className="mt-1 text-sm text-slate-600">Adjust your search or filter to view finance collection accounts.</p>
             </div>
           ) : visibleTableColumns.length === 0 ? (
-            <div className="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-4 text-sm font-medium text-cyan-900">
+            <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-4 text-sm font-medium text-cyan-900">
               All collection table columns are hidden.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-cyan-100">
+            <div className="overflow-x-auto rounded-lg border border-cyan-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 <thead className="bg-cyan-50/70 text-slate-700">
                   <tr>
@@ -1638,9 +1588,9 @@ export default function FinanceCollectionsPage() {
       </div>
 
       {detailOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center px-4 py-6">
-          <div className="w-full max-w-5xl h-[88vh] rounded-2xl bg-white border border-cyan-100 shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-cyan-100 bg-gradient-to-r from-cyan-50 to-blue-50 flex items-start justify-between gap-3">
+        <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center px-4 py-6">
+          <div className="w-full max-w-5xl h-[88vh] rounded-lg bg-white border border-cyan-100 shadow-xl overflow-hidden flex flex-col">
+            <div className="px-6 py-4 border-b border-cyan-100 bg-cyan-50 flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Full Finance Record</p>
                 <h3 className="text-xl font-extrabold text-slate-900 mt-1">
@@ -1664,12 +1614,12 @@ export default function FinanceCollectionsPage() {
             <div className="flex-1 overflow-y-auto p-6 bg-slate-50/40 space-y-4">
               {detailLoading && (
                 <div className="h-full min-h-[260px] flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-600"></div>
+                  <InlineSkeleton />
                 </div>
               )}
 
               {!detailLoading && detailError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
                   {detailError}
                 </div>
               )}
@@ -1677,7 +1627,7 @@ export default function FinanceCollectionsPage() {
               {!detailLoading && !detailError && selectedRecord && (
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Customer</p>
                       <p className="mt-2 text-sm font-semibold text-slate-900">{`${selectedRecord.customer?.first_name || ''} ${selectedRecord.customer?.last_name || ''}`.trim() || '-'}</p>
                       <p className="text-xs text-slate-500 mt-1">Customer No: {displayCustomerNo(selectedRecord.customer)}</p>
@@ -1686,7 +1636,7 @@ export default function FinanceCollectionsPage() {
                       <p className="text-xs text-slate-500">Email: {selectedRecord.customer?.email || '-'}</p>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Agreement</p>
                       <p className="mt-2 text-sm font-semibold text-slate-900 capitalize">{selectedRecord.finance_type || '-'}</p>
                       <p className="text-xs text-slate-500 mt-1">Product: {selectedRecord.product_type || '-'}</p>
@@ -1694,7 +1644,7 @@ export default function FinanceCollectionsPage() {
                       <p className="text-xs text-slate-500">Ref: {selectedRecord.asset_reference || '-'}</p>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Timeline</p>
                       <p className="mt-2 text-xs text-slate-500">Start: {formatDate(selectedRecord.start_date)}</p>
                       <p className="text-xs text-slate-500">Created: {formatDate(selectedRecord.created_at)}</p>
@@ -1703,7 +1653,7 @@ export default function FinanceCollectionsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Financial Terms</p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
                       <div><span className="text-slate-500">Asset Value: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.amount)}</span></div>
@@ -1734,7 +1684,7 @@ export default function FinanceCollectionsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Repayment Plan</p>
                     <div className="mb-3 rounded-lg border border-cyan-100 bg-cyan-50/40 px-3 py-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1804,7 +1754,7 @@ export default function FinanceCollectionsPage() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Vehicle Details</p>
                       <div className="space-y-1 text-sm">
                         <p><span className="text-slate-500">Vehicle No: </span><span className="text-slate-900 font-semibold">{selectedRecord.vehicle_details?.vehicle_no || '-'}</span></p>
@@ -1815,7 +1765,7 @@ export default function FinanceCollectionsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Valuation Details</p>
                       <div className="space-y-1 text-sm">
                         <p><span className="text-slate-500">Amount: </span><span className="text-slate-900 font-semibold">{formatAmount(selectedRecord.valuation_details?.valuation_amount)}</span></p>
@@ -1825,7 +1775,7 @@ export default function FinanceCollectionsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Guarantors</p>
                     {Array.isArray(selectedRecord.guarantor_details) && selectedRecord.guarantor_details.length > 0 ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1843,7 +1793,7 @@ export default function FinanceCollectionsPage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Documents</p>
                     {Array.isArray(selectedRecord.documents) && selectedRecord.documents.length > 0 ? (
                       <div className="space-y-2">
@@ -1859,7 +1809,7 @@ export default function FinanceCollectionsPage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-emerald-100 bg-white p-4">
+                  <div className="rounded-lg border border-emerald-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 mb-3">Post Collection</p>
                     {!collectionBlock.allowed ? (
                       <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
@@ -1990,7 +1940,7 @@ export default function FinanceCollectionsPage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Collection History</p>
                     {Array.isArray(selectedRecord.collections) && selectedRecord.collections.length > 0 ? (
                       <div className="overflow-x-auto rounded-lg border border-cyan-100">
@@ -2099,8 +2049,8 @@ export default function FinanceCollectionsPage() {
       />
 
       {uiAlert.open && (
-        <div className="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-cyan-100 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-lg border border-cyan-100 bg-white p-5 shadow-xl">
             <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Notification</p>
             <h4 className="mt-1 text-lg font-extrabold text-slate-900">{uiAlert.title || 'Message'}</h4>
             <p className="mt-2 text-sm text-slate-600">{uiAlert.message}</p>
@@ -2108,7 +2058,7 @@ export default function FinanceCollectionsPage() {
               <button
                 type="button"
                 onClick={() => setUiAlert({ open: false, title: '', message: '' })}
-                className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2.5 text-sm font-bold text-white"
+                className="rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white"
               >
                 OK
               </button>
@@ -2118,8 +2068,8 @@ export default function FinanceCollectionsPage() {
       )}
 
       {uiConfirm.open && (
-        <div className="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-rose-100 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-lg border border-rose-100 bg-white p-5 shadow-xl">
             <p className="text-[11px] font-bold uppercase tracking-wide text-rose-700">Confirmation Required</p>
             <h4 className="mt-1 text-lg font-extrabold text-slate-900">{uiConfirm.title || 'Please confirm'}</h4>
             <p className="mt-2 text-sm text-slate-600">{uiConfirm.message}</p>
@@ -2138,7 +2088,7 @@ export default function FinanceCollectionsPage() {
                     cancelLabel: 'Cancel',
                   });
                 }}
-                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                className="flex-1 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
               >
                 {uiConfirm.cancelLabel || 'Cancel'}
               </button>
@@ -2173,7 +2123,7 @@ export default function FinanceCollectionsPage() {
                     });
                   }
                 }}
-                className="flex-1 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                className="flex-1 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
               >
                 {confirmBusy ? 'Please wait...' : (uiConfirm.confirmLabel || 'Confirm')}
               </button>
@@ -2183,8 +2133,8 @@ export default function FinanceCollectionsPage() {
       )}
 
       {downloadReceiptModal.open && (
-        <div className="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-cyan-100 bg-white p-5 shadow-2xl">
+        <div className="fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-lg border border-cyan-100 bg-white p-5 shadow-xl">
             <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Download Receipt</p>
             <h4 className="mt-1 text-lg font-extrabold text-slate-900">Choose Paper Size</h4>
             <p className="mt-1 text-sm text-slate-600">Receipt file layout will be aligned to selected paper size.</p>
@@ -2199,11 +2149,11 @@ export default function FinanceCollectionsPage() {
                   key={option.id}
                   type="button"
                   onClick={() => setDownloadReceiptModal((prev) => ({ ...prev, paperSize: option.id }))}
-                  className={`rounded-xl border px-3 py-2 text-left transition ${
-                    downloadReceiptModal.paperSize === option.id
-                      ? 'border-cyan-500 bg-cyan-50 ring-1 ring-cyan-200'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
-                  }`}
+                  className={`rounded-lg border px-3 py-2 text-left transition ${
+ downloadReceiptModal.paperSize === option.id
+ ? 'border-cyan-500 bg-cyan-50 ring-1 ring-cyan-200'
+ : 'border-slate-200 bg-white hover:bg-slate-50'
+ }`}
                 >
                   <p className="text-xs font-bold text-slate-900">{option.label}</p>
                 </button>
@@ -2218,14 +2168,14 @@ export default function FinanceCollectionsPage() {
                   downloadCollectionReceipt(downloadReceiptModal.item, downloadReceiptModal.paperSize);
                   setDownloadReceiptModal({ open: false, item: null, paperSize: 'thermal-80' });
                 }}
-                className="flex-1 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2.5 text-sm font-bold text-white"
+                className="flex-1 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white"
               >
                 Download
               </button>
               <button
                 type="button"
                 onClick={() => setDownloadReceiptModal({ open: false, item: null, paperSize: 'thermal-80' })}
-                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50"
+                className="flex-1 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50"
               >
                 Cancel
               </button>

@@ -457,20 +457,20 @@ export default function MicrofinanceChargesReportPage() {
 
   if (!token || loading || loadingWidgets) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-sky-50 via-cyan-50 to-blue-50 flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="h-12 w-12 animate-spin rounded-full border-4 border-cyan-100 border-t-cyan-600" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-cyan-50 to-blue-50 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="max-w-none mx-auto space-y-6">
-        <div className="bg-white/80 backdrop-blur rounded-2xl border border-cyan-100 shadow-sm p-5 sm:p-6">
+        <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-5 sm:p-6">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-cyan-700">Microfinance Reports</p>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Charges Report</h1>
+              <h1 className="text-slate-900 text-xl font-semibold">Charges Report</h1>
               <p className="mt-1 text-sm text-slate-600">
                 Detailed breakdown of document, stamp, and insurance charges by loan and officer.
               </p>
@@ -500,7 +500,7 @@ export default function MicrofinanceChargesReportPage() {
           </div>
         </div>
 
-        <div className="bg-white/80 backdrop-blur rounded-2xl border border-cyan-100 shadow-sm p-5 sm:p-6">
+        <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-5 sm:p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3">
             <div>
               <label className="text-xs font-semibold text-slate-600">From Date</label>
@@ -577,12 +577,12 @@ export default function MicrofinanceChargesReportPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
           {visibleSummaryCards.map((card) => (
-            <div key={card.key} className="relative rounded-xl border border-cyan-100 bg-white p-4">
+            <div key={card.key} className="relative rounded-lg border border-cyan-100 bg-white p-4">
               <WidgetCloseGate>
 <button
                 type="button"
                 onClick={() => void hideWidget(card.key)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label={`Hide ${card.label} card`}
               >
                 ×
@@ -596,12 +596,12 @@ export default function MicrofinanceChargesReportPage() {
           ))}
         </div>
         {visibleSummaryCards.length === 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
             All summary cards are hidden. Restore from dashboard with admin approval.
           </div>
         )}
 
-        <div className="rounded-2xl border border-cyan-100 bg-white p-5">
+        <div className="rounded-lg border border-cyan-100 bg-white p-5">
           <h2 className="text-base font-bold text-slate-900">Charges Composition Preview</h2>
           <p className="mt-1 text-xs text-slate-500">Visual split of document, stamp, and insurance charges for current filters.</p>
 
@@ -638,7 +638,7 @@ export default function MicrofinanceChargesReportPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-3">
+            <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Top Officers by Charges</p>
               <div className="mt-2 space-y-2 text-sm">
                 {chargePreview.topOfficers.length === 0 ? (
@@ -656,7 +656,7 @@ export default function MicrofinanceChargesReportPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-cyan-100 bg-white">
+        <div className="overflow-x-auto rounded-lg border border-cyan-100 bg-white">
           <table className="min-w-full text-sm">
             <thead className="bg-cyan-50 text-slate-700">
               <tr>
@@ -692,7 +692,7 @@ export default function MicrofinanceChargesReportPage() {
         </div>
 
         {filteredRows.length > 0 && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-cyan-100 bg-white px-4 py-3 text-sm text-slate-600">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-cyan-100 bg-white px-4 py-3 text-sm text-slate-600">
             <p>
               Showing {pageStart}-{pageEnd} of {filteredRows.length}
             </p>
@@ -730,7 +730,7 @@ export default function MicrofinanceChargesReportPage() {
         )}
 
         {!loading && filteredRows.length === 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             No charge records found for the selected filters.
           </div>
         )}

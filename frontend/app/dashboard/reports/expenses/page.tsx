@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -363,22 +364,16 @@ export default function ExpensesReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-violet-300 blur-3xl" />
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-purple-300 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-indigo-300 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <div className="rounded-3xl border border-violet-100 bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 p-6 text-white shadow-lg">
+        <div className="rounded-xl border border-violet-100 bg-violet-700 p-6 text-white shadow-lg">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-violet-100">Accounting</p>
@@ -436,40 +431,40 @@ export default function ExpensesReportPage() {
               label: 'Total Expenses',
               value: amount(totalAmount),
               icon: TrendingDown,
-              accent: 'from-rose-500 to-red-600',
+              accent: 'bg-rose-500',
               valueClass: 'text-rose-700',
             },
             {
               label: 'Expense Count',
               value: String(totalCount),
               icon: Wallet,
-              accent: 'from-violet-500 to-purple-600',
+              accent: 'bg-violet-500',
               valueClass: 'text-black',
             },
             {
               label: 'Categories Used',
               value: String(categoryBreakdown.length),
               icon: Building2,
-              accent: 'from-cyan-500 to-blue-600',
+              accent: 'bg-cyan-500',
               valueClass: 'text-cyan-700',
             },
             {
               label: 'Average Expense',
               value: totalCount > 0 ? amount(totalAmount / totalCount) : amount(0),
               icon: Wallet,
-              accent: 'from-amber-500 to-orange-600',
+              accent: 'bg-amber-500',
               valueClass: 'text-amber-700',
             },
           ].map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.label} className="rounded-2xl border border-violet-100 bg-white/90 p-3.5 shadow-sm chart-animate-panel">
+              <div key={item.label} className="rounded-2xl border border-violet-100 bg-white p-3.5 shadow-sm chart-animate-panel">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{item.label}</p>
                     <p className={`mt-1 text-sm font-bold truncate tabular-nums leading-snug ${item.valueClass}`}>{item.value}</p>
                   </div>
-                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${item.accent} text-white chart-animate-icon`}>
+                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg r ${item.accent} text-white chart-animate-icon`}>
                     <Icon className="h-3.5 w-3.5" />
                   </div>
                 </div>
@@ -478,7 +473,7 @@ export default function ExpensesReportPage() {
           })}
         </div>
 
-        <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm space-y-4">
+        <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-violet-700" />
@@ -488,7 +483,7 @@ export default function ExpensesReportPage() {
               <button
                 type="button"
                 onClick={applyFilters}
-                className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2 text-xs font-bold text-white hover:opacity-95"
+                className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:opacity-95"
               >
                 Apply Filters
               </button>
@@ -566,7 +561,7 @@ export default function ExpensesReportPage() {
           />
         ) : null}
 
-        <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm chart-animate-panel">
+        <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm chart-animate-panel">
           <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
             <div>
               <h2 className="text-lg font-bold text-black">Expense Records</h2>
@@ -579,7 +574,7 @@ export default function ExpensesReportPage() {
 
           {loading ? (
             <div className="py-12 flex justify-center">
-              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-violet-600" />
+              <InlineSkeleton />
             </div>
           ) : !selectedCompanyId ? (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-8 text-center">

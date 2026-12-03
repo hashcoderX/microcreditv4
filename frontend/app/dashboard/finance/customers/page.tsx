@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -527,88 +529,36 @@ export default function FinanceCustomersPage() {
 
   if (!token || loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-3 sm:p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-3 sm:p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-5">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                  <span className="text-sm font-bold text-white">DOF</span>
-                </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
+        <ModuleTopBar
+          title="Finance customers"
+          onBack={() => router.push('/dashboard/finance')}
+          backLabel="Back to Finance"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/finance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Finance
-              </button>
-
-              <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                <div className="leading-tight">
-                  <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
-
-        <div className="bg-white/90 rounded-2xl sm:rounded-3xl border border-cyan-100 p-4 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4">
+        <div className="bg-white rounded-lg sm:rounded-lg border border-cyan-100 p-4 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Finance Section</p>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 sm:mt-2">Finance Customer Handling</h1>
+            <h1 className="text-slate-900 mt-1 sm:mt-2 text-xl font-semibold">Finance Customer Handling</h1>
             <p className="text-sm text-slate-600 mt-1">Loaded customer profile view with linked finance records and exposure details.</p>
           </div>
           <button
             type="button"
             onClick={() => router.push('/dashboard/finance')}
-            className="self-start md:self-auto px-4 py-2 rounded-xl bg-white border border-cyan-200 text-cyan-800 text-sm font-semibold inline-flex items-center gap-2"
+            className="self-start md:self-auto px-4 py-2 rounded-lg bg-white border border-cyan-200 text-cyan-800 text-sm font-semibold inline-flex items-center gap-2"
           >
             <ArrowLeft className="h-4 w-4" />
             Back
@@ -617,22 +567,22 @@ export default function FinanceCustomersPage() {
 
         {/* Phone: customers + records side by side, exposure full width. Tablet and up: 3 in a row. */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-3 sm:p-4">
+          <div className="rounded-lg border border-cyan-100 bg-white p-3 sm:p-4">
             <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-cyan-700">Customers</p>
             <p className="mt-1 sm:mt-2 text-xl sm:text-2xl font-extrabold text-slate-900">{totalCustomers}</p>
           </div>
-          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-3 sm:p-4">
+          <div className="rounded-lg border border-cyan-100 bg-white p-3 sm:p-4">
             <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-cyan-700">Finance Records</p>
             <p className="mt-1 sm:mt-2 text-xl sm:text-2xl font-extrabold text-slate-900">{totalRecords}</p>
           </div>
-          <div className="col-span-2 sm:col-span-1 rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-3 sm:p-4">
+          <div className="col-span-2 sm:col-span-1 rounded-lg border border-cyan-100 bg-white p-3 sm:p-4">
             <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-cyan-700">Total Exposure</p>
             <p className="mt-1 sm:mt-2 text-xl sm:text-2xl font-extrabold text-slate-900 break-words tabular-nums">{formatAmount(totalExposure)}</p>
           </div>
         </div>
 
-        <div className="bg-white/90 rounded-2xl sm:rounded-3xl border border-cyan-100 p-3 sm:p-5">
-          <div className="flex items-center gap-2 rounded-xl border border-cyan-100 bg-cyan-50/50 px-3 py-2">
+        <div className="bg-white rounded-lg sm:rounded-lg border border-cyan-100 p-3 sm:p-5">
+          <div className="flex items-center gap-2 rounded-lg border border-cyan-100 bg-cyan-50/50 px-3 py-2">
             <Search className="h-4 w-4 text-cyan-700" />
             <input
               value={searchTerm}
@@ -672,18 +622,18 @@ export default function FinanceCustomersPage() {
 
         <div className="space-y-4">
           {filteredGroups.length === 0 ? (
-            <div className="bg-white/90 rounded-3xl border border-cyan-100 p-8 text-center">
+            <div className="bg-white rounded-lg border border-cyan-100 p-8 text-center">
               <UserCog className="h-10 w-10 text-cyan-700 mx-auto" />
               <p className="mt-3 text-lg font-bold text-slate-900">No finance customer details found</p>
               <p className="mt-1 text-sm text-slate-600">Try a different search term or create finance records first.</p>
             </div>
           ) : (
             pagedCustomerGroups.map((group) => (
-              <div key={group.customerId} className="bg-white/90 rounded-2xl sm:rounded-3xl border border-cyan-100 p-3 sm:p-5 space-y-3 sm:space-y-4">
+              <div key={group.customerId} className="bg-white rounded-lg sm:rounded-lg border border-cyan-100 p-3 sm:p-5 space-y-3 sm:space-y-4">
                 <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700 break-all">{group.customerCode}</p>
-                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1 break-words">{group.name}</h2>
+                    <h2 className="text-base sm:text-lg font-semibold text-slate-900 mt-1 break-words">{group.name}</h2>
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                       <span>NIC: <span className="font-semibold text-slate-800">{group.nic}</span></span>
                       <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{group.phone}</span>
@@ -694,15 +644,15 @@ export default function FinanceCustomersPage() {
 
                   {/* Full width on phones (no fixed minimum width, which overflowed small screens). */}
                   <div className="grid w-full grid-cols-3 gap-2 md:w-auto md:min-w-[280px] md:shrink-0">
-                    <div className="rounded-xl border border-cyan-100 bg-cyan-50/50 px-2 sm:px-3 py-2 text-center">
+                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/50 px-2 sm:px-3 py-2 text-center">
                       <p className="text-[10px] uppercase font-bold tracking-wide text-cyan-700">Exposure</p>
                       <p className="text-xs sm:text-sm font-bold text-slate-900 break-words tabular-nums">{formatAmount(group.totalFinanced)}</p>
                     </div>
-                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 px-2 sm:px-3 py-2 text-center">
+                    <div className="rounded-lg border border-emerald-100 bg-emerald-50/50 px-2 sm:px-3 py-2 text-center">
                       <p className="text-[10px] uppercase font-bold tracking-wide text-emerald-700">Active</p>
                       <p className="text-sm font-bold text-slate-900">{group.activeCount}</p>
                     </div>
-                    <div className="rounded-xl border border-amber-100 bg-amber-50/50 px-2 sm:px-3 py-2 text-center">
+                    <div className="rounded-lg border border-amber-100 bg-amber-50/50 px-2 sm:px-3 py-2 text-center">
                       <p className="text-[10px] uppercase font-bold tracking-wide text-amber-700">Pending</p>
                       <p className="text-sm font-bold text-slate-900">{group.pendingCount}</p>
                     </div>
@@ -716,7 +666,7 @@ export default function FinanceCustomersPage() {
                   const pagedRecords = group.records.slice(startIndex, startIndex + RECORDS_PER_PAGE);
 
                   return (
-                <div className="overflow-hidden rounded-xl border border-cyan-100">
+                <div className="overflow-hidden rounded-lg border border-cyan-100">
                   {/* Tablet / desktop: table. The customer columns repeat the card header, so they show on wide screens only. */}
                   <div className="hidden md:block overflow-x-auto">
                   <table className="min-w-full text-sm text-left text-slate-700 bg-white">
@@ -878,9 +828,9 @@ export default function FinanceCustomersPage() {
 
       {detailOpen && (
         // Phone: full screen. Tablet and up: centred window.
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-stretch sm:items-center justify-center p-0 sm:px-4 sm:py-6">
-          <div className="w-full max-w-5xl h-full sm:h-[88vh] rounded-none sm:rounded-2xl bg-white border border-cyan-100 shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-cyan-100 bg-gradient-to-r from-cyan-50 to-blue-50 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-stretch sm:items-center justify-center p-0 sm:px-4 sm:py-6">
+          <div className="w-full max-w-5xl h-full sm:h-[88vh] rounded-none sm:rounded-lg bg-white border border-cyan-100 shadow-xl overflow-hidden flex flex-col">
+            <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-cyan-100 bg-cyan-50 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Full Finance Record</p>
                 <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
@@ -919,12 +869,12 @@ export default function FinanceCustomersPage() {
             <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-50/40 space-y-4">
               {detailLoading && (
                 <div className="h-full min-h-[260px] flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-600"></div>
+                  <InlineSkeleton />
                 </div>
               )}
 
               {!detailLoading && detailError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
                   {detailError}
                 </div>
               )}
@@ -937,10 +887,10 @@ export default function FinanceCustomersPage() {
 
                     return (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                        <div className="rounded-lg border border-cyan-100 bg-white p-4">
                           <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Customer Photo</p>
                           {customerPhotoUrl ? (
-                            <div className="overflow-hidden rounded-xl border border-cyan-100 bg-cyan-50/40">
+                            <div className="overflow-hidden rounded-lg border border-cyan-100 bg-cyan-50/40">
                               <Image
                                 src={customerPhotoUrl}
                                 alt="Customer photo"
@@ -955,10 +905,10 @@ export default function FinanceCustomersPage() {
                           )}
                         </div>
 
-                        <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                        <div className="rounded-lg border border-cyan-100 bg-white p-4">
                           <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Customer Signature</p>
                           {customerSignatureUrl ? (
-                            <div className="overflow-hidden rounded-xl border border-cyan-100 bg-cyan-50/40">
+                            <div className="overflow-hidden rounded-lg border border-cyan-100 bg-cyan-50/40">
                               <Image
                                 src={customerSignatureUrl}
                                 alt="Customer signature"
@@ -987,7 +937,7 @@ export default function FinanceCustomersPage() {
                     const eventRows = Array.isArray(selectedRecord.workflowEvents) ? selectedRecord.workflowEvents : [];
 
                     return (
-                      <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                      <div className="rounded-lg border border-cyan-100 bg-white p-4">
                         <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Approval Workflow</p>
 
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm mb-4">
@@ -1080,7 +1030,7 @@ export default function FinanceCustomersPage() {
                   })()}
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Customer</p>
                       <p className="mt-2 text-sm font-semibold text-slate-900">{`${selectedRecord.customer?.first_name || ''} ${selectedRecord.customer?.last_name || ''}`.trim() || '-'}</p>
                       <p className="text-xs text-slate-500 mt-1">{selectedRecord.customer?.customer_code || '-'}</p>
@@ -1088,14 +1038,14 @@ export default function FinanceCustomersPage() {
                       <p className="text-xs text-slate-500">Phone: {selectedRecord.customer?.phone || '-'}</p>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Agreement</p>
                       <p className="mt-2 text-sm font-semibold text-slate-900 capitalize">{selectedRecord.finance_type || '-'}</p>
                       <p className="text-xs text-slate-500 mt-1">Product: {selectedRecord.product_type || '-'}</p>
                       <p className="text-xs text-slate-500">Status: {selectedRecord.status || '-'}</p>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Timeline</p>
                       <p className="mt-2 text-xs text-slate-500">Start: {formatDate(selectedRecord.start_date)}</p>
                       <p className="text-xs text-slate-500">Created: {formatDate(selectedRecord.created_at)}</p>
@@ -1103,7 +1053,7 @@ export default function FinanceCustomersPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Financial Terms</p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
                       <div><span className="text-slate-500">Asset Value: </span><span className="font-semibold text-slate-900">{formatAmount(selectedRecord.amount)}</span></div>
@@ -1117,7 +1067,7 @@ export default function FinanceCustomersPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/35 p-4">
+                  <div className="rounded-lg border border-indigo-100 bg-indigo-50/35 p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700 mb-3">Issue Charges</p>
 
                     {(() => {
@@ -1141,7 +1091,7 @@ export default function FinanceCustomersPage() {
                     })()}
                   </div>
 
-                  <div className="rounded-xl border border-violet-100 bg-violet-50/35 p-4">
+                  <div className="rounded-lg border border-violet-100 bg-violet-50/35 p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-violet-700 mb-3">Extra Charges Preview</p>
 
                     {detailExtraChargesLoading ? (
@@ -1198,7 +1148,7 @@ export default function FinanceCustomersPage() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Vehicle Details</p>
                       <div className="space-y-1 text-sm">
                         <p><span className="text-slate-500">Vehicle No: </span><span className="text-slate-900 font-semibold">{selectedRecord.vehicle_details?.vehicle_no || '-'}</span></p>
@@ -1209,7 +1159,7 @@ export default function FinanceCustomersPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Valuation Details</p>
                       <div className="space-y-1 text-sm">
                         <p><span className="text-slate-500">Amount: </span><span className="text-slate-900 font-semibold">{formatAmount(selectedRecord.valuation_details?.valuation_amount)}</span></p>
@@ -1219,7 +1169,7 @@ export default function FinanceCustomersPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Guarantors</p>
                     {Array.isArray(selectedRecord.guarantor_details) && selectedRecord.guarantor_details.length > 0 ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1237,7 +1187,7 @@ export default function FinanceCustomersPage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Documents</p>
                     {Array.isArray(selectedRecord.documents) && selectedRecord.documents.length > 0 ? (
                       <div className="space-y-2">

@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -213,11 +214,11 @@ export default function ReportsHubPage() {
         title: 'Accounting Related Reports',
         shortTitle: 'Accounting',
         icon: BookOpen,
-        gradient: 'from-violet-500 to-purple-600',
-        bg: 'from-violet-50 to-purple-50',
+        gradient: 'bg-violet-500',
+        bg: 'bg-violet-50',
         border: 'border-violet-100',
         badge: 'bg-violet-50 text-violet-800 border-violet-200',
-        iconBg: 'from-violet-500 to-purple-600',
+        iconBg: 'bg-violet-500',
         reports: [
           {
             title: 'Trial Balance',
@@ -291,11 +292,11 @@ export default function ReportsHubPage() {
         title: 'Loan Portfolio Reports',
         shortTitle: 'Loans',
         icon: LineChart,
-        gradient: 'from-fuchsia-500 to-pink-600',
-        bg: 'from-fuchsia-50 to-pink-50',
+        gradient: 'bg-fuchsia-500',
+        bg: 'bg-fuchsia-50',
         border: 'border-fuchsia-100',
         badge: 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200',
-        iconBg: 'from-fuchsia-500 to-pink-600',
+        iconBg: 'bg-fuchsia-500',
         reports: [
           {
             title: 'Loan Receivable Report',
@@ -324,11 +325,11 @@ export default function ReportsHubPage() {
         title: 'Management Reports',
         shortTitle: 'Management',
         icon: Briefcase,
-        gradient: 'from-slate-600 to-zinc-700',
-        bg: 'from-slate-50 to-zinc-50',
+        gradient: 'bg-slate-600',
+        bg: 'bg-slate-50',
         border: 'border-slate-200',
         badge: 'bg-slate-50 text-slate-800 border-slate-200',
-        iconBg: 'from-slate-600 to-zinc-700',
+        iconBg: 'bg-slate-600',
         reports: [
           {
             title: 'Overall Credit Summary',
@@ -367,11 +368,11 @@ export default function ReportsHubPage() {
         title: 'Micro Finance Related Reports',
         shortTitle: 'Micro Finance',
         icon: Landmark,
-        gradient: 'from-cyan-500 to-blue-600',
-        bg: 'from-cyan-50 to-blue-50',
+        gradient: 'bg-cyan-500',
+        bg: 'bg-cyan-50',
         border: 'border-cyan-100',
         badge: 'bg-cyan-50 text-cyan-800 border-cyan-200',
-        iconBg: 'from-cyan-500 to-blue-600',
+        iconBg: 'bg-cyan-500',
         reports: [
           {
             title: 'Collection Report',
@@ -425,11 +426,11 @@ export default function ReportsHubPage() {
         title: 'Mortgage Management Related Reports',
         shortTitle: 'Mortgage',
         icon: Home,
-        gradient: 'from-indigo-500 to-violet-600',
-        bg: 'from-indigo-50 to-violet-50',
+        gradient: 'bg-indigo-500',
+        bg: 'bg-indigo-50',
         border: 'border-indigo-100',
         badge: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-        iconBg: 'from-indigo-500 to-violet-600',
+        iconBg: 'bg-indigo-500',
         reports: [
           {
             title: 'Mortgage Collection Report',
@@ -458,11 +459,11 @@ export default function ReportsHubPage() {
         title: 'Savings and Deposit Related Reports',
         shortTitle: 'Savings',
         icon: PiggyBank,
-        gradient: 'from-amber-500 to-orange-600',
-        bg: 'from-amber-50 to-orange-50',
+        gradient: 'bg-amber-500',
+        bg: 'bg-amber-50',
         border: 'border-amber-100',
         badge: 'bg-amber-50 text-amber-800 border-amber-200',
-        iconBg: 'from-amber-500 to-orange-600',
+        iconBg: 'bg-amber-500',
         reports: [
           {
             title: 'Savings Ledger Report',
@@ -491,11 +492,11 @@ export default function ReportsHubPage() {
         title: 'Finance Management Related Reports',
         shortTitle: 'Finance',
         icon: TrendingUp,
-        gradient: 'from-emerald-500 to-teal-600',
-        bg: 'from-emerald-50 to-teal-50',
+        gradient: 'bg-emerald-500',
+        bg: 'bg-emerald-50',
         border: 'border-emerald-100',
         badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-        iconBg: 'from-emerald-500 to-teal-600',
+        iconBg: 'bg-emerald-500',
         reports: [
           {
             title: 'Finance Collection Report',
@@ -514,11 +515,11 @@ export default function ReportsHubPage() {
         title: 'Communication Related Reports',
         shortTitle: 'Communication',
         icon: MessageSquare,
-        gradient: 'from-sky-500 to-cyan-600',
-        bg: 'from-sky-50 to-cyan-50',
+        gradient: 'bg-sky-500',
+        bg: 'bg-sky-50',
         border: 'border-sky-100',
         badge: 'bg-sky-50 text-sky-800 border-sky-200',
-        iconBg: 'from-sky-500 to-cyan-600',
+        iconBg: 'bg-sky-500',
         reports: [
           {
             title: 'SMS Sending Records',
@@ -532,11 +533,11 @@ export default function ReportsHubPage() {
         title: 'Branch Management Related Reports',
         shortTitle: 'Branch',
         icon: Building2,
-        gradient: 'from-rose-500 to-red-600',
-        bg: 'from-rose-50 to-red-50',
+        gradient: 'bg-rose-500',
+        bg: 'bg-rose-50',
         border: 'border-rose-100',
         badge: 'bg-rose-50 text-rose-800 border-rose-200',
-        iconBg: 'from-rose-500 to-red-600',
+        iconBg: 'bg-rose-500',
         reports: [
           {
             title: 'Branch Performance Report',
@@ -629,29 +630,23 @@ export default function ReportsHubPage() {
 
   if (!token || loadingWidgets) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-cyan-50 via-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-cyan-50 via-blue-50 to-indigo-100 relative overflow-hidden p-6">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-10 h-72 w-72 rounded-full bg-cyan-300 blur-3xl" />
-        <div className="absolute top-24 right-8 h-80 w-80 rounded-full bg-blue-300 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-indigo-300 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden p-6">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
+        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white p-3 shadow-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
+                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-cyan-700">
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
+                <h1 className="max-w-[220px] truncate text-base font-bold text-slate-900 sm:max-w-none sm:text-xl">
                   <CompanyNameText />
                 </h1>
               </div>
@@ -684,7 +679,7 @@ export default function ReportsHubPage() {
                 </span>
               </button>
 
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
+              <div className="hidden items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left sm:flex">
                 <div className="leading-tight">
                   <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
                   <p className="truncate text-[11px] text-slate-500">{roleName}</p>
@@ -694,7 +689,7 @@ export default function ReportsHubPage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
+                className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
               >
                 Logout
               </button>
@@ -703,7 +698,7 @@ export default function ReportsHubPage() {
         </nav>
 
         {!hiddenWidgetKeys.has(`${widgetPrefix}hero`) && (
-        <div className="relative rounded-3xl border border-cyan-100 bg-gradient-to-r from-cyan-700 via-blue-700 to-indigo-700 p-6 text-white shadow-lg">
+        <div className="relative rounded-xl border border-cyan-100 bg-cyan-700 p-6 text-white shadow-lg">
           <WidgetCloseGate>
             <button
               type="button"
@@ -751,40 +746,40 @@ export default function ReportsHubPage() {
               label: 'Domains',
               value: String(hubStats.categories),
               icon: LayoutGrid,
-              accent: 'from-cyan-500 to-blue-600',
+              accent: 'bg-cyan-500',
               valueClass: 'text-cyan-700',
             },
             {
               label: 'Total Reports',
               value: String(hubStats.totalReports),
               icon: FileText,
-              accent: 'from-indigo-500 to-violet-600',
+              accent: 'bg-indigo-500',
               valueClass: 'text-indigo-700',
             },
             {
               label: 'Available Now',
               value: String(hubStats.available),
               icon: BarChart3,
-              accent: 'from-emerald-500 to-teal-600',
+              accent: 'bg-emerald-500',
               valueClass: 'text-emerald-700',
             },
             {
               label: 'Coming Soon',
               value: String(hubStats.comingSoon),
               icon: Clock3,
-              accent: 'from-amber-500 to-orange-600',
+              accent: 'bg-amber-500',
               valueClass: 'text-amber-700',
             },
           ].map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.label} className="rounded-2xl border border-white/80 bg-white/90 p-3.5 shadow-sm">
+              <div key={item.label} className="rounded-2xl border border-white/80 bg-white p-3.5 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{item.label}</p>
                     <p className={`mt-1 text-sm font-bold truncate tabular-nums leading-snug ${item.valueClass}`}>{item.value}</p>
                   </div>
-                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${item.accent} text-white`}>
+                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg r ${item.accent} text-white`}>
                     <Icon className="h-3.5 w-3.5" />
                   </div>
                 </div>
@@ -795,7 +790,7 @@ export default function ReportsHubPage() {
         )}
 
         {!hiddenWidgetKeys.has(`${widgetPrefix}filters`) && (
-        <div className="relative rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm space-y-4">
+        <div className="relative rounded-xl border border-white/80 bg-white p-5 shadow-sm space-y-4">
           <WidgetCloseGate>
             <button
               type="button"
@@ -845,7 +840,7 @@ export default function ReportsHubPage() {
         )}
 
         {filteredCategories.length === 0 ? (
-          <div className="rounded-3xl border border-amber-200 bg-amber-50 px-6 py-10 text-center">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-6 py-10 text-center">
             <p className="text-sm font-semibold text-amber-900">No reports match your search</p>
             <p className="text-xs text-amber-800 mt-1">Try a different keyword or clear the domain filter.</p>
             <button
@@ -860,7 +855,7 @@ export default function ReportsHubPage() {
             </button>
           </div>
         ) : visibleFilteredCategories.length === 0 ? (
-          <div className="rounded-3xl border border-slate-200 bg-white/90 px-6 py-10 text-center">
+          <div className="rounded-xl border border-slate-200 bg-white px-6 py-10 text-center">
             <p className="text-sm font-semibold text-slate-900">All report category widgets are hidden.</p>
             <p className="text-xs text-slate-500 mt-1">Use restore hidden widgets from dashboard settings if needed.</p>
           </div>
@@ -872,7 +867,7 @@ export default function ReportsHubPage() {
               return (
                 <div
                   key={category.key}
-                  className={`group relative overflow-hidden rounded-3xl border ${category.border} bg-white/90 shadow-sm`}
+                  className={`group relative overflow-hidden rounded-xl border ${category.border} bg-white shadow-sm`}
                 >
                   <WidgetCloseGate>
                     <button
@@ -884,13 +879,13 @@ export default function ReportsHubPage() {
                       ×
                     </button>
                   </WidgetCloseGate>
-                  <div className={`absolute inset-0 bg-gradient-to-br ${category.bg} opacity-50`} />
+                  <div className={`absolute inset-0 r ${category.bg} opacity-50`} />
 
                   <div className="relative p-5">
                     <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-center gap-3">
                         <div
-                          className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${category.iconBg} text-white shadow-md`}
+                          className={`flex h-11 w-11 items-center justify-center rounded-xl r ${category.iconBg} text-white shadow-md`}
                         >
                           <CategoryIcon className="h-5 w-5" />
                         </div>
@@ -928,7 +923,7 @@ export default function ReportsHubPage() {
                               <button
                                 type="button"
                                 onClick={() => openReport(report.path as string)}
-                                className="w-full rounded-xl border border-white/80 bg-white/90 p-3 text-left transition hover:border-cyan-200 hover:bg-cyan-50/60 hover:shadow-sm group/item"
+                                className="w-full rounded-xl border border-white/80 bg-white p-3 text-left transition hover:border-cyan-200 hover:bg-cyan-50/60 hover:shadow-sm group/item"
                               >
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="flex items-start gap-3 min-w-0">
@@ -959,7 +954,7 @@ export default function ReportsHubPage() {
                                 ×
                               </button>
                             </WidgetCloseGate>
-                            <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-3">
+                            <div className="rounded-xl border border-dashed border-slate-200 bg-white p-3">
                               <div className="flex items-start justify-between gap-3">
                                 <div className="flex items-start gap-3 min-w-0">
                                   <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">

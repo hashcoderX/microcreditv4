@@ -7,6 +7,73 @@ import Link from 'next/link';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { useWidgetsFixed, WidgetCloseGate } from '@/lib/useWidgetsFixed';
+import {
+  BadgeCheck,
+  Banknote,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Bot,
+  Building2,
+  ChevronRight,
+  ClipboardCheck,
+  Coins,
+  FolderOpen,
+  HandCoins,
+  PenLine,
+  PhoneCall,
+  PhoneForwarded,
+  Shield,
+  ShieldCheck,
+  ShieldPlus,
+  UserCheck,
+  LayoutGrid,
+  Landmark,
+  LogOut,
+  Network,
+  PiggyBank,
+  Settings as SettingsIcon,
+  UserRound,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+
+// Plain icon + one-line description for each dashboard module card (keyed by widget key).
+const DASHBOARD_MODULE_META: Record<string, { icon: LucideIcon; title: string; description: string }> = {
+  module_credit: { icon: HandCoins, title: 'Credit', description: 'Microfinance, finance / leasing, mortgages and loans.' },
+  module_office_collection_center: { icon: Landmark, title: 'Office Collection Center', description: 'Take customer payments at the office counter.' },
+  module_hrm: { icon: Users, title: 'HRM', description: 'Employees, attendance, leave and payroll.' },
+  module_savings_deposits: { icon: PiggyBank, title: 'Savings & Deposits', description: 'Savings and investment accounts, deposits and withdrawals.' },
+  module_customer: { icon: UserRound, title: 'Customers', description: 'Find, register and update customer profiles.' },
+  module_branch_management: { icon: Network, title: 'Branches', description: 'Branch details, staff and branch performance.' },
+  module_accounting: { icon: BookOpen, title: 'Accounting', description: 'Accounts, expenses, refunds and ledgers.' },
+  module_reports: { icon: BarChart3, title: 'Reports', description: 'Collection, portfolio and financial reports.' },
+};
+
+// Line icon for each Action Center approval step (keyed by step key).
+const ACTION_CENTER_STEP_ICONS: Record<string, LucideIcon> = {
+  step_1: ClipboardCheck, // CRO check
+  step_2: PhoneCall, // Call confirmation
+  step_3: UserCheck, // BM approval
+  step_4: Building2, // Head office approval
+  step_5: Coins, // Cash allocation
+  step_6: HandCoins, // Cash request
+  step_7: Banknote, // Cash withdrawal
+  step_8: PhoneForwarded, // Second call confirmation
+  step_9: PenLine, // Loan signature check
+  step_10: FolderOpen, // Document filing
+  step_11: ShieldCheck, // Insurance request
+  step_12: Shield, // Branch insurance request
+  step_13: ShieldPlus, // Head office insurance request
+  step_14: BadgeCheck, // Grant
+};
+
+const DASHBOARD_SETTING_ICONS: Record<string, LucideIcon> = {
+  setting_notifications: Bell,
+  setting_ai_assistant: Bot,
+  setting_company_settings: SettingsIcon,
+};
 
 type AuthPermission = {
   id: number;
@@ -1677,14 +1744,6 @@ export default function Dashboard() {
     },
   ];
 
-  const notificationStepBadgeTones = [
-    'bg-lime-200 text-lime-800',
-    'bg-slate-200 text-slate-700',
-    'bg-red-200 text-red-700',
-    'bg-amber-200 text-amber-800',
-    'bg-blue-200 text-blue-800',
-  ];
-
   const visibleActionCenterSteps = notificationWorkflowSteps.filter(
     (step) => !hiddenWidgetKeys.has(`action_center_step_${step.key}`)
   );
@@ -1703,82 +1762,91 @@ export default function Dashboard() {
     return uniqueKeys.reduce((sum, key) => sum + Number(notificationTypeCounts[key] || 0), 0);
   };
 
+  // Skeleton while the user's access is loaded: grey blocks in the shape of the real page.
   if (!token || loadingPrivileges) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-red-50 via-pink-50 to-purple-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
+      <div className="min-h-screen bg-slate-50" aria-busy="true" aria-label="Loading dashboard">
+        <div className="border-b border-slate-200 bg-white px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 animate-pulse rounded-md bg-slate-200" />
+              <div className="h-4 w-48 animate-pulse rounded bg-slate-200" />
+            </div>
+            <div className="hidden gap-2 sm:flex">
+              <div className="h-8 w-28 animate-pulse rounded-md bg-slate-200" />
+              <div className="h-8 w-32 animate-pulse rounded-md bg-slate-200" />
+              <div className="h-8 w-20 animate-pulse rounded-md bg-slate-200" />
+            </div>
+          </div>
+        </div>
+        <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mb-6 rounded-lg border border-slate-200 bg-white p-4">
+            <div className="h-3 w-28 animate-pulse rounded bg-slate-200" />
+            <div className="mt-4 flex gap-3 overflow-hidden">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <div key={i} className="shrink-0">
+                  <div className="h-12 w-12 animate-pulse rounded-lg bg-slate-200" />
+                  <div className="mt-2 h-2 w-12 animate-pulse rounded bg-slate-200" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="rounded-lg border border-slate-200 bg-white p-5">
+                <div className="h-10 w-10 animate-pulse rounded-md bg-slate-200" />
+                <div className="mt-4 h-4 w-2/3 animate-pulse rounded bg-slate-200" />
+                <div className="mt-2 h-3 w-full animate-pulse rounded bg-slate-100" />
+                <div className="mt-1.5 h-3 w-4/5 animate-pulse rounded bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50 via-pink-50 to-purple-50 relative overflow-hidden">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-30">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-red-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-pink-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-purple-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
+  const internetDotClass =
+    internetStatus.quality === 'offline'
+      ? 'bg-slate-400'
+      : internetStatus.quality === 'low'
+        ? 'bg-red-500'
+        : internetStatus.quality === 'medium'
+          ? 'bg-amber-500'
+          : 'bg-green-500';
 
-      {/* Modern Navigation */}
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
+  return (
+    <div className="min-h-screen bg-slate-50">
+      {/* Top bar */}
+      <nav className="border-b border-slate-200 bg-white">
         <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex-shrink-0 flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-r from-red-500 to-pink-500 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">DOF</span>
-                </div>
-                <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-red-600 to-pink-600 bg-clip-text text-transparent truncate max-w-[180px] sm:max-w-none">
-                  <CompanyNameText />
-                </h1>
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-cyan-700">
+                <span className="text-xs font-bold text-white">DOF</span>
               </div>
+              <h1 className="truncate text-base font-semibold text-slate-900 sm:text-lg">
+                <CompanyNameText />
+              </h1>
             </div>
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <div className="hidden sm:flex items-center space-x-2 text-xs sm:text-sm text-gray-600">
-                <div
-                  className={`w-2 h-2 rounded-full animate-pulse ${
-                    internetStatus.quality === 'offline'
-                      ? 'bg-slate-500'
-                      : internetStatus.quality === 'low'
-                        ? 'bg-rose-500'
-                        : internetStatus.quality === 'medium'
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
-                  }`}
-                ></div>
-                <span className={internetStatus.quality === 'low' || internetStatus.quality === 'offline' ? 'font-semibold text-rose-700' : ''}>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+              <div className="flex items-center gap-2 text-xs text-slate-600">
+                <span className={`h-2 w-2 rounded-full ${internetDotClass}`} aria-hidden="true" />
+                <span className={internetStatus.quality === 'low' || internetStatus.quality === 'offline' ? 'font-semibold text-red-700' : ''}>
                   {internetStatus.label}
                 </span>
                 {internetStatus.detail ? (
-                  <span className="text-[11px] text-slate-500">({internetStatus.detail})</span>
+                  <span className="hidden text-[11px] text-slate-400 sm:inline">({internetStatus.detail})</span>
                 ) : null}
               </div>
-              <div className="sm:hidden flex items-center space-x-2 text-xs text-gray-600">
-                <div
-                  className={`w-2 h-2 rounded-full animate-pulse ${
-                    internetStatus.quality === 'offline'
-                      ? 'bg-slate-500'
-                      : internetStatus.quality === 'low'
-                        ? 'bg-rose-500'
-                        : internetStatus.quality === 'medium'
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
-                  }`}
-                ></div>
-                <span className={internetStatus.quality === 'low' || internetStatus.quality === 'offline' ? 'font-semibold text-rose-700' : ''}>
-                  {internetStatus.label}
-                </span>
-              </div>
-              <div className="hidden sm:flex items-center rounded-full border border-sky-100 bg-sky-50/80 px-3 py-1.5 text-xs font-semibold text-sky-900">
-                <span className="mr-1.5 inline-flex h-2 w-2 rounded-full bg-sky-500"></span>
+              <span className="hidden h-5 w-px bg-slate-200 sm:block" aria-hidden="true" />
+              <div className="hidden items-center gap-1.5 text-xs text-slate-600 sm:flex">
+                <Building2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 {branchBadgeLabel}
               </div>
-              <div className="hidden sm:flex items-center rounded-full border border-red-100 bg-white/80 px-3 py-1.5 text-left">
-                <div className="leading-tight">
-                  <p className="text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="text-[11px] font-medium text-slate-500">{primaryRoleName}</p>
-                </div>
+              <div className="hidden text-right leading-tight sm:block">
+                <p className="text-xs font-semibold text-slate-900">{displayName}</p>
+                <p className="text-[11px] text-slate-500">{primaryRoleName}</p>
               </div>
               <div className="relative" ref={notificationPreviewRef}>
                 <button
@@ -1787,31 +1855,36 @@ export default function Dashboard() {
                     setNotificationPreviewOpen(false);
                     router.push('/dashboard/action-center');
                   }}
-                  className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
+                  className="flex w-full items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto"
                 >
-                  <span className="text-sm">🔔</span>
-                  <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                  <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                  <Bell className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  Action Center
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${actionCenterTotalCount > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
                     {actionCenterTotalCount}
                   </span>
                 </button>
 
                 {notificationPreviewOpen && (
-                  <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-amber-100 bg-white/95 p-3 shadow-2xl backdrop-blur z-30">
+                  <div className="absolute right-0 z-30 mt-2 w-80 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
                     <div className="flex items-center justify-between">
                       <h4 className="text-sm font-semibold text-slate-900">Action Center</h4>
                       <span className="text-xs text-slate-500">{actionCenterTotalCount} pending loans</span>
                     </div>
                     <div className="mt-3 space-y-2">
                       {notificationPreviewLoading ? (
-                        <p className="text-xs text-slate-500">Loading...</p>
+                        Array.from({ length: 3 }).map((_, i) => (
+                          <div key={i} className="rounded-md border border-slate-100 px-3 py-2">
+                            <div className="h-3 w-2/3 animate-pulse rounded bg-slate-200" />
+                            <div className="mt-1.5 h-2.5 w-1/2 animate-pulse rounded bg-slate-100" />
+                          </div>
+                        ))
                       ) : actionCenterPreviewItems.length === 0 ? (
                         <p className="text-xs text-slate-500">No pending loan requests.</p>
                       ) : (
                         actionCenterPreviewItems.map((item) => (
                           <div
                             key={item.loan_request_id}
-                            className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"
+                            className="rounded-md border border-slate-200 px-3 py-2"
                           >
                             <p className="text-xs font-semibold text-slate-800">{item.customer_name || 'Loan Request'}</p>
                             <p className="mt-0.5 text-[11px] text-slate-600">
@@ -1832,7 +1905,7 @@ export default function Dashboard() {
                     <Link
                       href="/dashboard/action-center"
                       onClick={() => setNotificationPreviewOpen(false)}
-                      className="mt-3 block w-full rounded-lg bg-slate-900 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-slate-700"
+                      className="mt-3 block w-full rounded-md bg-slate-900 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-slate-700"
                     >
                       Open Action Center
                     </Link>
@@ -1842,18 +1915,20 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => router.push('/dashboard/wallet')}
-                className="flex w-full items-center rounded-full border border-emerald-200 bg-emerald-50/90 px-3 py-1.5 text-left transition hover:bg-emerald-100 sm:w-auto"
+                className="flex w-full items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-left transition-colors hover:bg-slate-50 sm:w-auto"
               >
-                <div className="leading-tight">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-emerald-700">Wallet Preview</p>
-                  <p className="text-xs font-semibold text-emerald-900">{formatLkr(walletPreviewBalance)}</p>
-                  <p className="text-[11px] font-medium text-emerald-700">Wallet No: {walletPreviewHasWallet ? walletPreviewNo : 'Not created'}</p>
-                </div>
+                <Wallet className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                <span className="leading-tight">
+                  <span className="block text-xs font-semibold text-slate-900">{formatLkr(walletPreviewBalance)}</span>
+                  <span className="block text-[11px] text-slate-500">Wallet {walletPreviewHasWallet ? walletPreviewNo : 'not created'}</span>
+                </span>
               </button>
               <button
+                type="button"
                 onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-red-500 to-pink-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-red-600 hover:to-pink-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
               >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 Logout
               </button>
             </div>
@@ -1862,9 +1937,9 @@ export default function Dashboard() {
       </nav>
 
       {/* Full width (container-fluid): content uses the whole space next to the sidebar. */}
-      <main className="relative z-10 w-full py-8 px-4 sm:px-6 lg:px-8">
+      <main className="w-full px-4 py-6 sm:px-6 lg:px-8">
         {!hiddenWidgetKeys.has('action_center_section') && (
-        <section className="relative mb-8 rounded-2xl border border-slate-200 bg-white/90 px-4 py-4 shadow-lg backdrop-blur-sm sm:px-5 sm:py-5">
+        <section className="dash-fade-in relative mb-6 rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
           {canUseWidgetCloseFeature && (
             <WidgetCloseGate>
               <button
@@ -1872,15 +1947,18 @@ export default function Dashboard() {
                 onClick={() => {
                   void hideWidget('action_center_section');
                 }}
-                className="absolute -top-2 right-0 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 shadow-sm hover:border-rose-300 hover:text-rose-600"
+                className="absolute right-2 top-2 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide Action Center section"
               >
                 ×
               </button>
             </WidgetCloseGate>
           )}
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="px-1 text-xs font-extrabold uppercase tracking-[0.14em] text-slate-600">Action Center</h3>
+          <div className="flex items-center justify-between gap-3 pr-8">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">Action Center</h2>
+              <p className="text-xs text-slate-500">Loan requests waiting at each approval step.</p>
+            </div>
             {!hiddenWidgetKeys.has('action_center_open_btn') && (
               <div className="flex items-center gap-2">
                 {canUseWidgetCloseFeature && (
@@ -1890,7 +1968,7 @@ export default function Dashboard() {
                       onClick={() => {
                         void hideWidget('action_center_open_btn');
                       }}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-500 hover:border-rose-300 hover:text-rose-600"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                       aria-label="Hide Open Action Center button"
                     >
                       ×
@@ -1900,19 +1978,20 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => router.push('/dashboard/action-center')}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
                 >
-                  Open Action Center
+                  Open
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             )}
           </div>
 
-          <div className="mt-3 flex items-start gap-3 overflow-x-auto overflow-y-visible pb-2">
+          <div className="mt-4 flex items-start gap-2 overflow-x-auto pb-1">
             {visibleActionCenterSteps.map((step, index) => {
               const count = getWorkflowStepCount(step.typeKeys);
-              const badgeTone = notificationStepBadgeTones[index % notificationStepBadgeTones.length];
               const accessibleLabel = `${index + 1}. ${step.title} - ${count} request${count === 1 ? '' : 's'}`;
+              const StepIcon = ACTION_CENTER_STEP_ICONS[step.key] ?? ClipboardCheck;
 
               return (
                 <div key={step.key} className="group relative shrink-0">
@@ -1924,7 +2003,7 @@ export default function Dashboard() {
                           event.stopPropagation();
                           void hideWidget(`action_center_step_${step.key}`);
                         }}
-                        className="absolute -right-1 -top-1 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-500 shadow-sm hover:border-rose-300 hover:text-rose-600"
+                        className="absolute -right-1 -top-1 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white text-[10px] text-slate-500 hover:border-red-200 hover:text-red-600"
                         aria-label={`Hide ${step.title} action`}
                       >
                         ×
@@ -1934,28 +2013,27 @@ export default function Dashboard() {
                   <button
                     type="button"
                     onClick={() => router.push('/dashboard/action-center')}
-                    className="relative inline-flex h-14 w-14 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-2xl shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-105 hover:border-blue-200 hover:bg-blue-50 hover:shadow-md hover:shadow-blue-200/70"
+                    className={`relative flex w-20 flex-col items-center rounded-md border px-1 py-2 text-center transition-colors ${
+                      count > 0
+                        ? 'border-amber-200 bg-amber-50 hover:bg-amber-100'
+                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                    }`}
                     aria-label={accessibleLabel}
                   >
-                    <span
-                      className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-br from-transparent via-white/30 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                      aria-hidden="true"
-                    />
-                    <span aria-hidden="true" className="transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">
-                      {step.icon}
+                    <span className="flex items-center gap-1.5">
+                      <StepIcon
+                        className={`h-4 w-4 transition-colors ${count > 0 ? 'text-amber-700' : 'text-slate-400 group-hover:text-slate-600'}`}
+                        aria-hidden="true"
+                      />
+                      <span className={`text-lg font-semibold tabular-nums ${count > 0 ? 'text-amber-800' : 'text-slate-400'}`}>{count}</span>
                     </span>
-                    <span className={`absolute right-1 top-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-extrabold leading-none shadow-sm transition-transform duration-300 group-hover:scale-110 ${badgeTone}`}>
-                      {count}
-                    </span>
+                    <span className="mt-0.5 text-[10px] font-medium leading-tight text-slate-600">{step.title}</span>
                   </button>
-                  <p className="mt-1.5 w-14 text-center text-[10px] font-semibold leading-tight text-slate-600 transition-colors duration-300 group-hover:text-slate-800">
-                    {step.title}
-                  </p>
                 </div>
               );
             })}
             {visibleActionCenterSteps.length === 0 && (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600">
+              <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs text-slate-600">
                 All Action Center actions are hidden. Use Company Settings &gt; System admin to restore hidden widgets.
               </div>
             )}
@@ -1963,21 +2041,27 @@ export default function Dashboard() {
         </section>
         )}
 
-        {/* Module Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-16">
-          {otherModules.map((module) => (
-            <div
-              key={module.key}
-              onClick={() => handleModuleClick(module.name)}
-              className={`group relative bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 cursor-pointer border border-white/20 overflow-hidden transform hover:-translate-y-2 hover:scale-105 ${
-                module.name === 'HRM (Human Resource Management)' ? 'ring-2 ring-red-500/50' : ''
-              }`}
-            >
-              {/* Gradient Background */}
-              <div className={`absolute inset-0 bg-gradient-to-br ${module.bgColor} opacity-0 group-hover:opacity-100 transition-opacity duration-500`}></div>
-
-              {/* Content */}
-              <div className="relative p-6">
+        {/* Modules */}
+        <h2 className="mb-3 text-sm font-semibold text-slate-900">Modules</h2>
+        <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {otherModules.map((module, index) => {
+            const meta = DASHBOARD_MODULE_META[module.key];
+            const Icon = meta?.icon ?? LayoutGrid;
+            return (
+              <div
+                key={module.key}
+                role="button"
+                tabIndex={0}
+                onClick={() => handleModuleClick(module.name)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleModuleClick(module.name);
+                  }
+                }}
+                style={{ animationDelay: `${index * 40}ms` }}
+                className="dash-fade-in dash-card-bg group relative cursor-pointer rounded-lg border border-slate-200 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 motion-reduce:hover:translate-y-0"
+              >
                 <WidgetCloseGate>
                   <button
                     type="button"
@@ -1985,115 +2069,86 @@ export default function Dashboard() {
                       event.stopPropagation();
                       void hideWidget(module.key, module.path);
                     }}
-                    className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${module.name} widget`}
                   >
                     ×
                   </button>
                 </WidgetCloseGate>
-                <div className="flex items-start justify-between mb-4">
-                  <div className={`w-14 h-14 bg-gradient-to-r ${module.color} rounded-xl flex items-center justify-center text-2xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                    {module.icon}
-                  </div>
-                  <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-md bg-cyan-50 text-cyan-700 transition-colors group-hover:bg-cyan-100">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
-
-                <div className="space-y-2">
-                  <h3 className="text-base sm:text-lg font-bold text-gray-900 group-hover:text-gray-800 transition-colors duration-300">
-                    {module.name}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-gray-600 group-hover:text-gray-700 transition-colors duration-300">
-                    {module.name === 'HRM (Human Resource Management)'
-                      ? 'Manage your workforce efficiently'
-                      : 'Access comprehensive management tools'
-                    }
-                  </p>
-                </div>
-
-                {/* Hover Effect Line */}
-                <div className="absolute bottom-0 left-0 w-0 h-1 bg-gradient-to-r from-red-500 to-pink-500 group-hover:w-full transition-all duration-500"></div>
+                <h3 className="mt-4 text-sm font-semibold text-slate-900">{meta?.title ?? module.name}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">{meta?.description ?? 'Open this module.'}</p>
+                <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-cyan-700 opacity-0 transition-opacity group-hover:opacity-100">
+                  Open
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
               </div>
-
-              {/* Floating Particles Effect */}
-              <div className="absolute top-4 right-4 w-2 h-2 bg-white/30 rounded-full opacity-0 group-hover:opacity-100 animate-ping"></div>
-              <div className="absolute top-8 right-6 w-1 h-1 bg-white/20 rounded-full opacity-0 group-hover:opacity-100 animate-ping animation-delay-300"></div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {otherModules.length === 0 && (
-          <div className="mb-16 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-            <h3 className="text-lg font-semibold text-amber-800">No Widgets Available</h3>
-            <p className="text-amber-700 mt-2">
+          <div className="mb-8 rounded-lg border border-amber-200 bg-amber-50 p-5 text-center">
+            <h3 className="text-sm font-semibold text-amber-800">No modules available</h3>
+            <p className="mt-1 text-sm text-amber-700">
               All feature widgets are currently hidden for this user. Use Company Settings &gt; System admin to restore hidden widgets.
             </p>
           </div>
         )}
 
-        {/* Settings & Configuration Section */}
-        <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden">
-          <div className="bg-gradient-to-r from-red-500 to-pink-500 p-6">
-            <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">
-                ⚙️
-              </div>
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold text-white">Settings & System Configuration</h3>
-                <p className="text-sm sm:text-base text-white/80">Configure and customize your system preferences</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {settings.map((setting) => (
-                <div
-                  key={setting.key}
-                  onClick={() => {
-                    if (setting.path) router.push(setting.path);
-                  }}
-                  className="group relative bg-white/50 hover:bg-white/80 rounded-xl p-4 border border-white/30 hover:border-white/50 transition-all duration-300 cursor-pointer transform hover:scale-105"
-                >
-                  <WidgetCloseGate>
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void hideWidget(setting.key, setting.path);
-                      }}
-                      className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
-                      aria-label={`Hide ${setting.title} widget`}
-                    >
-                      ×
-                    </button>
-                  </WidgetCloseGate>
-                  <div className="flex items-center space-x-3">
-                    <div className={`w-12 h-12 bg-gradient-to-r ${setting.color} rounded-lg flex items-center justify-center text-xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                      {setting.icon}
+        {/* System */}
+        {settings.length > 0 ? (
+          <>
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">System</h2>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {settings.map((setting, index) => {
+                const Icon = DASHBOARD_SETTING_ICONS[setting.key] ?? SettingsIcon;
+                return (
+                  <div
+                    key={setting.key}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (setting.path) router.push(setting.path);
+                    }}
+                    onKeyDown={(event) => {
+                      if ((event.key === 'Enter' || event.key === ' ') && setting.path) {
+                        event.preventDefault();
+                        router.push(setting.path);
+                      }
+                    }}
+                    style={{ animationDelay: `${(otherModules.length + index) * 40}ms` }}
+                    className="dash-fade-in dash-card-bg group relative flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-4 transition-colors hover:border-cyan-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600"
+                  >
+                    <WidgetCloseGate>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void hideWidget(setting.key, setting.path);
+                        }}
+                        className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+                        aria-label={`Hide ${setting.title} widget`}
+                      >
+                        ×
+                      </button>
+                    </WidgetCloseGate>
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
                     </div>
-                    <div className="flex-1">
-                      <h4 className="font-semibold text-gray-900 group-hover:text-gray-800 transition-colors duration-300">
-                        {setting.title}
-                      </h4>
-                      <p className="text-sm text-gray-600 group-hover:text-gray-700 transition-colors duration-300">
-                        {setting.desc}
-                      </p>
+                    <div className="min-w-0 flex-1 pr-6">
+                      <h4 className="text-sm font-semibold text-slate-900">{setting.title}</h4>
+                      <p className="text-xs text-slate-500">{setting.desc}</p>
                     </div>
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" aria-hidden="true" />
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-          </div>
-        </div>
+          </>
+        ) : null}
       </main>
 
       {depositModal.open && (
@@ -2183,7 +2238,7 @@ export default function Dashboard() {
               <button
                 onClick={submitWalletDeposit}
                 disabled={depositModal.saving || walletBankAccounts.length === 0}
-                className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-semibold text-white hover:from-emerald-600 hover:to-teal-600 disabled:opacity-60"
+                className="rounded-md bg-green-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-800 disabled:opacity-60"
               >
                 {depositModal.saving ? 'Posting...' : 'Deposit'}
               </button>
@@ -2573,7 +2628,7 @@ export default function Dashboard() {
               <button
                 onClick={submitWalletHandover}
                 disabled={handoverModal.saving || walletManagers.length === 0}
-                className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-sm font-semibold text-white hover:from-amber-600 hover:to-orange-600 disabled:opacity-60"
+                className="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-700 disabled:opacity-60"
               >
                 {handoverModal.saving ? 'Posting...' : 'Cash Handover'}
               </button>

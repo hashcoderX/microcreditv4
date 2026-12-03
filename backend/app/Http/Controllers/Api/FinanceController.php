@@ -926,6 +926,105 @@ class FinanceController extends Controller
         return $customer->fresh();
     }
 
+    /**
+     * Charge totals for the Finance main page (Charge Preview), added up on the server.
+     *
+     * - status: "issued" (default) = active + settled, "all" = every status, or one exact status.
+     *   Rejected / pending contracts were never given out, so their charges are not counted by default.
+     * - from / to: contract start date (start_date), not the date the record was typed in.
+     * - product_type, search: optional filters.
+     */
+    public function chargeSummary(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['nullable', 'string', 'max:50'],
+            'product_type' => ['nullable', 'string', 'max:100'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $base = Finance::query();
+        $this->applyFinanceBranchScope($base, $request);
+
+        $statusOptions = (clone $base)->whereNotNull('status')->where('status', '<>', '')
+            ->distinct()->orderBy('status')->pluck('status')->map(fn ($s) => strtolower((string) $s))->unique()->values();
+        $productOptions = (clone $base)->whereNotNull('product_type')->where('product_type', '<>', '')
+            ->distinct()->orderBy('product_type')->pluck('product_type')->values();
+
+        $query = clone $base;
+
+        $status = strtolower(trim((string) ($validated['status'] ?? 'issued')));
+        if ($status === '' || $status === 'issued') {
+            $status = 'issued';
+            $query->whereIn('status', ['active', 'settled']);
+        } elseif ($status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        if (!empty($validated['product_type'])) {
+            $query->where('product_type', (string) $validated['product_type']);
+        }
+        if (!empty($validated['from'])) {
+            $query->whereDate('start_date', '>=', (string) $validated['from']);
+        }
+        if (!empty($validated['to'])) {
+            $query->whereDate('start_date', '<=', (string) $validated['to']);
+        }
+
+        $search = trim((string) ($validated['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
+            $query->where(function ($q) use ($search, $like) {
+                if (ctype_digit($search)) {
+                    $q->orWhere('id', (int) $search);
+                }
+                $q->orWhere('finance_type', 'like', $like)
+                    ->orWhere('product_type', 'like', $like)
+                    ->orWhere('asset_reference', 'like', $like)
+                    ->orWhere('status', 'like', $like)
+                    ->orWhereHas('customer', function ($c) use ($like) {
+                        $c->where('customer_code', 'like', $like)
+                            ->orWhereRaw("CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')) LIKE ?", [$like]);
+                    });
+            });
+        }
+
+        $totals = $query->selectRaw('
+            COUNT(*) AS row_count,
+            COALESCE(SUM(document_charges), 0) AS document_total,
+            COALESCE(SUM(insurance_charges), 0) AS insurance_total,
+            COALESCE(SUM(stamp_charges), 0) AS stamp_total,
+            COALESCE(SUM(processing_fee), 0) AS processing_total,
+            COALESCE(SUM(other_charges), 0) AS other_total
+        ')->first();
+
+        $document = round((float) ($totals->document_total ?? 0), 2);
+        $insurance = round((float) ($totals->insurance_total ?? 0), 2);
+        $stamp = round((float) ($totals->stamp_total ?? 0), 2);
+        $processing = round((float) ($totals->processing_total ?? 0), 2);
+        $other = round((float) ($totals->other_total ?? 0), 2);
+
+        return response()->json([
+            'filters' => [
+                'status' => $status,
+                'product_type' => $validated['product_type'] ?? null,
+                'from' => $validated['from'] ?? null,
+                'to' => $validated['to'] ?? null,
+                'date_field' => 'start_date',
+            ],
+            'rows' => (int) ($totals->row_count ?? 0),
+            'document' => $document,
+            'insurance' => $insurance,
+            'stamp' => $stamp,
+            'processing' => $processing,
+            'other' => $other,
+            'total' => round($document + $insurance + $stamp + $processing + $other, 2),
+            'status_options' => $statusOptions,
+            'product_options' => $productOptions,
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $perPage = (int) ($request->get('per_page', 20));
@@ -959,9 +1058,10 @@ class FinanceController extends Controller
         $viewerUser = $viewer instanceof User ? $viewer : null;
 
         $data = $query->paginate($perPage);
+        // Arrears are not re-calculated here any more (a list request must not write to the database).
+        // They are kept up to date by the night job finance:recalculate-arrears (00:15 Asia/Colombo),
+        // and when a single loan is opened, edited or paid (show / update / storeCollection).
         $data->getCollection()->transform(function (Finance $finance) use ($viewerUser) {
-            $this->applyAutomaticFinanceArrearsAccrual($finance);
-
             if ($finance->relationLoaded('customer') && $finance->customer) {
                 $finance->setRelation('customer', $this->normalizeFinanceCustomer($finance->customer));
             }
@@ -4505,6 +4605,16 @@ class FinanceController extends Controller
         }
 
         $this->applyAutomaticFinanceArrearsAccrual($finance);
+    }
+
+    /**
+     * Bring one loan's arrears, due date and contract total up to the given business date.
+     * Used by the night job (finance:recalculate-arrears). Saves the changes; the caller decides
+     * whether to commit or roll back the surrounding transaction.
+     */
+    public function refreshFinanceArrears(Finance $finance, ?Carbon $asOfDate = null): void
+    {
+        $this->applyAutomaticFinanceArrearsAccrual($finance, $asOfDate);
     }
 
     private function applyAutomaticFinanceArrearsAccrual(Finance $finance, ?Carbon $asOfDate = null): void

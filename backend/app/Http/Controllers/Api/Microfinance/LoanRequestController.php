@@ -409,15 +409,34 @@ class LoanRequestController extends Controller
 
     /**
      * Refundable/installment are derived values: recompute them on the server from the
-     * loan terms instead of trusting the submitted figures. Only applied when the
-     * interest calculation scheme is known (loan linked to a product); for unlinked
-     * legacy loans the submitted values are kept.
+     * loan terms instead of trusting the submitted figures.
+     *
+     * Interest calculation scheme, first one found:
+     *  1. the loan product's scheme
+     *  2. the scheme sent with the request (loans issued without a product)
+     *  3. the scheme saved on the loan ($savedScheme, when editing)
+     * Only old loans with no product and no saved scheme keep the submitted values.
+     * The scheme used is written back to $validated['interest_calculation_scheme'].
      */
-    private function enforceServerRepaymentAmounts(array &$validated, ?MicrofinanceLoanProduct $loanProduct): void
+    private function enforceServerRepaymentAmounts(array &$validated, ?MicrofinanceLoanProduct $loanProduct, ?string $savedScheme = null): void
     {
-        if (!$loanProduct) {
+        $allowedSchemes = ['day', 'week', 'month', 'year'];
+        $scheme = strtolower(trim((string) ($loanProduct?->interest_calculation_scheme ?? '')));
+        if ($loanProduct && !in_array($scheme, $allowedSchemes, true)) {
+            $scheme = 'month';
+        }
+        if ($scheme === '') {
+            $scheme = strtolower(trim((string) ($validated['interest_calculation_scheme'] ?? '')));
+        }
+        if ($scheme === '') {
+            $scheme = strtolower(trim((string) ($savedScheme ?? '')));
+        }
+        if (!in_array($scheme, $allowedSchemes, true)) {
+            // Old loan without product and without a saved scheme: keep the submitted values.
+            unset($validated['interest_calculation_scheme']);
             return;
         }
+        $validated['interest_calculation_scheme'] = $scheme;
 
         $amount = max((float) ($validated['loan_amount'] ?? 0), 0);
         $terms = max((int) ($validated['terms_count'] ?? 0), 0);
@@ -425,7 +444,7 @@ class LoanRequestController extends Controller
             return;
         }
 
-        $monthDays = max((int) ($validated['assumed_month_days'] ?? ($loanProduct->assumed_month_days ?? 30)), 1);
+        $monthDays = max((int) ($validated['assumed_month_days'] ?? ($loanProduct?->assumed_month_days ?? 30)), 1);
         $unitDays = static fn (string $unit): float => match (strtolower(trim($unit))) {
             'day' => 1.0,
             'week' => $monthDays / 4,
@@ -433,7 +452,6 @@ class LoanRequestController extends Controller
             default => (float) $monthDays,
         };
 
-        $scheme = (string) ($loanProduct->interest_calculation_scheme ?: 'month');
         $schemeDays = $unitDays($scheme);
         $ratePerInstallment = $schemeDays > 0
             ? (max((float) ($validated['interest_rate'] ?? 0), 0) / 100) * ($unitDays((string) ($validated['refund_option'] ?? 'month')) / $schemeDays)
@@ -3993,6 +4011,7 @@ class LoanRequestController extends Controller
             'bank_account_no' => 'nullable|string|max:80',
             'loan_amount' => 'required|numeric|min:0',
             'loan_product_id' => 'nullable|exists:mf_loan_products,id',
+            'interest_calculation_scheme' => 'nullable|in:day,week,month,year',
             'reason' => 'nullable|string',
             'refund_option' => 'required|in:day,week,month',
             'assumed_month_days' => 'nullable|integer|min:20|max:31',
@@ -4305,6 +4324,10 @@ class LoanRequestController extends Controller
             if ($hasBankAccountNoColumn) {
                 $loanPayload['bank_account_no'] = !empty($banking['account_number']) ? $banking['account_number'] : null;
             }
+            // Scheme used for refundable / installment (product's, or the one chosen for a loan without product).
+            if (Schema::hasColumn('mf_loan_requests', 'interest_calculation_scheme')) {
+                $loanPayload['interest_calculation_scheme'] = $validated['interest_calculation_scheme'] ?? null;
+            }
             $loanRequest = MicrofinanceLoanRequest::create($loanPayload);
 
             if (trim((string) ($loanRequest->reference_no ?? '')) === '') {
@@ -4396,6 +4419,7 @@ class LoanRequestController extends Controller
             'reason' => 'nullable|string',
             'loan_amount' => 'required|numeric|min:0',
             'loan_product_id' => 'nullable|exists:mf_loan_products,id',
+            'interest_calculation_scheme' => 'nullable|in:day,week,month,year',
             'refund_option' => 'required|in:day,week,month',
             'assumed_month_days' => 'nullable|integer|min:20|max:31',
             'interest_type' => 'required|in:flat,reducing',
@@ -4468,7 +4492,7 @@ class LoanRequestController extends Controller
             ? MicrofinanceLoanProduct::query()->find((int) $validated['loan_product_id'])
             : null;
         $validated['assumed_month_days'] = $validated['assumed_month_days'] ?? ($loanRequest->assumed_month_days ?? 30);
-        $this->enforceServerRepaymentAmounts($validated, $loanProduct ?? $loanRequest->loanProduct);
+        $this->enforceServerRepaymentAmounts($validated, $loanProduct ?? $loanRequest->loanProduct, $loanRequest->interest_calculation_scheme ?? null);
         $resolvedGraceDays = array_key_exists('penalty_grace_days', $validated)
             ? max(0, (int) ($validated['penalty_grace_days'] ?? 0))
             : max(0, (int) ($loanProduct?->penalty_grace_days ?? ($loanRequest->penalty_grace_days ?? 2)));
@@ -4586,6 +4610,9 @@ class LoanRequestController extends Controller
         }
         $previousStatus = strtolower(trim((string) ($loanRequest->status ?? '')));
 
+        if (Schema::hasColumn('mf_loan_requests', 'interest_calculation_scheme')) {
+            $updatePayload['interest_calculation_scheme'] = $validated['interest_calculation_scheme'] ?? $loanRequest->interest_calculation_scheme;
+        }
         $loanRequest->fill($updatePayload);
 
         if ($previousStatus === 'hold') {

@@ -1,18 +1,29 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
+import {
+  Banknote,
+  Bell,
+  ChevronLeft,
+  ChevronRight,
+  HandCoins,
+  House,
+  Landmark,
+  ReceiptText,
+  type LucideIcon,
+} from 'lucide-react';
 
 type CreditModule = {
   key: string;
   name: string;
-  icon: string;
-  color: string;
-  bgColor: string;
+  description: string;
+  icon: LucideIcon;
   path: string;
   hidden?: boolean;
 };
@@ -147,34 +158,30 @@ export default function CreditDashboardPage() {
     {
       key: 'credit_widget_loan_management',
       name: 'Loan Management',
-      icon: '🧾',
-      color: 'from-lime-500 to-emerald-500',
-      bgColor: 'from-lime-50 to-emerald-50',
+      description: 'Older loan records.',
+      icon: ReceiptText,
       path: '/dashboard/loan',
       hidden: true,
     },
     {
       key: 'credit_widget_finance_management',
       name: 'Finance Management',
-      icon: '💰',
-      color: 'from-green-500 to-emerald-500',
-      bgColor: 'from-green-50 to-emerald-50',
+      description: 'Vehicle leasing and speed draft.',
+      icon: Banknote,
       path: '/dashboard/finance',
     },
     {
       key: 'credit_widget_microfinance',
       name: 'Loan And Microfinance',
-      icon: '🏦',
-      color: 'from-blue-500 to-cyan-500',
-      bgColor: 'from-blue-50 to-cyan-50',
+      description: 'Daily, weekly and monthly loans.',
+      icon: Landmark,
       path: '/dashboard/microfinance',
     },
     {
       key: 'credit_widget_mortgage_management',
       name: 'Mortgage Management',
-      icon: '🏠',
-      color: 'from-purple-500 to-indigo-500',
-      bgColor: 'from-purple-50 to-indigo-50',
+      description: 'Property-backed loans.',
+      icon: House,
       path: '/dashboard/mortgages',
     },
   ];
@@ -184,64 +191,59 @@ export default function CreditDashboardPage() {
 
   if (!token || loadingWidgets) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-cyan-50 to-blue-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-cyan-50 to-blue-50 relative overflow-hidden">
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex-shrink-0 flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">DOF</span>
-                </div>
-                <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent truncate max-w-[180px] sm:max-w-none">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
+  const closeButtonClass =
+    'absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600';
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <nav className="border-b border-slate-200 bg-white">
+        <div className="w-full px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={() => router.push('/dashboard')}
-                className="rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                aria-label="Back to dashboard"
+                title="Back to dashboard"
               >
-                Back to Dashboard
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-
-              <div className="hidden sm:flex items-center space-x-2 text-xs sm:text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>System Online</span>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium text-slate-500">
+                  <CompanyNameText />
+                </p>
+                <h1 className="truncate text-base font-semibold leading-tight text-slate-900 sm:text-lg">Credit</h1>
               </div>
+            </div>
 
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+              <div className="hidden text-right leading-tight sm:block">
+                <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
+                <p className="truncate text-[11px] text-slate-500">{roleName}</p>
+              </div>
               <button
                 type="button"
                 onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
+                className="flex w-full items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto"
               >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
+                <Bell className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                Action Center
+                <span
+                  className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold ${
+                    actionCenterTotalCount > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
                   {actionCenterTotalCount}
                 </span>
               </button>
-
-              <div className="hidden sm:flex items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left">
-                <div className="leading-tight">
-                  <p className="text-xs font-semibold text-slate-900 max-w-[220px] truncate">{displayName}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{roleName}</p>
-                </div>
-              </div>
-
               <button
                 onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
+                className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
               >
                 Logout
               </button>
@@ -250,127 +252,123 @@ export default function CreditDashboardPage() {
         </div>
       </nav>
 
-      <div className="relative z-10 max-w-none mx-auto space-y-6 p-6">
-        <div className="bg-white/85 backdrop-blur-sm rounded-3xl border border-emerald-100 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">Section</p>
-            <h1 className="text-3xl font-extrabold text-slate-900 mt-1">Credit</h1>
-            <p className="text-sm text-slate-600 mt-1">Manage all credit products from one place.</p>
-          </div>
-        </div>
-
+      <main className="w-full px-4 py-6 sm:px-6 lg:px-8">
         {showOfficeCollectionCard && (
-          <div
-            className="relative rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-600 p-6 text-white shadow-lg cursor-pointer hover:opacity-95 transition"
-            onClick={() => router.push('/dashboard/office-collections')}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') router.push('/dashboard/office-collections');
-            }}
-            role="button"
-            tabIndex={0}
-          >
-            <WidgetCloseGate>
-<button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                void hideWidget(officeCollectionWidgetKey);
+          <section className="mb-8">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">Office operations</h2>
+            <div
+              className="dash-fade-in group relative flex cursor-pointer flex-col gap-4 rounded-lg border border-slate-200 bg-white p-5 pr-12 transition-colors hover:border-cyan-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 sm:flex-row sm:items-center sm:justify-between"
+              onClick={() => router.push('/dashboard/office-collections')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  router.push('/dashboard/office-collections');
+                }
               }}
-              className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/40 bg-white/20 text-sm font-bold text-white transition hover:bg-white/30"
-              aria-label="Hide Office Collection Center widget"
+              role="button"
+              tabIndex={0}
             >
-              ×
-            </button>
-</WidgetCloseGate>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-100">Office operations</p>
-            <h2 className="mt-1 text-2xl font-extrabold">Collection Center</h2>
-            <p className="text-sm text-indigo-50 mt-1 max-w-2xl">
-              Collect installments for credit loans, finance, micro credit, and mortgages from one desk — built for branch office collection.
-            </p>
-            <span className="mt-4 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-bold text-indigo-700">
-              Open Collection Center →
-            </span>
-          </div>
-        )}
-
-        <div className="rounded-3xl border border-emerald-100 bg-white/85 backdrop-blur-sm p-6">
-          <div className="mb-5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">Section</p>
-            <h2 className="mt-1 text-2xl font-extrabold text-slate-900">Credit Products</h2>
-            <p className="text-sm text-slate-600 mt-1">Manage lending operations across all credit products.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {visibleModules.map((module) => (
-              <div
-                key={module.key}
-                onClick={() => router.push(module.path)}
-                className="group relative bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 cursor-pointer border border-white/30 overflow-hidden transform hover:-translate-y-2 hover:scale-105"
-              >
-                <div className={`absolute inset-0 bg-gradient-to-br ${module.bgColor} opacity-0 group-hover:opacity-100 transition-opacity duration-500`}></div>
-
-                <div className="relative p-6">
-                  <WidgetCloseGate>
-<button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void hideWidget(module.key);
-                    }}
-                    className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
-                    aria-label={`Hide ${module.name} widget`}
-                  >
-                    ×
-                  </button>
-</WidgetCloseGate>
-                  <div className="flex items-start justify-between mb-4">
-                    <div className={`w-14 h-14 bg-gradient-to-r ${module.color} rounded-xl flex items-center justify-center text-2xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                      {module.icon}
-                    </div>
-                    <div className="w-8 h-8 bg-white/30 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h3 className="text-lg font-bold text-gray-900 group-hover:text-gray-800 transition-colors duration-300">
-                      {module.name}
-                    </h3>
-                    <p className="text-sm text-gray-600 group-hover:text-gray-700 transition-colors duration-300">
-                      Open module and manage credit operations.
-                    </p>
-                  </div>
-
-                  <div className="absolute bottom-0 left-0 w-0 h-1 bg-gradient-to-r from-emerald-500 to-cyan-500 group-hover:w-full transition-all duration-500"></div>
+              <WidgetCloseGate>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void hideWidget(officeCollectionWidgetKey);
+                  }}
+                  className={closeButtonClass}
+                  aria-label="Hide Office Collection Center widget"
+                >
+                  ×
+                </button>
+              </WidgetCloseGate>
+              <div className="flex items-start gap-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-cyan-50 text-cyan-700 transition-colors group-hover:bg-cyan-100">
+                  <HandCoins className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Collection Center</h3>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+                    Collect installments for finance, microfinance and mortgages at the branch office desk.
+                  </p>
                 </div>
               </div>
-            ))}
+              <span className="inline-flex shrink-0 items-center justify-center gap-1 rounded-md bg-cyan-700 px-3 py-2 text-sm font-medium text-white transition-colors group-hover:bg-cyan-800">
+                Open
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+          </section>
+        )}
+
+        <section>
+          <h2 className="mb-3 text-sm font-semibold text-slate-900">Credit products</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {visibleModules.map((module, index) => {
+              const Icon = module.icon;
+              return (
+                <div
+                  key={module.key}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => router.push(module.path)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      router.push(module.path);
+                    }
+                  }}
+                  style={{ animationDelay: `${index * 40}ms` }}
+                  className="dash-fade-in dash-card-bg group relative cursor-pointer rounded-lg border border-slate-200 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 motion-reduce:hover:translate-y-0"
+                >
+                  <WidgetCloseGate>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void hideWidget(module.key);
+                      }}
+                      className={closeButtonClass}
+                      aria-label={`Hide ${module.name} widget`}
+                    >
+                      ×
+                    </button>
+                  </WidgetCloseGate>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-md bg-cyan-50 text-cyan-700 transition-colors group-hover:bg-cyan-100">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <h3 className="mt-4 text-sm font-semibold text-slate-900">{module.name}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">{module.description}</p>
+                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-cyan-700 opacity-0 transition-opacity group-hover:opacity-100">
+                    Open
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </div>
+              );
+            })}
             {visibleModules.length === 0 && (
-              <div className="col-span-full rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+              <div className="col-span-full rounded-lg border border-amber-200 bg-amber-50 p-5 text-center">
                 <p className="text-sm font-semibold text-amber-900">All credit cards are hidden.</p>
                 <p className="mt-1 text-xs text-amber-700">Use dashboard restore with admin approval to show them again.</p>
               </div>
             )}
           </div>
-        </div>
-      </div>
+        </section>
+      </main>
 
       {widgetNotice.open && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-black/35 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/35"
             onClick={() => setWidgetNotice({ open: false, title: '', message: '' })}
           />
-          <div className="relative w-full max-w-sm rounded-2xl border border-emerald-100 bg-white p-5 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900">{widgetNotice.title}</h3>
+          <div className="relative w-full max-w-sm rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+            <h3 className="text-base font-semibold text-slate-900">{widgetNotice.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{widgetNotice.message}</p>
             <div className="mt-4 flex justify-end">
               <button
                 type="button"
                 onClick={() => setWidgetNotice({ open: false, title: '', message: '' })}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-medium text-white hover:bg-cyan-800"
               >
                 OK
               </button>

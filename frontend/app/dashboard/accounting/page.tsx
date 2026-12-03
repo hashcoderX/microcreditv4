@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -37,9 +38,9 @@ const hubModules: HubModule[] = [
     tag: 'Setup',
     path: '/dashboard/accounting/accounts',
     icon: Landmark,
-    color: 'from-violet-500 to-purple-600',
-    bg: 'from-violet-50/90 to-purple-50/60',
-    accent: 'from-violet-500 to-purple-500',
+    color: 'bg-violet-500',
+    bg: 'bg-violet-50/90',
+    accent: 'bg-violet-500',
     category: 'operations',
   },
   {
@@ -48,9 +49,9 @@ const hubModules: HubModule[] = [
     tag: 'Operations',
     path: '/dashboard/accounting/expenses',
     icon: Calculator,
-    color: 'from-rose-500 to-red-600',
-    bg: 'from-rose-50/90 to-red-50/60',
-    accent: 'from-rose-500 to-red-500',
+    color: 'bg-rose-500',
+    bg: 'bg-rose-50/90',
+    accent: 'bg-rose-500',
     category: 'operations',
   },
   {
@@ -59,9 +60,9 @@ const hubModules: HubModule[] = [
     tag: 'Refunds',
     path: '/dashboard/accounting/refunds',
     icon: HandCoins,
-    color: 'from-teal-500 to-cyan-600',
-    bg: 'from-teal-50/90 to-cyan-50/60',
-    accent: 'from-teal-500 to-cyan-500',
+    color: 'bg-teal-500',
+    bg: 'bg-teal-50/90',
+    accent: 'bg-teal-500',
     category: 'operations',
   },
   {
@@ -70,9 +71,9 @@ const hubModules: HubModule[] = [
     tag: 'Loan Charges',
     path: '/dashboard/accounting/loan-extra-charges',
     icon: Wallet,
-    color: 'from-amber-500 to-orange-600',
-    bg: 'from-amber-50/90 to-orange-50/60',
-    accent: 'from-amber-500 to-orange-500',
+    color: 'bg-amber-500',
+    bg: 'bg-amber-50/90',
+    accent: 'bg-amber-500',
     category: 'operations',
   },
   {
@@ -81,9 +82,9 @@ const hubModules: HubModule[] = [
     tag: 'Overview',
     path: '/dashboard/accounting/overview',
     icon: LayoutDashboard,
-    color: 'from-emerald-500 to-teal-600',
-    bg: 'from-emerald-50/90 to-teal-50/60',
-    accent: 'from-emerald-500 to-teal-500',
+    color: 'bg-emerald-500',
+    bg: 'bg-emerald-50/90',
+    accent: 'bg-emerald-500',
     category: 'financial',
   },
   {
@@ -92,9 +93,9 @@ const hubModules: HubModule[] = [
     tag: 'Ledger',
     path: '/dashboard/reports/general-ledger',
     icon: BookOpen,
-    color: 'from-indigo-500 to-violet-600',
-    bg: 'from-indigo-50/90 to-violet-50/60',
-    accent: 'from-indigo-500 to-violet-500',
+    color: 'bg-indigo-500',
+    bg: 'bg-indigo-50/90',
+    accent: 'bg-indigo-500',
     category: 'financial',
   },
   {
@@ -103,9 +104,9 @@ const hubModules: HubModule[] = [
     tag: 'Cash Flow',
     path: '/dashboard/reports/cash-flow',
     icon: LineChart,
-    color: 'from-cyan-500 to-blue-600',
-    bg: 'from-cyan-50/90 to-blue-50/60',
-    accent: 'from-cyan-500 to-blue-500',
+    color: 'bg-cyan-500',
+    bg: 'bg-cyan-50/90',
+    accent: 'bg-cyan-500',
     category: 'financial',
   },
   {
@@ -114,9 +115,9 @@ const hubModules: HubModule[] = [
     tag: 'Approvals',
     path: '/dashboard/accounting/payment-receive',
     icon: HandCoins,
-    color: 'from-amber-500 to-orange-600',
-    bg: 'from-amber-50/90 to-orange-50/60',
-    accent: 'from-amber-500 to-orange-500',
+    color: 'bg-amber-500',
+    bg: 'bg-amber-50/90',
+    accent: 'bg-amber-500',
     category: 'financial',
   },
   {
@@ -125,9 +126,9 @@ const hubModules: HubModule[] = [
     tag: 'Reports Hub',
     path: '/dashboard/reports',
     icon: FileText,
-    color: 'from-fuchsia-500 to-pink-600',
-    bg: 'from-fuchsia-50/90 to-pink-50/60',
-    accent: 'from-fuchsia-500 to-pink-500',
+    color: 'bg-fuchsia-500',
+    bg: 'bg-fuchsia-50/90',
+    accent: 'bg-fuchsia-500',
     category: 'reports',
   },
   {
@@ -136,9 +137,9 @@ const hubModules: HubModule[] = [
     tag: 'Transactions',
     path: '/dashboard/reports/collector-wallet-deposits',
     icon: Wallet,
-    color: 'from-emerald-500 to-cyan-600',
-    bg: 'from-emerald-50/90 to-cyan-50/60',
-    accent: 'from-emerald-500 to-cyan-500',
+    color: 'bg-emerald-500',
+    bg: 'bg-emerald-50/90',
+    accent: 'bg-emerald-500',
     category: 'reports',
   },
   {
@@ -147,9 +148,9 @@ const hubModules: HubModule[] = [
     tag: 'Finance',
     path: '/dashboard/finance/reports',
     icon: Wallet,
-    color: 'from-blue-500 to-indigo-600',
-    bg: 'from-blue-50/90 to-indigo-50/60',
-    accent: 'from-blue-500 to-indigo-500',
+    color: 'bg-blue-500',
+    bg: 'bg-blue-50/90',
+    accent: 'bg-blue-500',
     category: 'reports',
   },
 ];
@@ -209,18 +210,16 @@ export default function AccountingModulePage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-100">
+    <div className="relative min-h-screen overflow-hidden bg-violet-50">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-24 top-0 h-96 w-96 rounded-full bg-violet-400/25 blur-3xl" />
-        <div className="absolute right-0 top-16 h-[28rem] w-[28rem] rounded-full bg-purple-500/15 blur-3xl" />
-        <div className="absolute bottom-0 left-1/4 h-72 w-72 rounded-full bg-indigo-400/15 blur-3xl" />
+        
+        
+        
         <div
           className="absolute inset-0 opacity-[0.28]"
           style={{
@@ -231,7 +230,7 @@ export default function AccountingModulePage() {
       </div>
 
       <div className="relative z-10 mx-auto max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#2e1064] via-[#5b21b6] to-[#4338ca] text-white shadow-[0_30px_80px_-24px_rgba(91,33,182,0.75)]">
+        <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#2e1064] text-white shadow-md">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(167,139,250,0.28),transparent_42%)]" />
           <div className="relative p-6 md:p-8">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
@@ -254,7 +253,7 @@ export default function AccountingModulePage() {
                 <button
                   type="button"
                   onClick={() => router.push('/dashboard/accounting/accounts')}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-300 to-fuchsia-300 px-4 py-2.5 text-sm font-bold text-violet-950 shadow-lg shadow-violet-500/30 transition hover:brightness-110"
+                  className="inline-flex items-center gap-2 rounded-xl bg-violet-300 px-4 py-2.5 text-sm font-bold text-violet-950 shadow-lg transition hover:brightness-110"
                 >
                   <Landmark className="h-4 w-4" />
                   Account Setup
@@ -270,7 +269,7 @@ export default function AccountingModulePage() {
                 <button
                   type="button"
                   onClick={() => router.push('/dashboard/reports')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
                 >
                   <FileText className="h-4 w-4" />
                   Reports Hub
@@ -304,23 +303,23 @@ export default function AccountingModulePage() {
 
         <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {[
-            { label: 'Workspace Modules', value: String(hubStats.modules), tone: 'text-violet-700', bg: 'from-violet-500/10 to-purple-500/5', icon: LayoutDashboard },
-            { label: 'Setup & Ops', value: String(hubStats.operations), tone: 'text-rose-700', bg: 'from-rose-500/10 to-red-500/5', icon: Calculator },
-            { label: 'Financial Views', value: String(hubStats.financial), tone: 'text-emerald-700', bg: 'from-emerald-500/10 to-teal-500/5', icon: BookOpen },
-            { label: 'Report Links', value: String(hubStats.reports), tone: 'text-fuchsia-700', bg: 'from-fuchsia-500/10 to-pink-500/5', icon: FileText },
+            { label: 'Workspace Modules', value: String(hubStats.modules), tone: 'text-violet-700', bg: 'bg-violet-500/10', icon: LayoutDashboard },
+            { label: 'Setup & Ops', value: String(hubStats.operations), tone: 'text-rose-700', bg: 'bg-rose-500/10', icon: Calculator },
+            { label: 'Financial Views', value: String(hubStats.financial), tone: 'text-emerald-700', bg: 'bg-emerald-500/10', icon: BookOpen },
+            { label: 'Report Links', value: String(hubStats.reports), tone: 'text-fuchsia-700', bg: 'bg-fuchsia-500/10', icon: FileText },
           ].map((item) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.label}
-                className={`overflow-hidden rounded-2xl border border-violet-100/80 bg-gradient-to-br ${item.bg} bg-white/85 p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5 chart-animate-panel`}
+                className={`overflow-hidden rounded-2xl border border-violet-100/80 r ${item.bg} bg-white p-4 shadow-sm transition hover:-translate-y-0.5 chart-animate-panel`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-black">{item.label}</p>
                     <p className={`mt-2 text-2xl font-black ${item.tone}`}>{item.value}</p>
                   </div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/90 shadow-sm chart-animate-icon">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-sm chart-animate-icon">
                     <Icon className="h-5 w-5 text-violet-700" />
                   </div>
                 </div>
@@ -329,7 +328,7 @@ export default function AccountingModulePage() {
           })}
         </section>
 
-        <section className="rounded-3xl border border-violet-100/80 bg-white/90 p-5 shadow-sm space-y-4 chart-animate-panel">
+        <section className="rounded-xl border border-violet-100/80 bg-white p-5 shadow-sm space-y-4 chart-animate-panel">
           <div className="flex items-center gap-2">
             <Search className="h-4 w-4 text-violet-700" />
             <h2 className="text-sm font-bold text-black">Find a Workspace</h2>
@@ -371,7 +370,7 @@ export default function AccountingModulePage() {
         </section>
 
         {filteredModules.length === 0 ? (
-          <div className="rounded-3xl border border-amber-200 bg-amber-50 px-6 py-10 text-center">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-6 py-10 text-center">
             <p className="text-sm font-semibold text-amber-900">No modules match your search</p>
             <button
               type="button"
@@ -400,12 +399,12 @@ export default function AccountingModulePage() {
                         key={module.title}
                         type="button"
                         onClick={() => router.push(module.path)}
-                        className="group relative overflow-hidden rounded-[1.5rem] border border-violet-100/80 bg-white/85 text-left shadow-sm backdrop-blur transition duration-500 hover:-translate-y-1 hover:shadow-xl chart-animate-panel"
+                        className="group relative overflow-hidden rounded-[1.5rem] border border-violet-100/80 bg-white text-left shadow-sm transition duration-500 hover:-translate-y-0.5 hover:shadow-md chart-animate-panel"
                       >
-                        <div className={`absolute inset-0 bg-gradient-to-br ${module.bg} opacity-0 transition-opacity duration-500 group-hover:opacity-100`} />
+                        <div className={`absolute inset-0 r ${module.bg} opacity-0 transition-opacity duration-500 group-hover:opacity-100`} />
                         <div className="relative p-5">
                           <div className="mb-4 flex items-start justify-between gap-3">
-                            <div className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${module.color} text-white shadow-lg transition duration-300 group-hover:scale-110 chart-animate-icon`}>
+                            <div className={`flex h-14 w-14 items-center justify-center rounded-2xl r ${module.color} text-white shadow-lg transition duration-300 chart-animate-icon`}>
                               <Icon className="h-6 w-6" />
                             </div>
                             <span className="rounded-full border border-violet-100 bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-800">
@@ -420,7 +419,7 @@ export default function AccountingModulePage() {
                               <ArrowRight className="h-4 w-4" />
                             </span>
                           </div>
-                          <div className={`absolute bottom-0 left-0 h-1 w-0 bg-gradient-to-r ${module.accent} transition-all duration-500 group-hover:w-full`} />
+                          <div className={`absolute bottom-0 left-0 h-1 w-0 ${module.accent} transition group-hover:w-full`} />
                         </div>
                       </button>
                     );
@@ -431,7 +430,7 @@ export default function AccountingModulePage() {
           </div>
         )}
 
-        <section className="rounded-[1.5rem] border border-violet-100 bg-white/85 p-5 shadow-sm">
+        <section className="rounded-[1.5rem] border border-violet-100 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-violet-700">Need full reporting?</p>
@@ -443,7 +442,7 @@ export default function AccountingModulePage() {
             <button
               type="button"
               onClick={() => router.push('/dashboard/reports')}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-violet-500/25 transition hover:opacity-95"
+              className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-lg transition hover:opacity-95"
             >
               Open Reports Hub
               <ArrowRight className="h-4 w-4" />

@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -20,7 +22,7 @@ import {
 } from 'lucide-react';
 
 const inputClass =
-  'w-full rounded-xl border border-cyan-200/80 bg-white px-3.5 py-2.5 text-sm text-black shadow-sm transition focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/80 placeholder:text-slate-400 [color-scheme:light]';
+  'w-full rounded-lg border border-cyan-200/80 bg-white px-3.5 py-2.5 text-sm text-black shadow-sm transition focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/80 placeholder:text-slate-400 [color-scheme:light]';
 
 type FinanceRow = {
   id: number;
@@ -256,8 +258,7 @@ function MetricCard({
   accent: { border: string; iconBg: string; iconText: string; glow: string };
 }) {
   return (
-    <div className={`relative overflow-hidden rounded-2xl border bg-white/95 p-3.5 shadow-sm ${accent.border}`}>
-      <div className={`pointer-events-none absolute -right-4 -top-4 h-20 w-20 rounded-full blur-2xl opacity-40 ${accent.glow}`} />
+    <div className={`relative overflow-hidden rounded-lg border bg-white p-3.5 shadow-sm ${accent.border}`}>
       <div className="relative flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
@@ -288,10 +289,10 @@ function ReportPanel({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-cyan-100 bg-white/95 shadow-lg overflow-hidden">
+    <div className="rounded-lg border border-cyan-100 bg-white shadow-sm overflow-hidden">
       <div className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 ${headerClass}`}>
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/80 shadow-sm">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white shadow-sm">
             <Icon className="h-5 w-5" />
           </div>
           <div>
@@ -875,89 +876,37 @@ export default function FinanceReportsPage() {
 
   if (!token || loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-4 sm:p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300 blur-3xl" />
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-5">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                  <span className="text-sm font-bold text-white">DOF</span>
-                </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/finance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Finance
-              </button>
-
-              <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                <div className="leading-tight">
-                  <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
+        <ModuleTopBar
+          title="Finance reports"
+          onBack={() => router.push('/dashboard/finance')}
+          backLabel="Back to Finance"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
         {/* Hero */}
-        <div className="rounded-3xl border border-white/80 bg-white/95 shadow-xl overflow-hidden">
-          <div className="bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 px-6 py-6">
+        <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="bg-cyan-600 px-6 py-6">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="flex items-start gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-white/20">
                   <BarChart3 className="h-7 w-7 text-white" />
                 </div>
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-100">Finance Analytics</p>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Portfolio Reports</h1>
+                  <h1 className="text-white text-xl font-semibold">Portfolio Reports</h1>
                   <p className="text-sm text-cyan-50/95 mt-1 max-w-2xl">
                     Live portfolio intelligence — status mix, product performance, arrears aging, risk watchlist, and monthly trends.
                   </p>
@@ -967,7 +916,7 @@ export default function FinanceReportsPage() {
                 <button
                   type="button"
                   onClick={exportPortfolioSnapshot}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition"
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition"
                 >
                   <Download className="h-4 w-4" />
                   Export portfolio
@@ -975,7 +924,7 @@ export default function FinanceReportsPage() {
                 <button
                   type="button"
                   onClick={() => router.push('/dashboard/reports/general-ledger')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition"
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition"
                 >
                   <FileText className="h-4 w-4" />
                   More reports
@@ -983,7 +932,7 @@ export default function FinanceReportsPage() {
                 <button
                   type="button"
                   onClick={() => router.push('/dashboard/finance')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition"
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   Dashboard
@@ -1013,7 +962,7 @@ export default function FinanceReportsPage() {
         </div>
 
         {/* Filters */}
-        <div className="rounded-3xl border border-cyan-100 bg-white/95 shadow-lg p-5">
+        <div className="rounded-lg border border-cyan-100 bg-white shadow-sm p-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
             <div>
               <p className="text-sm font-bold text-slate-900">Report filters</p>
@@ -1023,7 +972,7 @@ export default function FinanceReportsPage() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
               >
                 <X className="h-3.5 w-3.5" />
                 Clear filters
@@ -1057,7 +1006,7 @@ export default function FinanceReportsPage() {
                 ))}
               </select>
             </div>
-            <div className="xl:col-span-4 flex flex-col sm:flex-row items-stretch gap-2 rounded-xl border border-cyan-200/80 bg-cyan-50/30 px-3 py-2">
+            <div className="xl:col-span-4 flex flex-col sm:flex-row items-stretch gap-2 rounded-lg border border-cyan-200/80 bg-cyan-50/30 px-3 py-2">
               <div className="flex items-center gap-2 shrink-0">
                 <CalendarRange className="h-4 w-4 text-cyan-700" />
                 <span className="text-xs font-semibold text-slate-600">Created</span>
@@ -1112,57 +1061,57 @@ export default function FinanceReportsPage() {
           title="Summary Preview"
           description="Quick reconciliation view to confirm finance report accuracy for current filters."
           icon={PieChart}
-          headerClass="bg-gradient-to-r from-slate-50 to-cyan-50"
+          headerClass="bg-slate-50"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-3">
+            <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-3">
               <p className="text-[10px] font-bold uppercase tracking-wide text-cyan-700">Total refundable target</p>
               <p className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums">{formatAmount(metrics.totalRefundableTarget)}</p>
             </div>
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
+            <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-3">
               <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Expected outstanding</p>
               <p className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums">{formatAmount(metrics.expectedOutstanding)}</p>
             </div>
-            <div className="rounded-xl border border-amber-100 bg-amber-50/40 p-3">
+            <div className="rounded-lg border border-amber-100 bg-amber-50/40 p-3">
               <p className="text-[10px] font-bold uppercase tracking-wide text-amber-700">Book variance</p>
               <p className={`mt-1 text-sm font-extrabold tabular-nums ${Math.abs(metrics.outstandingVariance) <= 1 ? 'text-emerald-700' : 'text-rose-700'}`}>
                 {formatAmount(metrics.outstandingVariance)}
               </p>
               <p className="mt-0.5 text-[10px] text-slate-500">Book outstanding - expected outstanding</p>
             </div>
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
               <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">Accuracy score</p>
               <p className="mt-1 text-sm font-extrabold text-slate-900 tabular-nums">{metrics.accuracyPercent.toFixed(2)}%</p>
             </div>
           </div>
-          <div className="mt-3 rounded-xl border border-fuchsia-100 bg-fuchsia-50/35 p-3">
+          <div className="mt-3 rounded-lg border border-fuchsia-100 bg-fuchsia-50/35 p-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-[10px] font-bold uppercase tracking-wide text-fuchsia-700">Charges Preview</p>
               <p className="text-xs font-semibold text-slate-700">Accounts with charges: <span className="tabular-nums font-bold text-slate-900">{metrics.chargedAccounts}</span></p>
             </div>
             <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 text-xs">
-              <div className="rounded-lg border border-fuchsia-100 bg-white/80 px-2.5 py-2"><span className="text-slate-500">Document: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalDocumentCharges)}</span></div>
-              <div className="rounded-lg border border-fuchsia-100 bg-white/80 px-2.5 py-2"><span className="text-slate-500">Insurance: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalInsuranceCharges)}</span></div>
-              <div className="rounded-lg border border-fuchsia-100 bg-white/80 px-2.5 py-2"><span className="text-slate-500">Stamp: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalStampCharges)}</span></div>
-              <div className="rounded-lg border border-fuchsia-100 bg-white/80 px-2.5 py-2"><span className="text-slate-500">Processing: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalProcessingFee)}</span></div>
-              <div className="rounded-lg border border-fuchsia-100 bg-white/80 px-2.5 py-2"><span className="text-slate-500">Other: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalOtherCharges)}</span></div>
+              <div className="rounded-lg border border-fuchsia-100 bg-white px-2.5 py-2"><span className="text-slate-500">Document: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalDocumentCharges)}</span></div>
+              <div className="rounded-lg border border-fuchsia-100 bg-white px-2.5 py-2"><span className="text-slate-500">Insurance: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalInsuranceCharges)}</span></div>
+              <div className="rounded-lg border border-fuchsia-100 bg-white px-2.5 py-2"><span className="text-slate-500">Stamp: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalStampCharges)}</span></div>
+              <div className="rounded-lg border border-fuchsia-100 bg-white px-2.5 py-2"><span className="text-slate-500">Processing: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalProcessingFee)}</span></div>
+              <div className="rounded-lg border border-fuchsia-100 bg-white px-2.5 py-2"><span className="text-slate-500">Other: </span><span className="font-bold text-slate-900 tabular-nums">{formatAmount(metrics.totalOtherCharges)}</span></div>
               <div className="rounded-lg border border-fuchsia-200 bg-fuchsia-100/70 px-2.5 py-2"><span className="text-fuchsia-800">Total Charges: </span><span className="font-extrabold text-fuchsia-900 tabular-nums">{formatAmount(metrics.totalIssueCharges)}</span></div>
             </div>
           </div>
-          <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
             Formula: Collection Rate = Collected / Total Refundable Target. Expected Outstanding = Total Refundable Target - Collected.
           </div>
         </ReportPanel>
 
         {/* Collection progress */}
-        <div className="rounded-3xl border border-cyan-100 bg-white/95 shadow-lg p-5">
+        <div className="rounded-lg border border-cyan-100 bg-white shadow-sm p-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
             <p className="text-xs font-bold text-slate-900">Portfolio collection progress</p>
             <p className="text-xs font-bold text-cyan-800 tabular-nums">{metrics.collectionRate.toFixed(2)}%</p>
           </div>
           <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-blue-500 to-emerald-500 transition-all duration-500"
+              className="h-full rounded-full bg-cyan-500 transition"
               style={{ width: `${Math.min(100, Math.max(0, metrics.collectionRate))}%` }}
             />
           </div>
@@ -1177,9 +1126,9 @@ export default function FinanceReportsPage() {
             title="Status breakdown"
             description="Accounts and balances grouped by finance status."
             icon={PieChart}
-            headerClass="bg-gradient-to-r from-cyan-50 to-blue-50 border-b border-cyan-100 text-cyan-900"
+            headerClass="bg-cyan-50 border-b border-cyan-100 text-cyan-900"
           >
-            <div className="overflow-x-auto rounded-2xl border border-cyan-100">
+            <div className="overflow-x-auto rounded-lg border border-cyan-100">
               <table className="min-w-full text-sm text-left">
                 <thead>
                   <tr className="bg-cyan-50/80 text-[11px] font-bold uppercase tracking-wide text-slate-600">
@@ -1213,9 +1162,9 @@ export default function FinanceReportsPage() {
             title="Product performance"
             description="Financed volume and average rate by product type."
             icon={FileText}
-            headerClass="bg-gradient-to-r from-indigo-50 to-violet-50 border-b border-indigo-100 text-indigo-900"
+            headerClass="bg-indigo-50 border-b border-indigo-100 text-indigo-900"
           >
-            <div className="overflow-x-auto rounded-2xl border border-indigo-100">
+            <div className="overflow-x-auto rounded-lg border border-indigo-100">
               <table className="min-w-full text-sm text-left">
                 <thead>
                   <tr className="bg-indigo-50/80 text-[11px] font-bold uppercase tracking-wide text-slate-600">
@@ -1249,20 +1198,20 @@ export default function FinanceReportsPage() {
             title="Arrears aging"
             description="Overdue exposure by days past due bucket."
             icon={ShieldAlert}
-            headerClass="bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-100 text-amber-900"
+            headerClass="bg-amber-50 border-b border-amber-100 text-amber-900"
           >
             <div className="space-y-3">
               {arrearsAgingReport.map((item) => {
                 const width = maxAgingArrears > 0 ? (item.arrears / maxAgingArrears) * 100 : 0;
                 return (
-                  <div key={item.key} className="rounded-xl border border-amber-100 bg-white p-3">
+                  <div key={item.key} className="rounded-lg border border-amber-100 bg-white p-3">
                     <div className="flex items-center justify-between gap-3 mb-2">
                       <p className="text-sm font-semibold text-slate-900">{item.label}</p>
                       <p className="text-xs text-slate-500">{item.count} accounts</p>
                     </div>
                     <div className="h-2 rounded-full bg-amber-100 overflow-hidden mb-1.5">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all"
+                        className="h-full rounded-full bg-amber-400 transition-all"
                         style={{ width: `${width}%` }}
                       />
                     </div>
@@ -1277,24 +1226,24 @@ export default function FinanceReportsPage() {
             title="Risk watchlist"
             description="Accounts ranked by risk score using arrears, overdue days, and due amount."
             icon={AlertTriangle}
-            headerClass="bg-gradient-to-r from-rose-50 to-red-50 border-b border-rose-100 text-rose-900"
+            headerClass="bg-rose-50 border-b border-rose-100 text-rose-900"
             action={
               <button
                 type="button"
                 onClick={exportRiskWatchlist}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-50 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-50 transition"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export CSV
               </button>
             }
           >
-            <div className="mb-3 rounded-xl border border-rose-100 bg-rose-50/40 px-3 py-2.5 text-xs text-rose-900">
+            <div className="mb-3 rounded-lg border border-rose-100 bg-rose-50/40 px-3 py-2.5 text-xs text-rose-900">
               <p className="font-semibold">Score formula: Arrears + (Overdue Days × 100) + (Due × 0.1)</p>
               <p className="mt-1 text-rose-800">Showing {riskWatchlistStart} - {riskWatchlistEnd} of {riskWatchlist.length} at-risk accounts.</p>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-rose-100">
+            <div className="overflow-x-auto rounded-lg border border-rose-100">
               <table className="min-w-full text-sm text-left text-black">
                 <thead>
                   <tr className="bg-rose-50/80 text-[11px] font-bold uppercase tracking-wide text-black">
@@ -1370,13 +1319,13 @@ export default function FinanceReportsPage() {
           title="Monthly trend"
           description="Finance accounts from the last 12 months with customer or vehicle reference and total refundable value."
           icon={BarChart3}
-          headerClass="bg-gradient-to-r from-cyan-50 via-blue-50 to-teal-50 border-b border-cyan-100 text-cyan-900"
+          headerClass="bg-cyan-50 border-b border-cyan-100 text-cyan-900"
         >
-          <div className="mb-3 rounded-xl border border-cyan-100 bg-cyan-50/40 px-3 py-2.5 text-xs text-cyan-900">
+          <div className="mb-3 rounded-lg border border-cyan-100 bg-cyan-50/40 px-3 py-2.5 text-xs text-cyan-900">
             Showing {monthlyTrendStart} - {monthlyTrendEnd} of {monthlyReport.length} trend rows.
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-cyan-100">
+          <div className="overflow-x-auto rounded-lg border border-cyan-100">
             <table className="min-w-full text-sm text-left text-black">
               <thead>
                 <tr className="bg-cyan-50/80 text-[11px] font-bold uppercase tracking-wide text-black">

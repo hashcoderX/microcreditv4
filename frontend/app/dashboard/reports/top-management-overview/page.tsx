@@ -256,17 +256,17 @@ export default function TopManagementOverviewPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-zinc-50 to-neutral-100">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-slate-700" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-zinc-50 to-neutral-100 p-4 sm:p-6">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
       <div className="mx-auto max-w-none space-y-6">
-        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white/95 shadow-xl">
-          <div className="bg-gradient-to-r from-slate-800 via-zinc-800 to-neutral-800 px-6 py-6 text-white">
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-md">
+          <div className="bg-slate-800 px-6 py-6 text-white">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-200">Owner / CEO / Regional Managers</p>
@@ -461,7 +461,7 @@ export default function TopManagementOverviewPage() {
                           <span className="font-bold text-emerald-700">{money(row.period_collected)}</span>
                         </div>
                         <div className="h-2 rounded-full bg-emerald-100">
-                          <div className="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 transition-all duration-700" style={{ width: `${width}%` }} />
+                          <div className="h-2 rounded-full bg-emerald-500 transition" style={{ width: `${width}%` }} />
                         </div>
                       </div>
                     );
@@ -485,7 +485,7 @@ export default function TopManagementOverviewPage() {
                           <span className="font-bold text-rose-700">{money(row.total_arrears)}</span>
                         </div>
                         <div className="h-2 rounded-full bg-rose-100">
-                          <div className="h-2 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 transition-all duration-700" style={{ width: `${width}%` }} />
+                          <div className="h-2 rounded-full bg-rose-500 transition" style={{ width: `${width}%` }} />
                         </div>
                       </div>
                     );
@@ -507,21 +507,21 @@ export default function TopManagementOverviewPage() {
                         <div className="flex items-center gap-2">
                           <span className="w-24 text-[11px] font-semibold text-slate-500">Due</span>
                           <div className="h-2 flex-1 rounded-full bg-slate-100">
-                            <div className="h-2 rounded-full bg-slate-700 transition-all duration-700" style={{ width: `${Math.max(row.dueWidth, 4)}%` }} />
+                            <div className="h-2 rounded-full bg-slate-700 transition" style={{ width: `${Math.max(row.dueWidth, 4)}%` }} />
                           </div>
                           <span className="w-24 text-right text-[11px] font-bold text-slate-700">{money(row.total_due)}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="w-24 text-[11px] font-semibold text-slate-500">Received</span>
                           <div className="h-2 flex-1 rounded-full bg-emerald-100">
-                            <div className="h-2 rounded-full bg-emerald-500 transition-all duration-700" style={{ width: `${Math.max(row.receivedWidth, 4)}%` }} />
+                            <div className="h-2 rounded-full bg-emerald-500 transition" style={{ width: `${Math.max(row.receivedWidth, 4)}%` }} />
                           </div>
                           <span className="w-24 text-right text-[11px] font-bold text-emerald-700">{money(row.total_received)}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="w-24 text-[11px] font-semibold text-slate-500">Outstanding</span>
                           <div className="h-2 flex-1 rounded-full bg-amber-100">
-                            <div className="h-2 rounded-full bg-amber-500 transition-all duration-700" style={{ width: `${Math.max(row.outstandingWidth, 4)}%` }} />
+                            <div className="h-2 rounded-full bg-amber-500 transition" style={{ width: `${Math.max(row.outstandingWidth, 4)}%` }} />
                           </div>
                           <span className="w-24 text-right text-[11px] font-bold text-amber-700">{money(row.outstanding)}</span>
                         </div>

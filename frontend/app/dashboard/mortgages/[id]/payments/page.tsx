@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -374,7 +375,7 @@ export default function MortgagePayments() {
     showPaymentHistoryWidget;
 
   const pageFallback = (
-    <div className="flex min-h-screen items-center justify-center bg-[#0c1020]">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <div className="flex flex-col items-center gap-4">
         <div className="h-14 w-14 animate-spin rounded-full border-2 border-indigo-400/30 border-t-indigo-400" />
         <p className="text-sm font-medium text-indigo-100/80">Loading payment history...</p>
@@ -388,100 +389,41 @@ export default function MortgagePayments() {
 
   return (
     <ClientMountGate fallback={pageFallback}>
-      <div className="relative min-h-screen overflow-hidden bg-[#f5f6fc]">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-24 top-0 h-96 w-96 rounded-full bg-indigo-400/20 blur-3xl" />
-          <div className="absolute right-0 top-16 h-[28rem] w-[28rem] rounded-full bg-violet-500/15 blur-3xl" />
-          <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-blue-400/10 blur-3xl" />
-          <div
-            className="absolute inset-0 opacity-[0.3]"
-            style={{
-              backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(99,102,241,0.1) 1px, transparent 0)',
-              backgroundSize: '26px 26px',
-            }}
-          />
-        </div>
+      <div className="relative min-h-screen overflow-hidden bg-slate-50">
 
         <div className="relative z-10 mx-auto max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center">
-                <div className="flex items-center space-x-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                    <span className="text-sm font-bold text-white">DOF</span>
-                  </div>
-                  <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                    <CompanyNameText />
-                  </h1>
-                </div>
-              </div>
-
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => router.push('/dashboard/mortgages')}
-                  className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-                >
-                  Back to Mortgages
-                </button>
-
-                <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                  <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                  <span>System Online</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => router.push('/dashboard/action-center')}
-                  className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-                >
-                  <span className="text-base">🔔</span>
-                  <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                  <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                    {actionCenterTotalCount}
-                  </span>
-                </button>
-
-                <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                  <div className="leading-tight">
-                    <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                    <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-                >
-                  Logout
-                </button>
-              </div>
-            </div>
-          </nav>
+          <ModuleTopBar
+            title="Mortgage payments"
+            onBack={() => router.push('/dashboard/mortgages')}
+            backLabel="Back to Mortgages"
+            actionCenterCount={actionCenterTotalCount}
+            displayName={displayName}
+            roleName={roleName}
+            onLogout={handleLogout}
+            inset
+          />
 
           {widgetNotice ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
               {widgetNotice}
             </div>
           ) : null}
 
           {!showAnyWidget ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
               All widgets are hidden. Use Restore Hidden Widgets from the dashboard to bring them back.
             </div>
           ) : null}
 
           {/* Hero */}
           {showHeroWidget ? (
-          <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#0e1024] via-[#1a1f4b] to-[#312e81] text-white shadow-[0_30px_80px_-24px_rgba(49,46,129,0.75)]">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(129,140,248,0.28),transparent_42%)]" />
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-900 shadow-sm">
             <div className="relative p-6 md:p-8">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}hero`)}
-                  className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-white/85 text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide payments hero widget"
                 >
                   ×
@@ -489,27 +431,27 @@ export default function MortgagePayments() {
               </WidgetCloseGate>
               <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                 <div className="max-w-2xl">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-indigo-300/30 bg-indigo-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-indigo-100">
+                  <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                     <History className="h-3.5 w-3.5" />
                     Payment Ledger
                   </span>
-                  <h1 className="mt-4 text-3xl font-black tracking-tight md:text-4xl">Mortgage #{id} Payments</h1>
-                  <p className="mt-2 text-sm leading-relaxed text-indigo-50/90 md:text-base">
+                  <h1 className="mt-4 text-xl font-semibold">Mortgage #{id} Payments</h1>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-500 md:text-base">
                     {customerName !== '—' ? (
                       <>
-                        Customer: <span className="font-semibold text-white">{customerName}</span> — review collections,
+                        Customer: <span className="font-semibold text-slate-900">{customerName}</span> — review collections,
                         interest allocation, and principal balance progression.
                       </>
                     ) : (
                       'Review collections, interest allocation, and principal balance progression.'
                     )}
                   </p>
-                  <div className="mt-4 flex flex-wrap gap-2 text-xs text-indigo-100/90">
-                    <span className="rounded-lg bg-white/10 px-2.5 py-1">Mortgages</span>
-                    <span className="text-indigo-200/50">/</span>
-                    <span className="rounded-lg bg-white/10 px-2.5 py-1">#{id}</span>
-                    <span className="text-indigo-200/50">/</span>
-                    <span className="rounded-lg bg-indigo-400/20 px-2.5 py-1 font-semibold text-white">Payments</span>
+                  <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-500">
+                    <span className="rounded-lg bg-white px-2.5 py-1">Mortgages</span>
+                    <span className="text-slate-500">/</span>
+                    <span className="rounded-lg bg-white px-2.5 py-1">#{id}</span>
+                    <span className="text-slate-500">/</span>
+                    <span className="rounded-lg bg-slate-50 px-2.5 py-1 font-semibold text-slate-900">Payments</span>
                   </div>
                 </div>
 
@@ -517,14 +459,14 @@ export default function MortgagePayments() {
                   <button
                     type="button"
                     onClick={() => router.push(`/dashboard/mortgages/${id}`)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     Details
                   </button>
                   <button
                     type="button"
                     onClick={() => router.push('/dashboard/mortgages/collections')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-400 to-violet-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-indigo-500/30 transition hover:brightness-110"
+                    className="inline-flex items-center gap-2 rounded-lg bg-indigo-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm transition hover:opacity-90"
                   >
                     <Banknote className="h-4 w-4" />
                     Collect
@@ -532,7 +474,7 @@ export default function MortgagePayments() {
                   <button
                     type="button"
                     onClick={() => router.back()}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Back
@@ -545,14 +487,14 @@ export default function MortgagePayments() {
                   <button
                     type="button"
                     onClick={() => router.push(`/dashboard/mortgages/${id}/schedule`)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
                   >
                     Schedule <ChevronRight className="h-3 w-3" />
                   </button>
                   <button
                     type="button"
                     onClick={() => router.push(`/dashboard/mortgages/${id}/documents`)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
                   >
                     <FileText className="h-3 w-3" />
                     Documents
@@ -560,7 +502,7 @@ export default function MortgagePayments() {
                   <button
                     type="button"
                     onClick={() => router.push('/dashboard/mortgages/portfolio')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
                   >
                     Portfolio
                   </button>
@@ -572,12 +514,12 @@ export default function MortgagePayments() {
 
           {/* Payments list */}
           {showPaymentHistoryWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_24px_60px_-34px_rgba(79,70,229,0.45)] backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}payment_history`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide payment history widget"
               >
                 ×
@@ -585,11 +527,11 @@ export default function MortgagePayments() {
             </WidgetCloseGate>
             <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Payment History</h2>
+                <h2 className="text-lg font-semibold text-slate-900">Payment History</h2>
                 <p className="text-sm text-slate-500">{enriched.rows.length} transaction{enriched.rows.length === 1 ? '' : 's'} recorded</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
                   <List className="h-3.5 w-3.5" />
                   Table
                 </div>
@@ -597,7 +539,7 @@ export default function MortgagePayments() {
                   type="button"
                   onClick={() => token && loadData(token)}
                   disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-100 disabled:opacity-60"
                 >
                   <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                   Refresh
@@ -606,7 +548,7 @@ export default function MortgagePayments() {
                   type="button"
                   onClick={() => void downloadPaymentHistory('csv')}
                   disabled={downloadingCsv || downloadingPdf || loading || enriched.rows.length === 0}
-                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60"
                 >
                   <Download className={`h-4 w-4 ${downloadingCsv ? 'animate-pulse' : ''}`} />
                   {downloadingCsv ? 'Downloading CSV...' : 'Download CSV'}
@@ -615,7 +557,7 @@ export default function MortgagePayments() {
                   type="button"
                   onClick={() => void downloadPaymentHistory('pdf')}
                   disabled={downloadingPdf || downloadingCsv || loading || enriched.rows.length === 0}
-                  className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:opacity-60"
                 >
                   <FileText className={`h-4 w-4 ${downloadingPdf ? 'animate-pulse' : ''}`} />
                   {downloadingPdf ? 'Downloading PDF...' : 'Download PDF'}
@@ -630,7 +572,7 @@ export default function MortgagePayments() {
               </div>
             ) : enriched.rows.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+                <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
                   <Receipt className="h-8 w-8" />
                 </div>
                 <h3 className="mt-4 text-lg font-bold text-slate-900">No payments recorded yet</h3>
@@ -640,7 +582,7 @@ export default function MortgagePayments() {
                 <button
                   type="button"
                   onClick={() => router.push('/dashboard/mortgages/collections')}
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md"
+                  className="mt-5 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm"
                 >
                   <Banknote className="h-4 w-4" />
                   Go to Collections
@@ -651,7 +593,7 @@ export default function MortgagePayments() {
                 {visiblePaymentTableColumns.length > 0 ? (
                   <table className="min-w-[1100px] w-full">
                     <thead>
-                      <tr className="bg-gradient-to-r from-[#0e1024] via-[#1a1f4b] to-[#312e81] text-left text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+                      <tr className="bg-slate-50 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600">
                         {visiblePaymentTableColumns.map((column) => (
                           <th key={column.key} className="px-4 py-3">
                             <div className="flex items-center justify-between gap-2">
@@ -660,7 +602,7 @@ export default function MortgagePayments() {
                                 <button
                                   type="button"
                                   onClick={() => void hideWidget(`${widgetPrefix}table_column_${column.key}`)}
-                                  className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-indigo-200/70 bg-white/90 text-[10px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                                  className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-indigo-200/70 bg-white text-[10px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
                                   aria-label={`Hide ${column.label} column`}
                                 >
                                   ×

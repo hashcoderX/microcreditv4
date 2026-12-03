@@ -11,6 +11,313 @@ Each update says:
 
 ---
 
+## 2026-12-03 – Microfinance loan request: issue a loan without a product
+
+**Problem**
+- In the loan request form (Loan Details step), leaving the product empty showed a "Custom Loan Details" box, but the loan amount was locked and the charges could not be typed in, so a loan without a product could not really be entered.
+- For a loan without a product, the server trusted the refundable and installment amounts sent by the form (it only checked them when a product was linked). The interest calculation scheme of such a loan was not saved anywhere.
+
+**What we changed**
+- Loan Details now starts with a clear choice: **Use a loan product** or **Issue without product**.
+  - With a product: same as before, but a product must now be selected.
+  - Without a product: every field can be typed in (loan amount, reason, refund option, rate, calculation scheme, interest type, terms, grace days, penalty scheme, document / extra document / stamp / insurance charges, charge collection, request date). Only the reference number is set by the system. Refundable, installment and balance are still worked out automatically.
+- Server: refundable and installment are always worked out on the server – from the product's scheme, or for a loan without a product from the scheme chosen on the form (also again when the loan is edited). Old loans with no product and no saved scheme are not changed.
+- New column `mf_loan_requests.interest_calculation_scheme` keeps the scheme on each new or edited loan.
+- Tested on the server (nothing saved): 50,000 at 5% a month × 12 → 80,000 / 6,666.67; daily refund 60 days at 5% a month → 55,000 / 916.67; reducing 5% × 12 → 5,641.27 a month; a product loan still uses the product's scheme.
+
+**Files**
+- `frontend/app/dashboard/microfinance/loans/request/page.tsx`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+- `backend/app/Models/MicrofinanceLoanRequest.php`
+- `backend/database/migrations/2026_12_03_090000_add_interest_calculation_scheme_to_mf_loan_requests_table.php` (new, already run here)
+
+**Backup**
+- `backend/storage/app/backups/mf_loan_requests_before_scheme_column_20261203_083756.sql` (before the migration)
+
+**You need to do**
+- Going live: back up, deploy, run `php artisan migrate`, then `php artisan cache:clear`.
+- Charges on a loan without a product are whatever staff type in (there is no product percentage to check them against).
+
+---
+
+## 2026-12-03 – Finance & Speed Draft: arrears and penalty check
+
+**Problem**
+- Arrears and penalties on finance (leasing) and Speed Draft loans needed a check.
+
+**What we changed**
+- Checked the arrears and penalty code and every leasing loan (20) and active Speed Draft (47). Read-only SQL, dry runs and a rolled-back replay only.
+- Wrote the results in `document/FINANCE_ARREARS_PENALTY_ISSUES.md`: 10 problems, with loan-by-loan numbers.
+- Main points: leasing arrears move with the payment date and ignore money paid ahead (105,705.44 less arrears than fixed contract dates); deleting a payment changes arrears and removes extra charges (#55, 13,200); Speed Draft months without a payment are not charged; the 5% finance penalty rule is never used.
+- No code or data was changed.
+
+**Files**
+- `document/FINANCE_ARREARS_PENALTY_ISSUES.md` (new)
+
+**You need to do**
+- **Do not run `php artisan finance:repair-ledger --apply` for now** (it would lower arrears on 4 loans and remove #55's 13,200 charge).
+- Read the "Decisions needed from the owner" list at the end of the document (5 questions).
+
+---
+
+## 2026-12-03 – Finance page: charge totals fixed, arrears moved to a night job
+
+**Problem**
+- Charge Preview on the Finance page: the date filter used the date a contract was typed in, not the contract start date (a 2024 search showed 0 contracts); totals also counted rejected / pending contracts; a failed load showed 0.00 with no warning; only the first 1,000 contracts were added up.
+- Opening any finance list re-calculated and saved arrears for every contract (slow, and a "read" page wrote to the database).
+- The page had about 600 lines of an old form that could never open, numbers that were worked out but never shown, text promising things the page did not show, and it waited for every contract to load before showing anything.
+- Logout left the user's details in the browser and did not cancel the login on the server.
+
+**What we changed**
+- New API `GET /api/finances/charge-summary`: the server adds up the charges for all contracts. Default = issued contracts only (active + settled). Dates filter on the contract start date. Checked against a direct database sum: 70 contracts, 37,450.00 – same.
+- Finance page: uses the new API, shows "Start date from / to" labels, a red message with "Try again" when loading fails (no totals shown), a warning when the From date is after the To date. The page shows straight away; only the charge box waits.
+- Removed the dead "Register Finance" form, unused numbers, the 3 text-only insight cards and the duplicate "Main Dashboard" button. Header text now says what the page does. Same look as the dashboard (small × buttons, icon tiles, plain tiles).
+- Finance list API no longer saves arrears. New night job `finance:recalculate-arrears` (00:15 Asia/Colombo) brings leasing arrears and due dates up to date, using the same code as before. Arrears are still updated straight away when a single loan is opened, edited or paid. Speed Draft is not affected.
+- New shared logout helper: cancels the login on the server and clears the token and user details.
+- No data was changed. The night job dry run today: 19 loans checked, 0 changes (already up to date).
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `backend/app/Console/Commands/RecalculateFinanceArrears.php` (new)
+- `backend/routes/api.php`
+- `backend/routes/console.php`
+- `frontend/app/dashboard/finance/page.tsx`
+- `frontend/lib/logout.ts` (new)
+- `document/FINANCE_ISSUES.md`
+
+**You need to do**
+- Make sure the Windows scheduler task is running on the live server. Finance lists now depend on the night job for up-to-date arrears. Check `backend/storage/logs/finance-arrears.log` the next morning.
+
+**Owner decisions (2026-12-03)**
+- Old contracts with 0.00 charges are correct (typed in from old records without charges). Leave as is.
+- "Finance type" means the security asset (vehicle / equipment / other), not the product. Speed Drafts secured by a vehicle stay "vehicle". No data change.
+
+---
+
+## 2026-12-03 – Finance page: list of issues found
+
+**Problem**
+- The Finance main page needed a check for problems.
+
+**What we changed**
+- Checked the Finance main page, the API it uses and the real finance data (read-only).
+- Wrote the problems found in a new document, `document/FINANCE_ISSUES.md` (14 issues, each with the evidence and a suggested fix).
+- No code or data was changed.
+
+**Files**
+- `document/FINANCE_ISSUES.md` (new)
+
+**You need to do**
+- Read the document. Two items need your decision: issue 6 (what "finance type" should mean for Speed Draft) and issue 7 (only 8 of 71 contracts have charges recorded – is that right?).
+
+---
+
+## 2026-12-02 – Microfinance, Finance and Mortgage pages: same simple look as the dashboard
+
+**Problem**
+- The 46 pages in Microfinance, Finance and Mortgages still had the old look: a busy top bar (blinking "System Online" dot, 🔔 emoji, pill buttons), dark "workspace" banners, gradient and dotted backgrounds, big titles, coloured pill labels, emoji icons and large rounded boxes with heavy shadows.
+
+**What we changed**
+- New shared top bar on 26 pages (`ModuleTopBar`): back button, company name + page name, user name and role, Action Center (count turns amber when there is work), Logout. The back button goes to the same place as before.
+- Dark banners (Mortgages, Microfinance Payments, Recovery report) are now white with dark text. Their buttons and numbers are kept.
+- Removed gradient page backgrounds, dotted patterns and glow overlays. Pages use the plain light grey background.
+- Titles are smaller. Coloured pill labels ("Reports Desk", "Approval Desk") are now plain small labels. Dark table header rows are light grey.
+- Microfinance main page: removed the big "Microfinance Management" banner. The 4 number cards are now at the top, then the section cards and report cards in the dashboard card style.
+- Emoji icons replaced with simple line icons (Microfinance main page, Loans page, Settings tabs).
+- Smaller corners, light shadows, the same small hide (×) buttons, dark buttons now use the dashboard cyan.
+- Only the look changed. No data, calculations or API calls were changed. Receipt layouts were not touched.
+
+**Files**
+- `frontend/app/components/ModuleTopBar.tsx` (new)
+- All page files under `frontend/app/dashboard/microfinance/`, `frontend/app/dashboard/finance/` and `frontend/app/dashboard/mortgages/`
+
+**You need to do**
+- Open the pages you use most and check they look right. If a page looks wrong, tell us the page name.
+
+---
+
+## 2026-12-02 – Credit page: same simple look as the dashboard
+
+**Problem**
+- The Credit page had a "Section / Credit" banner, a big purple Collection Center box, emoji icons, coloured hover effects and a busy top bar.
+
+**What we changed**
+- Removed the "Section / Credit" banner.
+- Top bar: back button, company name with the title "Credit", user name and role, Action Center (count turns amber when there is work), Logout.
+- Collection Center is a plain white card with an icon, short text and an "Open" button.
+- Credit products (Finance, Loan And Microfinance, Mortgage) use the same cards as the dashboard: line icon, name, one short line of text.
+- Cards can be opened with the keyboard (Enter/Space). Hide (×) buttons work the same as before.
+
+**Files**
+- `frontend/app/dashboard/credit/page.tsx`
+
+---
+
+## 2026-12-02 – HRM inner pages: same simple look as the HRM page
+
+**Problem**
+- The HRM inner pages (Attendance, Candidates, Departments, Designations, Employees, Leaves, Payroll, Roles) each had their own heavy top bar and a big banner (emoji, large title, sales-style text, numbers). Pop-ups had bright blue/green headers, menus used emojis, and buttons and boxes were large and very round.
+- Designations had no "Add" button (the form only opened through Edit).
+
+**What we changed**
+- New shared top bar for all HRM pages: back button, page title, one short line, the page's main buttons (Add, Refresh, Generate payroll, Default roles/departments) and Logout.
+- Removed the big banners. Payroll keeps its 4 number cards (rows, total net salary, pending, processed/paid) under the top bar.
+- Pop-up headers are white with dark text and a simple line icon (no emoji).
+- Action menu emojis (View, Edit, Delete, Download, ...) are replaced with simple line icons.
+- Main colour is the same dark cyan as the dashboard. Status colours (red, green, amber) are unchanged.
+- Smaller corners, light shadows, normal-size buttons and inputs, square-corner tabs, small hide (×) buttons.
+- Added an "Add designation" button.
+- Only the look changed. No data, calculations or API calls were changed.
+
+**Files**
+- `frontend/app/components/hrm/HrmPageHeader.tsx` (new)
+- `frontend/app/dashboard/hrm/{attendance,candidates,departments,designations,employees,leaves,payroll,roles}/page.tsx`
+
+**You need to do**
+- Open each HRM page and check it looks right.
+- Note: the Designations list has no Edit or Delete buttons (this was already so before this change). Tell us if you want them added.
+
+---
+
+## 2026-12-02 – HRM page: simpler layout, big banner removed
+
+**Problem**
+- The HRM page had a large banner ("Human Resource Management", emoji icon, sales-style text and three numbers). It took space and looked generated, not designed.
+- "Marked today" used the UTC date, so before 5:30 a.m. Sri Lanka time it counted the previous day's attendance.
+
+**What we changed**
+- Removed the banner.
+- Top bar: back button, "Human Resources" title and a short line of text, Logout.
+- Section cards (Employees, Departments, Designations, Attendance, Leaves, Roles, Payroll) look like the dashboard cards: simple line icon, name, short text and one clear number. Leaves waiting for approval and pending payroll show in amber when more than 0. Employees shows "active of total".
+- Quick actions are a plain list of small buttons with icons (no coloured header, no emoji).
+- "Marked today" now uses the Sri Lanka date.
+- Hide (×) buttons still work the same way.
+
+**Files**
+- `frontend/app/dashboard/hrm/page.tsx`
+
+---
+
+## 2026-12-02 – Inner pages: same simple look as the dashboard
+
+**Problem**
+- The inner pages (Accounting, Action Center, Branches, Company Settings, Credit, Finance, HRM, Loan, Microfinance, Mortgages, Notifications, Office Collections, Reports, Savings & Deposits, Wallet) still had the old heavy look: colour gradients, blurred blobs, glass panels, big shadows, bouncing hover effects and round spinners. They did not match the new dashboard.
+
+**What we changed**
+- Page backgrounds are plain light grey (`bg-slate-50`). Cards are white with a thin border and small corners.
+- All gradients now use one solid colour. Gradient title text is now plain dark text.
+- Removed blurred blobs, glass blur, coloured glows, zoom/rotate hover effects and pulsing dots. Hover effects are short and simple.
+- Loading spinners are replaced with grey skeleton blocks (new `PageSkeleton` component: full page, and `InlineSkeleton` for panels).
+- Only the look changed. No data, calculations or API calls were changed. Receipt and print layouts were not touched.
+
+**Files**
+- `frontend/app/components/PageSkeleton.tsx` (new)
+- 123 page files under `frontend/app/dashboard/<the 15 modules above>/` and `frontend/app/components/accounting/`
+
+**You need to do**
+- Open the pages you use most and check they look right. If a page looks wrong, tell us the page name.
+
+---
+
+## 2026-12-02 – Dashboard cards: clean background (no coins)
+
+**What we changed**
+- The dashboard module and System cards now use `credit-background-clean.svg`: the same light teal waves, without the coin stacks. Checked: no scripts or outside links.
+- The old `credit-background.svg` is no longer used. It is still in `public/images/` and can be deleted.
+
+**Files**
+- `frontend/public/images/credit-background-clean.svg` (from the user)
+- `frontend/app/globals.css`
+
+---
+
+## 2026-12-02 – Dashboard cards: credit background image
+
+**What we changed**
+- The dashboard module cards and System cards use `credit-background.svg` as their background: light teal waves and coin stacks on the right, white on the left where the text is. Its gentle built-in movement stops on devices set to reduce motion.
+- The file was moved from `public/videos/` to `public/images/credit-background.svg`, and a shared CSS class `dash-card-bg` uses it.
+- Checked: the SVG has no scripts or outside links.
+
+**Files**
+- `frontend/public/images/credit-background.svg` (from the user)
+- `frontend/app/globals.css`
+- `frontend/app/dashboard/page.tsx`
+
+---
+
+## 2026-12-02 – Dashboard Action Center: icons for each step
+
+**What we changed**
+- Each Action Center step box shows a simple line icon next to its count: clipboard (CRO check), phone (call confirmation), user check (BM approval), building (head office approval), coins (cash allocation), hand with coins (cash request), banknote (cash withdrawal), phone forward (second call), pen (loan signature), folder (document filing), shields (insurance requests) and a badge (grant).
+- The icon is amber when requests are waiting and grey when there are none.
+
+**Files**
+- `frontend/app/dashboard/page.tsx`
+
+---
+
+## 2026-12-02 – Dashboard home: simple design and skeleton loading
+
+**What we changed**
+- New plain look for the dashboard home: a light grey page, white cards with thin borders, slate text and one accent colour (cyan, the same as the side menu). Removed the colour blobs, glass effect, gradient title and buttons, sparkle and "ping" effects, and the tilting / zooming cards.
+- Simple line icons (same set as the side menu) replace the emoji in gradient boxes. Each module card has a real one-line description.
+- Action Center: each step is a small box with its count. Amber means requests are waiting, grey means none.
+- Top bar: plain internet status dot (no pulsing), branch, user, Action Center, wallet and an outlined Logout button.
+- Simple animation: cards fade in once and lift slightly on hover. This is switched off when the device asks for reduced motion.
+- Skeleton loading: grey blocks in the shape of the page replace the spinner, both while the dashboard loads and in the Action Center pop-up. The layout's red loading spinner (shown briefly before every page) is now a neutral skeleton.
+- Pop-up buttons: solid colours instead of gradients.
+- Everything works as before (widget hiding, counts, wallet, pop-ups, links). Module cards can also be opened with the keyboard.
+
+**Files**
+- `frontend/app/dashboard/page.tsx`
+- `frontend/app/dashboard/layout.tsx`
+- `frontend/app/globals.css` (small `dash-fade-in` animation)
+
+---
+
+## 2026-12-02 – Login page: background video now plays
+
+**What we changed**
+- The login page now plays `frontend/public/videos/12716-241674181_medium.mp4` (H.264, 20.6 MB, set up to start before it fully downloads) as the muted, looping background.
+
+**Files**
+- `frontend/app/page.tsx`
+- `frontend/public/videos/12716-241674181_medium.mp4` (video file added by the user)
+
+**You need to do**
+- Refresh the login page with Ctrl+F5.
+
+---
+
+## 2026-12-02 – Login page: video background (green on black)
+
+**What we changed**
+- The login page can now show a full-screen background video: muted, looping, behind a dark layer so the card stays easy to read.
+- The colours match a "green grass on black background" video: a near-black page, a white company name and footer, and the button, links and focus colour changed from teal to grass green.
+- The page plays `frontend/public/videos/login-bg.mp4`. If the file is not there, the page shows the same dark background without video. The video is also hidden for users whose device is set to reduce motion.
+- The Pinterest video itself was not copied: its file cannot be downloaded from the page, and no owner or licence is shown.
+
+**Files**
+- `frontend/app/page.tsx`
+
+**You need to do**
+- Put a video you are allowed to use at `frontend/public/videos/login-bg.mp4` (short loop, about 5–15 seconds, 1280–1920 px wide, ideally under 5 MB).
+
+---
+
+## 2026-12-02 – Login page: simpler design
+
+**What we changed**
+- New simple login page: plain light background and one white card. The company logo and name are at the top, followed by a "Sign in" heading, plain inputs, one solid button, a "Forgot your password?" link, and a small © line.
+- Removed the blurred colour blobs, glass effect, gradient text and buttons, the marketing text, and the "Role Based" / "Business Preview" boxes.
+- Login errors and the "password reset" success message now show inside the card instead of a pop-up. Added Show / Hide for the password. The reset-password window keeps the same simple style.
+- Login, password reset and the company name / logo work exactly as before.
+
+**Files**
+- `frontend/app/page.tsx`
+
+---
+
 ## 2026-12-02 – Finance collection report: click a row to see its payment history
 
 **What we changed**

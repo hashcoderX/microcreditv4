@@ -260,35 +260,35 @@ export default function YearEndSummaryReportPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-violet-50 to-sky-100 p-5 md:p-7">
+    <div className="min-h-screen bg-slate-50 p-5 md:p-7">
       <div className="mx-auto max-w-none space-y-6">
-        <div className="rounded-3xl border border-indigo-100 bg-white/85 p-5 shadow-[0_20px_50px_-30px_rgba(79,70,229,0.45)] backdrop-blur-xl">
+        <div className="rounded-lg border border-indigo-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <p className="inline-flex rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-indigo-700">
                 Report Center
               </p>
-              <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-slate-900">Micro Finance Year End Summary</h1>
+              <h1 className="mt-2 text-slate-900 text-xl font-semibold">Micro Finance Year End Summary</h1>
               <p className="mt-1 text-sm text-slate-600">Monthly summary from January to December: collection, capital collection, and profit.</p>
             </div>
             <button
               type="button"
               onClick={() => router.back()}
-              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+              className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800"
             >
               Back
             </button>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-indigo-100 bg-white/90 p-5 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(79,70,229,0.4)]">
+        <div className="rounded-lg border border-indigo-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Year</label>
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(e.target.value)}
-                className="mt-1 w-48 rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="mt-1 w-48 rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-indigo-200"
               >
                 {availableYears.map((year) => (
                   <option key={year} value={String(year)}>
@@ -303,7 +303,7 @@ export default function YearEndSummaryReportPage() {
                   type="button"
                   onClick={handleDownloadCsv}
                   disabled={loading}
-                  className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Download CSV
                 </button>
@@ -311,21 +311,21 @@ export default function YearEndSummaryReportPage() {
                   type="button"
                   onClick={() => void handleDownloadPdf()}
                   disabled={loading}
-                  className="rounded-xl border border-cyan-200 bg-white px-3 py-2 text-sm font-semibold text-cyan-700 hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-lg border border-cyan-200 bg-white px-3 py-2 text-sm font-semibold text-cyan-700 hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Download PDF
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-[320px]">
-                <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-3">
+                <div className="rounded-lg border border-indigo-100 bg-indigo-50/70 p-3">
                   <p className="text-xs uppercase tracking-wide text-indigo-700">Year Collection</p>
                   <p className="text-lg font-extrabold text-indigo-700">{formatMoney(totals.collection)}</p>
                 </div>
-                <div className="rounded-xl border border-cyan-100 bg-cyan-50/70 p-3">
+                <div className="rounded-lg border border-cyan-100 bg-cyan-50/70 p-3">
                   <p className="text-xs uppercase tracking-wide text-cyan-700">Year Capital</p>
                   <p className="text-lg font-extrabold text-cyan-700">{formatMoney(totals.capital)}</p>
                 </div>
-                <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+                <div className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-3">
                   <p className="text-xs uppercase tracking-wide text-emerald-700">Year Profit</p>
                   <p className="text-lg font-extrabold text-emerald-700">{formatMoney(totals.profit)}</p>
                 </div>
@@ -333,8 +333,8 @@ export default function YearEndSummaryReportPage() {
             </div>
           </div>
 
-          <div className="mt-5 overflow-x-auto rounded-2xl border border-indigo-100 bg-white">
-            <div className="border-b border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-sky-50/70 to-emerald-50/70 px-4 py-4">
+          <div className="mt-5 overflow-x-auto rounded-lg border border-indigo-100 bg-white">
+            <div className="border-b border-indigo-100 bg-indigo-50/70 px-4 py-4">
               <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">Graphical Preview</h2>
               <p className="mt-1 text-xs text-slate-500">Bar chart compares monthly collection and capital; line shows monthly profit trend.</p>
             </div>
@@ -351,12 +351,12 @@ export default function YearEndSummaryReportPage() {
                         <div className="w-full rounded-md border border-indigo-100 bg-indigo-50/35 p-1.5">
                           <div className="flex items-end justify-center gap-1 h-44">
                             <div
-                              className="w-3 rounded-sm bg-gradient-to-t from-indigo-600 to-indigo-400"
+                              className="w-3 rounded-sm bg-indigo-600"
                               style={{ height: `${collectionHeight}%` }}
                               title={`${row.monthName} Collection: ${formatMoney(row.totalCollection)}`}
                             />
                             <div
-                              className="w-3 rounded-sm bg-gradient-to-t from-cyan-600 to-cyan-400"
+                              className="w-3 rounded-sm bg-cyan-600"
                               style={{ height: `${capitalHeight}%` }}
                               title={`${row.monthName} Capital: ${formatMoney(row.totalCapital)}`}
                             />
@@ -368,7 +368,7 @@ export default function YearEndSummaryReportPage() {
                   })}
                 </div>
 
-                <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
+                <div className="mt-4 rounded-lg border border-emerald-100 bg-emerald-50/40 p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Profit Trend</p>
                     <p className="text-xs text-slate-500">Monthly profit progression</p>

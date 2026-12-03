@@ -1,6 +1,7 @@
 'use client';
 
-import CompanyNameText from '@/app/components/CompanyNameText';
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import PageSkeleton from '@/app/components/PageSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -635,6 +636,8 @@ export default function RequestLoanPage() {
   const [remoteCustomerMatches, setRemoteCustomerMatches] = useState<ExistingCustomer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number>(0);
   const [activeStep, setActiveStep] = useState(1);
+  // Loan Details: use a loan product (terms from settings) or issue without a product (all terms typed in).
+  const [loanSetupMode, setLoanSetupMode] = useState<'product' | 'custom'>('product');
 
   const [form, setForm] = useState({
     loan_scope: 'center_loan',
@@ -3061,6 +3064,10 @@ export default function RequestLoanPage() {
     }
 
     if (step === 9) {
+      if (loanSetupMode === 'product' && !selectedLoanProduct) {
+        return 'Please select a loan product, or choose "Issue without product".';
+      }
+
       if (!form.loan_amount || Number(form.loan_amount) <= 0) {
         return 'Please enter a valid loan amount.';
       }
@@ -3161,6 +3168,9 @@ export default function RequestLoanPage() {
         {
           ...form,
           reference_no: form.customer_no,
+          // Without a product the server uses the scheme below to work out refundable / installment.
+          loan_product_id: loanSetupMode === 'custom' ? null : Number(form.loan_product_id || 0) || null,
+          interest_calculation_scheme: form.interest_calculation_scheme,
           evaluation_payload_version: EVALUATION_PAYLOAD_VERSION,
           evaluation_payload: asRecord((customerProfilePayload.additional_details as Record<string, unknown>)?.evaluation),
           customer_no: normalizeCustomerNo(form.customer_code),
@@ -3595,88 +3605,35 @@ export default function RequestLoanPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-green-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-100 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <div className="absolute -top-20 -left-16 h-80 w-80 rounded-full bg-emerald-300 blur-3xl"></div>
-        <div className="absolute top-32 right-0 h-96 w-96 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-200 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
       <div className="max-w-none mx-auto">
-        <nav className="relative z-10 mb-6 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl">
-          <div className="px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center">
-                <div className="flex-shrink-0 flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-lg flex items-center justify-center">
-                    <span className="text-white font-bold text-sm">DOF</span>
-                  </div>
-                  <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent truncate max-w-[220px] sm:max-w-none">
-                    <CompanyNameText />
-                  </h1>
-                </div>
-              </div>
+        <ModuleTopBar
+          title="Loan requests"
+          onBack={() => router.push('/dashboard/microfinance/loans')}
+          backLabel="Back to Loans"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => router.push('/dashboard/microfinance/loans')}
-                  className="rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50"
-                >
-                  Back to Loans
-                </button>
-
-                <div className="hidden sm:flex items-center space-x-2 text-xs sm:text-sm text-gray-600">
-                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                  <span>System Online</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => router.push('/dashboard/action-center')}
-                  className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-                >
-                  <span className="text-base">🔔</span>
-                  <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                  <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                    {actionCenterTotalCount}
-                  </span>
-                </button>
-
-                <div className="hidden sm:flex items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left">
-                  <div className="leading-tight">
-                    <p className="text-xs font-semibold text-slate-900 max-w-[220px] truncate">{displayName}</p>
-                    <p className="text-[11px] text-slate-500 truncate">{roleName}</p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={handleLogout}
-                  className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-                >
-                  Logout
-                </button>
-              </div>
-            </div>
-          </div>
-        </nav>
-
-        <form onSubmit={handleSubmit} className="bg-white/80 backdrop-blur-xl rounded-3xl border border-white/80 shadow-[0_20px_60px_-25px_rgba(13,148,136,0.5)] p-6 md:p-8 space-y-8 relative z-10">
+        <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-slate-200 shadow-sm p-6 md:p-8 space-y-8 relative z-10">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
               <span className="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-700">
                 Loan Officer Workspace
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">Request Loan</h1>
+              <h1 className="text-slate-900 mt-3 text-xl font-semibold">Request Loan</h1>
               <p className="text-sm text-slate-600 mt-1">Fast, guided registration with auto-generated reference no and existing-customer lookup by customer number, NIC, or name.</p>
             </div>
-            <button type="button" onClick={() => router.push('/dashboard/microfinance/loans')} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-sm font-semibold shadow-lg">
+            <button type="button" onClick={() => router.push('/dashboard/microfinance/loans')} className="px-4 py-2 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-sm font-semibold shadow-sm">
               Back
             </button>
           </div>
@@ -3689,7 +3646,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_panel`)}
-                    className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide step navigator widget"
                   >
                     ×
@@ -3723,7 +3680,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_1_location_mapping`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Location Mapping widget"
                   >
                     ×
@@ -3807,7 +3764,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_2_officer_team`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Officer and Team widget"
                   >
                     ×
@@ -3891,7 +3848,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_3_customer_details`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Customer Details widget"
                   >
                     ×
@@ -3920,7 +3877,7 @@ export default function RequestLoanPage() {
                       />
 
                       {showCustomerLookupOptions && (
-                        <div className="absolute z-30 mt-1 w-full rounded-xl border border-emerald-100 bg-white shadow-xl max-h-64 overflow-auto">
+                        <div className="absolute z-30 mt-1 w-full rounded-lg border border-emerald-100 bg-white shadow-sm max-h-64 overflow-auto">
                           {customerLookupLoading ? (
                             <div className="px-3 py-2 text-sm text-slate-500">Searching customers...</div>
                           ) : customerLookupOptions.length > 0 ? (
@@ -3948,7 +3905,7 @@ export default function RequestLoanPage() {
                   </div>
                   {selectedCustomer ? (
                     <div className="md:col-span-3 space-y-3">
-                      <div className={`rounded-xl border p-3 text-sm ${customerProfileCompletionScore >= minProfileCompletionPercent ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+                      <div className={`rounded-lg border p-3 text-sm ${customerProfileCompletionScore >= minProfileCompletionPercent ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
                         <p className="font-semibold uppercase tracking-wide">Step 3 Attention</p>
                         <p className="mt-1">
                           Profile completion: <span className="font-bold">{customerProfileCompletionScore}%</span>
@@ -3961,7 +3918,7 @@ export default function RequestLoanPage() {
                               : `Customer is below ${minProfileCompletionPercent}%. Complete profile details to continue.`}
                         </p>
                       </div>
-                      <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
+                      <div className="rounded-lg border border-emerald-100 bg-emerald-50/50 p-4">
                       <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Selected Customer</p>
                       <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
@@ -3985,7 +3942,7 @@ export default function RequestLoanPage() {
 
                     </div>
                   ) : (
-                    <div className="md:col-span-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                    <div className="md:col-span-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                       Select a registered customer before continuing.
                     </div>
                   )}
@@ -3999,7 +3956,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_4_family_financial`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Family and Financial widget"
                   >
                     ×
@@ -4007,17 +3964,17 @@ export default function RequestLoanPage() {
                 </WidgetCloseGate>
                 <h2 className="sectionTitle">Family, Financial Behaviour, Banking, Existing Loans & Credit</h2>
                 {!selectedCustomer ? (
-                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                  <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Select a registered customer in Step 3 before continuing.
                   </div>
                 ) : (
                   <>
-                    <div className="mt-4 rounded-xl border border-cyan-200 bg-cyan-50/40 p-3 text-xs text-cyan-900">
+                    <div className="mt-4 rounded-lg border border-cyan-200 bg-cyan-50/40 p-3 text-xs text-cyan-900">
                       Fill these details section by section. Use numbers for counts/amounts and short notes for behavior/history fields.
                     </div>
 
                     <div className="mt-4 space-y-4">
-                      <div className="rounded-xl border border-cyan-200 bg-white/90 p-4">
+                      <div className="rounded-lg border border-cyan-200 bg-white p-4">
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-800">Family Information</p>
                         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
                           <div>
@@ -4051,7 +4008,7 @@ export default function RequestLoanPage() {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-cyan-200 bg-white/90 p-4">
+                      <div className="rounded-lg border border-cyan-200 bg-white p-4">
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-800">Financial Behaviour</p>
                         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
                           <div>
@@ -4069,7 +4026,7 @@ export default function RequestLoanPage() {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-cyan-200 bg-white/90 p-4">
+                      <div className="rounded-lg border border-cyan-200 bg-white p-4">
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-800">Banking Relationship</p>
                         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
                           <div>
@@ -4091,7 +4048,7 @@ export default function RequestLoanPage() {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-cyan-200 bg-white/90 p-4">
+                      <div className="rounded-lg border border-cyan-200 bg-white p-4">
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-800">Existing Loans & Credit</p>
                         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
                           <div>
@@ -4116,7 +4073,7 @@ export default function RequestLoanPage() {
                         </div>
 
                         {customerEnhancementForm.existing_loans && (
-                          <div className="mt-4 rounded-xl border border-cyan-100 bg-cyan-50/40 p-3">
+                          <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-50/40 p-3">
                             <div className="flex items-center justify-between">
                               <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-800">Loan Details (Multiple Institutions)</p>
                               <button
@@ -4180,7 +4137,7 @@ export default function RequestLoanPage() {
                       </div>
                     </div>
 
-                    <div className="mt-4 rounded-xl border border-cyan-200 bg-white/80 p-3">
+                    <div className="mt-4 rounded-lg border border-cyan-200 bg-white p-3">
                       <div className="flex items-center justify-between">
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-800">Relationals</p>
                         <button type="button" className="rounded-md border border-cyan-200 bg-cyan-50 px-2 py-1 text-xs font-semibold text-cyan-800" onClick={addCustomerRelational}>+ Add</button>
@@ -4222,7 +4179,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_5_documents`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Documents widget"
                   >
                     ×
@@ -4230,7 +4187,7 @@ export default function RequestLoanPage() {
                 </WidgetCloseGate>
                 <h2 className="sectionTitle">Documents</h2>
                 {!selectedCustomer ? (
-                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                  <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Select a registered customer in Step 3 before continuing.
                   </div>
                 ) : (
@@ -4278,7 +4235,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_6_residence_images`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Residence Images widget"
                   >
                     ×
@@ -4286,7 +4243,7 @@ export default function RequestLoanPage() {
                 </WidgetCloseGate>
                 <h2 className="sectionTitle">Residence Environment Images</h2>
                 {!selectedCustomer ? (
-                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                  <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Select a registered customer in Step 3 before continuing.
                   </div>
                 ) : (
@@ -4303,7 +4260,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_7_risk_assessment`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Evaluation widget"
                   >
                     ×
@@ -4311,12 +4268,12 @@ export default function RequestLoanPage() {
                 </WidgetCloseGate>
                 <h2 className="sectionTitle">Evaluation</h2>
                 {!selectedCustomer ? (
-                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                  <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Select a registered customer in Step 3 before continuing.
                   </div>
                 ) : (
                   <div className="mt-3 space-y-4">
-                    <div className="rounded-xl border border-amber-200 bg-white/90 p-4">
+                    <div className="rounded-lg border border-amber-200 bg-white p-4">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">1. Income Generation Activities</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {incomeGenerationActivityOptions.map((activity) => {
@@ -4357,7 +4314,7 @@ export default function RequestLoanPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-amber-200 bg-white/90 p-4">
+                    <div className="rounded-lg border border-amber-200 bg-white p-4">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">2. Information of Assets</p>
                       <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-4">
                         <div>
@@ -4389,7 +4346,7 @@ export default function RequestLoanPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-amber-200 bg-white/90 p-4">
+                    <div className="rounded-lg border border-amber-200 bg-white p-4">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">3. Details of Loans Taken from Other Institutions</p>
                       <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
@@ -4411,10 +4368,10 @@ export default function RequestLoanPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-amber-200 bg-white/90 p-4">
+                    <div className="rounded-lg border border-amber-200 bg-white p-4">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">4. Income & Expenses of the Family</p>
                       <div className="mt-3 grid grid-cols-1 gap-4 xl:grid-cols-2">
-                        <div className="overflow-x-auto rounded-xl border border-amber-100">
+                        <div className="overflow-x-auto rounded-lg border border-amber-100">
                           <table className="min-w-full text-sm">
                             <thead className="bg-amber-50">
                               <tr>
@@ -4452,7 +4409,7 @@ export default function RequestLoanPage() {
                           </table>
                         </div>
 
-                        <div className="overflow-x-auto rounded-xl border border-amber-100">
+                        <div className="overflow-x-auto rounded-lg border border-amber-100">
                           <table className="min-w-full text-sm">
                             <thead className="bg-amber-50">
                               <tr>
@@ -4559,11 +4516,11 @@ export default function RequestLoanPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-amber-200 bg-white/90 p-4">
+                    <div className="rounded-lg border border-amber-200 bg-white p-4">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">5. Income & Expenses of the Business</p>
                       <div className="mt-3 space-y-4">
                         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                          <div className="overflow-x-auto rounded-xl border border-amber-100">
+                          <div className="overflow-x-auto rounded-lg border border-amber-100">
                             <table className="min-w-full text-sm">
                               <thead className="bg-amber-50">
                                 <tr>
@@ -4607,7 +4564,7 @@ export default function RequestLoanPage() {
                             </table>
                           </div>
 
-                          <div className="overflow-x-auto rounded-xl border border-amber-100">
+                          <div className="overflow-x-auto rounded-lg border border-amber-100">
                             <table className="min-w-full text-sm">
                               <thead className="bg-amber-50">
                                 <tr>
@@ -4688,7 +4645,7 @@ export default function RequestLoanPage() {
                           </div>
                         </div>
 
-                        <div className="overflow-x-auto rounded-xl border border-amber-100">
+                        <div className="overflow-x-auto rounded-lg border border-amber-100">
                           <table className="min-w-full text-sm">
                             <tbody className="divide-y divide-amber-100 bg-white">
                               <tr>
@@ -4739,7 +4696,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_8_guarantors`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Guarantors widget"
                   >
                     ×
@@ -4751,7 +4708,7 @@ export default function RequestLoanPage() {
                 </div>
                 <div className="space-y-4">
                   {guarantors.map((g, index) => (
-                    <div key={index} className="grid grid-cols-1 md:grid-cols-5 gap-3 border border-cyan-100 rounded-xl p-3 bg-white/95">
+                    <div key={index} className="grid grid-cols-1 md:grid-cols-5 gap-3 border border-cyan-100 rounded-lg p-3 bg-white">
                       <div className="md:col-span-5 relative">
                         <label className="fieldLabel">Find Existing Guarantor (Name or NIC)</label>
                         <input
@@ -4768,7 +4725,7 @@ export default function RequestLoanPage() {
                         />
 
                         {activeGuarantorFinderIndex === index && (guarantorFinderQueryByIndex[index] || '').trim() !== '' && (
-                          <div className="absolute z-20 mt-1 w-full rounded-xl border border-cyan-100 bg-white shadow-xl max-h-56 overflow-auto">
+                          <div className="absolute z-20 mt-1 w-full rounded-lg border border-cyan-100 bg-white shadow-sm max-h-56 overflow-auto">
                             {findGuarantorMatches(guarantorFinderQueryByIndex[index] || '').length === 0 ? (
                               <p className="px-3 py-2 text-xs text-slate-500">No guarantor matches found.</p>
                             ) : (
@@ -4854,7 +4811,7 @@ export default function RequestLoanPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}step_9_loan_details`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Loan Details widget"
                   >
                     ×
@@ -4862,7 +4819,44 @@ export default function RequestLoanPage() {
                 </WidgetCloseGate>
                 <h2 className="sectionTitle">Loan Details</h2>
                 <div className="mt-4 space-y-4">
-                  <div className="rounded-xl border border-blue-200 bg-white/90 p-4">
+                  <div className="rounded-lg border border-blue-200 bg-white p-4">
+                    <h3 className="text-sm font-bold uppercase tracking-wide text-blue-800">How do you want to issue this loan?</h3>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Loan setup">
+                      {([
+                        { mode: 'product', title: 'Use a loan product', hint: 'Rate, terms and charges come from the product in settings.' },
+                        { mode: 'custom', title: 'Issue without product', hint: 'Type in the rate, terms and charges yourself.' },
+                      ] as const).map((option) => {
+                        const active = loanSetupMode === option.mode;
+                        return (
+                          <button
+                            key={option.mode}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => {
+                              setLoanSetupMode(option.mode);
+                              if (option.mode === 'custom') {
+                                // Keep the values already on screen as a starting point, but unlink the product.
+                                setForm((prev) => ({ ...prev, loan_product_id: 0 }));
+                              }
+                            }}
+                            className={`rounded-lg border px-4 py-3 text-left transition-colors ${active ? 'border-cyan-600 bg-cyan-50 ring-1 ring-cyan-600' : 'border-slate-200 bg-white hover:border-cyan-300'}`}
+                          >
+                            <span className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                              <span className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${active ? 'border-cyan-700' : 'border-slate-300'}`}>
+                                {active ? <span className="h-2 w-2 rounded-full bg-cyan-700" /> : null}
+                              </span>
+                              {option.title}
+                            </span>
+                            <span className="mt-1 block pl-6 text-xs text-slate-500">{option.hint}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {loanSetupMode === 'product' ? (
+                  <div className="rounded-lg border border-blue-200 bg-white p-4">
                     <h3 className="text-sm font-bold uppercase tracking-wide text-blue-800">Select Loan Product</h3>
                     <p className="mt-1 text-xs text-slate-600">Choose a product from settings to auto-fill interest type, rate, terms count, and refund option.</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
@@ -4873,7 +4867,7 @@ export default function RequestLoanPage() {
                           value={form.loan_product_id}
                           onChange={(e) => applyLoanProduct(Number(e.target.value))}
                         >
-                          <option value={0}>Select Loan Product (Optional)</option>
+                          <option value={0}>Select Loan Product</option>
                           {loanProducts
                             .filter((product) => Boolean(product.is_active))
                             .map((product) => (
@@ -4883,7 +4877,7 @@ export default function RequestLoanPage() {
                             ))}
                         </select>
                       </div>
-                      <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs text-slate-700">
+                      <div className="rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs text-slate-700">
                         {selectedLoanProduct ? (
                           <div className="space-y-1">
                             <p><span className="font-semibold text-slate-900">Selected:</span> {selectedLoanProduct.name}</p>
@@ -4911,16 +4905,21 @@ export default function RequestLoanPage() {
                             </p>
                           </div>
                         ) : (
-                          <p>Select a product to auto-fill defaults. You can still modify values below.</p>
+                          <p>Select a product to fill in the loan terms.</p>
                         )}
                       </div>
                     </div>
                   </div>
+                  ) : null}
 
-                  {!selectedLoanProduct ? (
-                    <div className="rounded-xl border border-blue-200 bg-white/95 p-4">
-                      <h3 className="text-sm font-bold uppercase tracking-wide text-blue-800">Custom Loan Details</h3>
-                      <p className="mt-1 text-xs text-slate-600">Adjust any values below as needed before final submission.</p>
+                  {loanSetupMode === 'product' && !selectedLoanProduct ? (
+                    <div className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600">
+                      Select a loan product above to see the loan terms, or choose <span className="font-semibold">Issue without product</span>.
+                    </div>
+                  ) : loanSetupMode === 'custom' ? (
+                    <div className="rounded-lg border border-blue-200 bg-white p-4">
+                      <h3 className="text-sm font-bold uppercase tracking-wide text-blue-800">Loan Details (without product)</h3>
+                      <p className="mt-1 text-xs text-slate-600">Type in every value. Only the reference number is set by the system. Refundable and installment are worked out from the rate, terms and scheme (the server checks them again).</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3">
                         <div>
                           <label className="fieldLabel">Reference No</label>
@@ -4929,7 +4928,7 @@ export default function RequestLoanPage() {
                         <div>
                           <label className="fieldLabel">Loan Amount *</label>
                           <input
-                            className="input bg-slate-100"
+                            className="input"
                             type="number"
                             min="0"
                             step="0.01"
@@ -4938,7 +4937,6 @@ export default function RequestLoanPage() {
                             onChange={(e) => setForm((p) => ({ ...p, loan_amount: e.target.value }))}
                             onBlur={handleLoanAmountBlur}
                             required
-                            disabled
                           />
                         </div>
                         <div>
@@ -5046,19 +5044,19 @@ export default function RequestLoanPage() {
                         </div>
                         <div>
                           <label className="fieldLabel">Document Charges</label>
-                          <input className="input" type="number" min="0" step="0.01" placeholder="Auto from percentage" value={form.document_charges} readOnly />
+                          <input className="input" type="number" min="0" step="0.01" placeholder="Enter amount" value={form.document_charges} onChange={(e) => setForm((p) => ({ ...p, document_charges: e.target.value }))} />
                         </div>
                         <div>
                           <label className="fieldLabel">Extra Document Charges</label>
-                          <input className="input bg-slate-100" type="number" min="0" step="0.01" placeholder="Auto by extra term months" value={form.extra_document_charges} readOnly />
+                          <input className="input" type="number" min="0" step="0.01" placeholder="Enter amount" value={form.extra_document_charges} onChange={(e) => setForm((p) => ({ ...p, extra_document_charges: e.target.value }))} />
                         </div>
                         <div>
                           <label className="fieldLabel">Stamp Charges</label>
-                          <input className="input" type="number" min="0" step="0.01" placeholder="Auto from percentage" value={form.stamp_charges} readOnly />
+                          <input className="input" type="number" min="0" step="0.01" placeholder="Enter amount" value={form.stamp_charges} onChange={(e) => setForm((p) => ({ ...p, stamp_charges: e.target.value }))} />
                         </div>
                         <div>
                           <label className="fieldLabel">Insurance Charges</label>
-                          <input className="input" type="number" min="0" step="0.01" placeholder="Auto from percentage" value={form.insurance_charges} readOnly />
+                          <input className="input" type="number" min="0" step="0.01" placeholder="Enter amount" value={form.insurance_charges} onChange={(e) => setForm((p) => ({ ...p, insurance_charges: e.target.value }))} />
                         </div>
                         <div>
                           <label className="fieldLabel">Charges Collection Mode *</label>
@@ -5115,7 +5113,7 @@ export default function RequestLoanPage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-blue-200 bg-white/95 p-4">
+                    <div className="rounded-lg border border-blue-200 bg-white p-4">
                       <div>
                         <h3 className="text-sm font-bold uppercase tracking-wide text-blue-800">Product Loan Details</h3>
                         <p className="mt-1 text-xs text-slate-600">Loan terms are auto-filled from selected product. You can adjust loan amount, terms count, and loan request date.</p>
@@ -5317,7 +5315,7 @@ export default function RequestLoanPage() {
               )}
 
               {!isActiveStepVisible && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                   This step widget is hidden. Use the step tabs to continue, or restore hidden widgets from dashboard.
                 </div>
               )}
@@ -5328,7 +5326,7 @@ export default function RequestLoanPage() {
                     type="button"
                     onClick={() => setActiveStep((prev) => Math.max(prev - 1, 1))}
                     disabled={activeStep === 1}
-                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Back Step
                   </button>
@@ -5338,12 +5336,12 @@ export default function RequestLoanPage() {
                       type="button"
                       onClick={handleNextStep}
                       disabled={isStep3AttentionActive}
-                      className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold shadow-lg hover:from-emerald-700 hover:to-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-emerald-600 text-white font-semibold shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       Continue
                     </button>
                   ) : (
-                    <button disabled={loading} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold shadow-lg disabled:opacity-70 disabled:cursor-not-allowed hover:from-emerald-700 hover:to-teal-700">
+                    <button disabled={loading} className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-emerald-600 text-white font-semibold shadow-sm disabled:opacity-70 disabled:cursor-not-allowed hover:bg-emerald-700">
                       {loading && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span>}
                       {loading ? 'Registering Loan...' : 'Register Loan'}
                     </button>
@@ -5354,12 +5352,12 @@ export default function RequestLoanPage() {
 
             <div className="xl:col-span-1">
               {showLiveSummary && (
-              <div className="sticky top-6 relative rounded-2xl border border-emerald-100 bg-white/90 shadow-lg p-5 space-y-4">
+              <div className="sticky top-6 relative rounded-lg border border-emerald-100 bg-white shadow-sm p-5 space-y-4">
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}live_summary`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide Live Summary widget"
                   >
                     ×
@@ -5401,7 +5399,7 @@ export default function RequestLoanPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-4 text-sm space-y-1 text-black">
+                <div className="rounded-lg bg-emerald-50 border border-emerald-100 p-4 text-sm space-y-1 text-black">
                   <p><span className="font-semibold">Loan Scope:</span> {form.loan_scope === 'center_loan' ? 'Center Loan' : form.loan_scope === 'route_loan' ? 'Route Loan' : 'Direct Loan'}</p>
                   <p><span className="font-semibold">Route:</span> {selectedRoute?.name || '-'}</p>
                   <p><span className="font-semibold">Center:</span> {selectedCenter?.name || '-'}</p>
@@ -5600,7 +5598,7 @@ export default function RequestLoanPage() {
 
       {requestedLoanEditModal.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 px-4 py-8">
-          <div className="w-full max-w-5xl rounded-2xl border border-cyan-100 bg-white p-5 shadow-2xl max-h-[92vh] overflow-auto">
+          <div className="w-full max-w-5xl rounded-lg border border-cyan-100 bg-white p-5 shadow-xl max-h-[92vh] overflow-auto">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Edit Requested Loan</h3>
@@ -5800,7 +5798,7 @@ export default function RequestLoanPage() {
             {requestedLoanEditModal.activeStep === 4 && (
               <div className="sectionCard cyan">
                 <h4 className="sectionTitle">Guarantors</h4>
-                <div className="mt-4 rounded-xl border border-cyan-100 bg-cyan-50/50 p-4 text-sm text-slate-700">
+                <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-50/50 p-4 text-sm text-slate-700">
                   {(currentRequestedEditLoan?.guarantors || []).length === 0 ? (
                     <p>No guarantors available for this request.</p>
                   ) : (
@@ -5927,7 +5925,7 @@ export default function RequestLoanPage() {
                 <button
                   type="button"
                   onClick={nextRequestedLoanEditStep}
-                  className="rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-sm font-semibold text-white"
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
                   disabled={requestedLoanEditModal.saving}
                 >
                   Continue
@@ -5936,7 +5934,7 @@ export default function RequestLoanPage() {
                 <button
                   type="button"
                   onClick={submitRequestedLoanEdit}
-                  className="rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-70"
+                  className="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-70"
                   disabled={requestedLoanEditModal.saving}
                 >
                   {requestedLoanEditModal.saving ? 'Saving...' : 'Save Changes'}
@@ -5957,7 +5955,7 @@ export default function RequestLoanPage() {
 
       {modal.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-emerald-100">
+          <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl border border-emerald-100">
             <h3 className="text-lg font-bold text-slate-900">{modal.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{modal.message}</p>
             <div className="mt-5 flex justify-end">
@@ -5971,7 +5969,7 @@ export default function RequestLoanPage() {
                   </button>
                   <button
                     onClick={confirmModal}
-                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-semibold"
+                    className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold"
                   >
                     {modal.confirmLabel || 'Confirm'}
                   </button>
@@ -5979,7 +5977,7 @@ export default function RequestLoanPage() {
               ) : (
                 <button
                   onClick={closeModal}
-                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-semibold"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold"
                 >
                   OK
                 </button>

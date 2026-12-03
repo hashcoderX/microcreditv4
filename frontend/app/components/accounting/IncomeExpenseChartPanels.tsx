@@ -38,7 +38,7 @@ function ChartPanel({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm h-full chart-animate-panel">
+    <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm h-full chart-animate-panel">
       <div className="flex items-center gap-2 mb-4">
         <Icon className="h-4 w-4 text-violet-700 chart-animate-icon" />
         <h3 className="text-sm font-bold text-black">{title}</h3>
@@ -106,7 +106,7 @@ function PeriodTimelineChart({
                   </div>
                   <div className="h-2 rounded-full bg-emerald-100 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 chart-animate-fill"
+                      className="h-full rounded-full bg-emerald-500 chart-animate-fill"
                       style={{
                         width: `${Math.max(incomeWidth, row.interest_income > 0 ? 4 : 0)}%`,
                         animationDelay: chartStaggerDelay(index, 0.15),
@@ -122,7 +122,7 @@ function PeriodTimelineChart({
                   </div>
                   <div className="h-2 rounded-full bg-rose-100 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-rose-500 to-red-500 chart-animate-fill"
+                      className="h-full rounded-full bg-rose-500 chart-animate-fill"
                       style={{
                         width: `${Math.max(expenseWidth, row.total_expense > 0 ? 4 : 0)}%`,
                         animationDelay: chartStaggerDelay(index, 0.22),
@@ -138,7 +138,7 @@ function PeriodTimelineChart({
                   </div>
                   <div className="h-2 rounded-full bg-violet-100 overflow-hidden">
                     <div
-                      className={`h-full rounded-full chart-animate-fill ${row.net_profit >= 0 ? 'bg-gradient-to-r from-violet-500 to-indigo-500' : 'bg-gradient-to-r from-rose-600 to-red-500'}`}
+                      className={`h-full rounded-full chart-animate-fill ${row.net_profit >= 0 ? 'bg-violet-500' : 'bg-rose-600'}`}
                       style={{
                         width: `${Math.max(profitWidth, row.net_profit !== 0 ? 4 : 0)}%`,
                         animationDelay: chartStaggerDelay(index, 0.29),
@@ -195,7 +195,7 @@ function PeriodProfitBarChart({
               </p>
               <div className="w-full flex items-end justify-center h-40">
                 <div
-                  className={`w-full max-w-[44px] rounded-t-xl shadow-sm chart-animate-bar chart-animate-fill ${negative ? 'bg-gradient-to-t from-rose-600 to-rose-400' : 'bg-gradient-to-t from-emerald-600 to-teal-400'}`}
+                  className={`w-full max-w-[44px] rounded-t-xl shadow-sm chart-animate-bar chart-animate-fill ${negative ? 'bg-rose-600' : 'bg-emerald-600'}`}
                   style={{ height: `${height}%`, animationDelay: chartStaggerDelay(index, 0.2) }}
                 />
               </div>
@@ -274,7 +274,7 @@ export function IncomeExpenseCharts({
 
   return (
     <div className="space-y-4">
-      <div className="chart-animate-panel rounded-2xl border border-violet-100 bg-white/70 px-4 py-3">
+      <div className="chart-animate-panel rounded-2xl border border-violet-100 bg-white px-4 py-3">
         <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-violet-700">Visual Summary</p>
         <h2 className="text-lg font-extrabold text-black mt-1">Income &amp; Expense Charts</h2>
         <p className="text-xs text-slate-600 mt-1">

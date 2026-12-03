@@ -20,7 +20,6 @@ import {
   History,
   PieChart,
   RefreshCw,
-  Sparkles,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -28,7 +27,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
 const inputClass =
-  'w-full rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-200/70';
+  'w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-200/70';
 
 type ReportTab = 'running' | 'rejected' | 'analytics' | 'settled';
 
@@ -530,7 +529,7 @@ export default function MortgageReportsPage() {
           type="button"
           disabled={page <= 1}
           onClick={onPrev}
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           Prev
@@ -539,7 +538,7 @@ export default function MortgageReportsPage() {
           type="button"
           disabled={page >= lastPage}
           onClick={onNext}
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
         >
           Next
           <ChevronRight className="h-3.5 w-3.5" />
@@ -551,20 +550,20 @@ export default function MortgageReportsPage() {
   const ExportButtons = ({ onCsv, onPdf, accent }: { onCsv: () => void; onPdf: () => void; accent: 'cyan' | 'rose' | 'emerald' }) => {
     const pdfClass =
       accent === 'rose'
-        ? 'from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700'
+        ? 'bg-rose-600 hover:bg-rose-700'
         : accent === 'emerald'
-          ? 'from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700'
-          : 'from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700';
+          ? 'bg-emerald-600 hover:bg-emerald-700'
+          : 'bg-teal-600 hover:bg-teal-700';
     const borderClass =
       accent === 'rose' ? 'border-rose-200 text-rose-800 hover:bg-rose-50' : accent === 'emerald' ? 'border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'border-teal-200 text-teal-800 hover:bg-teal-50';
 
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onCsv} className={`inline-flex items-center gap-1.5 rounded-xl border bg-white px-3 py-1.5 text-xs font-semibold ${borderClass}`}>
+        <button type="button" onClick={onCsv} className={`inline-flex items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold ${borderClass}`}>
           <FileSpreadsheet className="h-3.5 w-3.5" />
           CSV
         </button>
-        <button type="button" onClick={onPdf} className={`inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r px-3 py-1.5 text-xs font-semibold text-white shadow-sm ${pdfClass}`}>
+        <button type="button" onClick={onPdf} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white shadow-sm ${pdfClass}`}>
           <FileText className="h-3.5 w-3.5" />
           PDF
         </button>
@@ -573,7 +572,7 @@ export default function MortgageReportsPage() {
   };
 
   const pageFallback = (
-    <div className="flex min-h-screen items-center justify-center bg-[#0a1418]">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <div className="flex flex-col items-center gap-4">
         <div className="h-14 w-14 animate-spin rounded-full border-2 border-teal-400/30 border-t-teal-400" />
         <p className="text-sm font-medium text-teal-100/80">Loading report center...</p>
@@ -589,14 +588,14 @@ export default function MortgageReportsPage() {
   ];
 
   const kpiCards = [
-    { key: 'kpi_total', label: 'Total', value: metrics.total, tone: 'text-slate-700', bg: 'from-slate-500/10 to-gray-500/5' },
-    { key: 'kpi_running', label: 'Running', value: metrics.running, tone: 'text-teal-700', bg: 'from-teal-500/10 to-cyan-500/5' },
-    { key: 'kpi_approved', label: 'Approved', value: metrics.approved, tone: 'text-emerald-700', bg: 'from-emerald-500/10 to-green-500/5' },
-    { key: 'kpi_submitted', label: 'Submitted', value: metrics.submitted, tone: 'text-amber-700', bg: 'from-amber-500/10 to-orange-500/5' },
-    { key: 'kpi_rejected', label: 'Rejected', value: metrics.rejected, tone: 'text-rose-700', bg: 'from-rose-500/10 to-red-500/5' },
-    { key: 'kpi_settled', label: 'Settled', value: metrics.settled, tone: 'text-cyan-700', bg: 'from-cyan-500/10 to-blue-500/5' },
-    { key: 'kpi_requested', label: 'Requested', value: formatAmount(metrics.totalRequested), tone: 'text-indigo-700', bg: 'from-indigo-500/10 to-violet-500/5' },
-    { key: 'kpi_approved_value', label: 'Approved Value', value: formatAmount(metrics.totalApproved), tone: 'text-teal-700', bg: 'from-teal-500/10 to-emerald-500/5' },
+    { key: 'kpi_total', label: 'Total', value: metrics.total, tone: 'text-slate-700', bg: 'bg-slate-500/10' },
+    { key: 'kpi_running', label: 'Running', value: metrics.running, tone: 'text-teal-700', bg: 'bg-teal-500/10' },
+    { key: 'kpi_approved', label: 'Approved', value: metrics.approved, tone: 'text-emerald-700', bg: 'bg-emerald-500/10' },
+    { key: 'kpi_submitted', label: 'Submitted', value: metrics.submitted, tone: 'text-amber-700', bg: 'bg-amber-500/10' },
+    { key: 'kpi_rejected', label: 'Rejected', value: metrics.rejected, tone: 'text-rose-700', bg: 'bg-rose-500/10' },
+    { key: 'kpi_settled', label: 'Settled', value: metrics.settled, tone: 'text-cyan-700', bg: 'bg-cyan-500/10' },
+    { key: 'kpi_requested', label: 'Requested', value: formatAmount(metrics.totalRequested), tone: 'text-indigo-700', bg: 'bg-indigo-500/10' },
+    { key: 'kpi_approved_value', label: 'Approved Value', value: formatAmount(metrics.totalApproved), tone: 'text-teal-700', bg: 'bg-teal-500/10' },
   ];
   const visibleKpiCards = kpiCards.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
 
@@ -638,7 +637,7 @@ export default function MortgageReportsPage() {
         <button
           type="button"
           onClick={() => openHistoryModal(row)}
-          className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
         >
           <History className="h-3.5 w-3.5" />
           History
@@ -666,43 +665,30 @@ export default function MortgageReportsPage() {
 
   return (
     <ClientMountGate fallback={pageFallback}>
-      <div className="relative min-h-screen overflow-hidden bg-[#f2f7f6]">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-24 top-0 h-96 w-96 rounded-full bg-teal-400/20 blur-3xl" />
-          <div className="absolute right-0 top-20 h-[28rem] w-[28rem] rounded-full bg-cyan-500/12 blur-3xl" />
-          <div className="absolute bottom-0 left-1/4 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl" />
-          <div
-            className="absolute inset-0 opacity-[0.3]"
-            style={{
-              backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(20,184,166,0.1) 1px, transparent 0)',
-              backgroundSize: '26px 26px',
-            }}
-          />
-        </div>
+      <div className="relative min-h-screen overflow-hidden bg-slate-50">
 
         <div className="relative z-10 mx-auto max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8">
           {widgetNotice ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
               {widgetNotice}
             </div>
           ) : null}
 
           {!showAnyWidget ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
               All widgets are hidden. Use Restore Hidden Widgets from the dashboard to bring them back.
             </div>
           ) : null}
 
           {/* Hero */}
           {showHeroWidget ? (
-          <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#0a1816] via-[#0f3d38] to-[#115e59] text-white shadow-[0_30px_80px_-24px_rgba(17,94,89,0.8)]">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(45,212,191,0.25),transparent_42%)]" />
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-900 shadow-sm">
             <div className="relative p-6 md:p-8">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}hero`)}
-                  className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-white/85 text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide mortgage reports hero widget"
                 >
                   ×
@@ -710,12 +696,11 @@ export default function MortgageReportsPage() {
               </WidgetCloseGate>
               <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                 <div className="max-w-2xl">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-teal-300/30 bg-teal-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-teal-100">
-                    <Sparkles className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                     Mortgage Analytics
                   </span>
-                  <h1 className="mt-4 text-3xl font-black tracking-tight md:text-4xl">Mortgage Report Center</h1>
-                  <p className="mt-2 text-sm leading-relaxed text-teal-50/90 md:text-base">
+                  <h1 className="mt-4 text-xl font-semibold">Mortgage Report Center</h1>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-500 md:text-base">
                     Dedicated mortgage intelligence — running book, rejections, portfolio mix, and settled account histories with export tools.
                   </p>
                 </div>
@@ -723,7 +708,7 @@ export default function MortgageReportsPage() {
                   <button
                     type="button"
                     onClick={() => router.push('/dashboard/mortgages')}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Mortgages Hub
@@ -732,7 +717,7 @@ export default function MortgageReportsPage() {
                     type="button"
                     onClick={() => token && fetchRows(token)}
                     disabled={loading}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 to-cyan-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-teal-500/30 transition hover:brightness-110 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-lg bg-teal-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm transition hover:opacity-90 disabled:opacity-60"
                   >
                     <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                     Refresh
@@ -751,7 +736,7 @@ export default function MortgageReportsPage() {
                     key={link.href}
                     type="button"
                     onClick={() => router.push(link.href)}
-                    className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/15"
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     {link.label}
                   </button>
@@ -765,12 +750,12 @@ export default function MortgageReportsPage() {
           {showKpiWidget ? (
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
             {visibleKpiCards.map((item) => (
-              <div key={item.label} className={`rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-3 shadow-sm backdrop-blur`}>
+              <div key={item.label} className={`rounded-lg border border-slate-200 r ${item.bg} p-3 shadow-sm`}>
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                    className="float-right inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/70 bg-white/85 text-[10px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${item.label} widget`}
                   >
                     ×
@@ -781,7 +766,7 @@ export default function MortgageReportsPage() {
               </div>
             ))}
             {visibleKpiCards.length === 0 ? (
-              <div className="sm:col-span-2 xl:col-span-4 2xl:col-span-8 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+              <div className="sm:col-span-2 xl:col-span-4 2xl:col-span-8 rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
                 All KPI widgets are hidden.
               </div>
             ) : null}
@@ -795,7 +780,7 @@ export default function MortgageReportsPage() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}insights`)}
-                className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide insights widget"
               >
                 ×
@@ -806,7 +791,7 @@ export default function MortgageReportsPage() {
               { icon: CheckCircle2, title: 'Approval Throughput', desc: 'Measure pipeline movement from submitted to approved.', color: 'text-teal-700' },
               { icon: TrendingUp, title: 'Repayment Strength', desc: 'Monitor installment volume for collection planning.', color: 'text-cyan-700' },
             ].map((item) => (
-              <div key={item.title} className="rounded-2xl border border-white/90 bg-white/95 p-4 shadow-sm backdrop-blur">
+              <div key={item.title} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center gap-2">
                   <item.icon className={`h-5 w-5 ${item.color}`} />
                   <p className="font-bold text-slate-900">{item.title}</p>
@@ -819,12 +804,12 @@ export default function MortgageReportsPage() {
 
           {/* Tabs */}
           {showTabsWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_24px_60px_-34px_rgba(17,94,89,0.45)] backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}tabs`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide report tabs widget"
               >
                 ×
@@ -836,11 +821,11 @@ export default function MortgageReportsPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                    activeTab === tab.id
-                      ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-md'
-                      : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
-                  }`}
+                  className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+ activeTab === tab.id
+ ? 'bg-teal-600 text-white shadow-sm'
+ : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+ }`}
                 >
                   {tab.label}
                   <span className={`rounded-full px-2 py-0.5 text-xs ${activeTab === tab.id ? 'bg-white/20' : 'bg-white text-slate-700'}`}>
@@ -860,7 +845,7 @@ export default function MortgageReportsPage() {
                 <div>
                   <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
-                      <h2 className="text-lg font-extrabold text-slate-900">Running Mortgages</h2>
+                      <h2 className="text-lg font-semibold text-slate-900">Running Mortgages</h2>
                       <p className="text-sm text-slate-500">Statuses: approved, active, arrears, released</p>
                     </div>
                     <ExportButtons onCsv={exportRunningCsv} onPdf={exportRunningPdf} accent="cyan" />
@@ -869,7 +854,7 @@ export default function MortgageReportsPage() {
                     <p className="py-12 text-center text-sm text-slate-500">No running mortgages found.</p>
                   ) : (
                     <>
-                      <div className="overflow-x-auto rounded-2xl border border-teal-100">
+                      <div className="overflow-x-auto rounded-lg border border-teal-100">
                         {visibleRunningColumns.length > 0 ? (
                           <table className="min-w-full text-sm">
                             <thead>
@@ -924,7 +909,7 @@ export default function MortgageReportsPage() {
                 <div>
                   <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
-                      <h2 className="text-lg font-extrabold text-slate-900">Rejected Mortgages</h2>
+                      <h2 className="text-lg font-semibold text-slate-900">Rejected Mortgages</h2>
                       <p className="text-sm text-slate-500">Applications that ended in rejected status</p>
                     </div>
                     <ExportButtons onCsv={exportRejectedCsv} onPdf={exportRejectedPdf} accent="rose" />
@@ -933,7 +918,7 @@ export default function MortgageReportsPage() {
                     <p className="py-12 text-center text-sm text-slate-500">No rejected mortgages found.</p>
                   ) : (
                     <>
-                      <div className="overflow-x-auto rounded-2xl border border-rose-100">
+                      <div className="overflow-x-auto rounded-lg border border-rose-100">
                         {visibleRejectedColumns.length > 0 ? (
                           <table className="min-w-full text-sm">
                             <thead>
@@ -986,24 +971,24 @@ export default function MortgageReportsPage() {
                 </div>
               ) : activeTab === 'analytics' ? (
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                  <div className="rounded-2xl border border-teal-100 bg-teal-50/30 p-5">
+                  <div className="rounded-lg border border-teal-100 bg-teal-50/30 p-5">
                     <div className="mb-4 flex items-center gap-2">
                       <PieChart className="h-5 w-5 text-teal-700" />
-                      <h2 className="text-lg font-extrabold text-slate-900">By Mortgage Type</h2>
+                      <h2 className="text-lg font-semibold text-slate-900">By Mortgage Type</h2>
                     </div>
                     <div className="space-y-3">
                       {byType.length === 0 ? (
                         <p className="text-sm text-slate-500">No data available.</p>
                       ) : (
                         byType.map((item) => (
-                          <div key={item.type} className="rounded-xl border border-white bg-white/90 p-3">
+                          <div key={item.type} className="rounded-lg border border-slate-200 bg-white p-3">
                             <div className="flex items-center justify-between gap-2">
                               <p className="font-semibold capitalize text-slate-900">{item.type}</p>
                               <span className="text-sm font-bold text-teal-700">{item.count}</span>
                             </div>
                             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-teal-500 to-cyan-500"
+                                className="h-full rounded-full bg-teal-500"
                                 style={{ width: `${(item.count / maxTypeCount) * 100}%` }}
                               />
                             </div>
@@ -1015,24 +1000,24 @@ export default function MortgageReportsPage() {
                       )}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-cyan-100 bg-cyan-50/30 p-5">
+                  <div className="rounded-lg border border-cyan-100 bg-cyan-50/30 p-5">
                     <div className="mb-4 flex items-center gap-2">
                       <BarChart3 className="h-5 w-5 text-cyan-700" />
-                      <h2 className="text-lg font-extrabold text-slate-900">By Status</h2>
+                      <h2 className="text-lg font-semibold text-slate-900">By Status</h2>
                     </div>
                     <div className="space-y-3">
                       {byStatus.length === 0 ? (
                         <p className="text-sm text-slate-500">No data available.</p>
                       ) : (
                         byStatus.map((item) => (
-                          <div key={item.status} className="rounded-xl border border-white bg-white/90 p-3">
+                          <div key={item.status} className="rounded-lg border border-slate-200 bg-white p-3">
                             <div className="flex items-center justify-between gap-2">
                               <Badge label={item.status} variant={statusVariant(item.status)} />
                               <span className="text-sm font-bold text-cyan-700">{item.count}</span>
                             </div>
                             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500"
+                                className="h-full rounded-full bg-cyan-500"
                                 style={{ width: `${(item.count / maxStatusCount) * 100}%` }}
                               />
                             </div>
@@ -1046,7 +1031,7 @@ export default function MortgageReportsPage() {
                 <div>
                   <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
-                      <h2 className="text-lg font-extrabold text-slate-900">Settled Mortgages</h2>
+                      <h2 className="text-lg font-semibold text-slate-900">Settled Mortgages</h2>
                       <p className="text-sm text-slate-500">Closed accounts with payment history access</p>
                     </div>
                     <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
@@ -1074,7 +1059,7 @@ export default function MortgageReportsPage() {
                         setSettledFrom('');
                         setSettledTo('');
                       }}
-                      className="rounded-xl border border-emerald-200 bg-white px-4 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
+                      className="rounded-lg border border-emerald-200 bg-white px-4 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
                     >
                       Clear Filters
                     </button>
@@ -1083,7 +1068,7 @@ export default function MortgageReportsPage() {
                   {filteredSettledRows.length === 0 ? (
                     <p className="py-12 text-center text-sm text-slate-500">No settled mortgages found.</p>
                   ) : (
-                    <div className="overflow-x-auto rounded-2xl border border-emerald-100">
+                    <div className="overflow-x-auto rounded-lg border border-emerald-100">
                       {visibleSettledColumns.length > 0 ? (
                         <table className="min-w-full text-sm">
                           <thead>
@@ -1131,14 +1116,14 @@ export default function MortgageReportsPage() {
           ) : null}
 
           {showFooterNoteWidget ? (
-            <div className="relative flex items-center gap-2 rounded-2xl border border-teal-100 bg-white/90 px-4 py-3 text-xs text-slate-500 backdrop-blur">
+            <div className="relative flex items-center gap-2 rounded-lg border border-teal-100 bg-white px-4 py-3 text-xs text-slate-500">
               <Clock3 className="h-4 w-4 shrink-0 text-teal-700" />
               Dedicated mortgage report surface — separate from the global dashboard reports module.
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}footer_note`)}
-                  className="absolute right-3 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-1/2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide reports footer note widget"
                 >
                   ×
@@ -1150,14 +1135,14 @@ export default function MortgageReportsPage() {
 
         {/* History modal */}
         {historyOpen && historyMortgage && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4 backdrop-blur-sm">
-            <div className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-3xl border border-emerald-100 bg-white shadow-2xl">
-              <div className="flex items-start justify-between gap-3 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 to-teal-50 px-6 py-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4">
+            <div className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-lg border border-emerald-100 bg-white shadow-xl">
+              <div className="flex items-start justify-between gap-3 border-b border-emerald-100 bg-emerald-50 px-6 py-4">
                 <div>
                   <h3 className="text-xl font-black text-slate-900">Payment History #{historyMortgage.id}</h3>
                   <p className="text-sm text-slate-600">Chronological payments for this settled mortgage.</p>
                 </div>
-                <button type="button" onClick={() => setHistoryOpen(false)} className="rounded-xl border border-slate-200 bg-white p-2 hover:bg-slate-50">
+                <button type="button" onClick={() => setHistoryOpen(false)} className="rounded-lg border border-slate-200 bg-white p-2 hover:bg-slate-50">
                   <X className="h-4 w-4 text-slate-600" />
                 </button>
               </div>
@@ -1171,7 +1156,7 @@ export default function MortgageReportsPage() {
                   <p className="py-12 text-center text-sm text-slate-500">No payments found for this mortgage.</p>
                 ) : (
                   <>
-                    <div className="overflow-x-auto rounded-2xl border border-emerald-100">
+                    <div className="overflow-x-auto rounded-lg border border-emerald-100">
                       <table className="min-w-full text-sm">
                         <thead>
                           <tr className="bg-slate-100 text-left text-xs font-bold uppercase tracking-wide text-black">

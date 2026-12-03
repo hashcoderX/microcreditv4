@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -144,18 +145,13 @@ export default function AccountingAccountsPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-violet-300 blur-3xl" />
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-purple-300 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
         {widgetNotice ? (
@@ -171,7 +167,7 @@ export default function AccountingAccountsPage() {
         ) : null}
 
         {showHeroWidget ? (
-        <div className="relative rounded-3xl border border-violet-100 bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 p-6 text-white shadow-lg">
+        <div className="relative rounded-xl border border-violet-100 bg-violet-700 p-6 text-white shadow-lg">
           <WidgetCloseGate>
             <button
               type="button"
@@ -223,7 +219,7 @@ export default function AccountingAccountsPage() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}notice`)}
-                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-current/20 bg-white/70 text-current hover:bg-white"
+                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-current/20 bg-white text-current hover:bg-white"
                 aria-label="Hide account setup notice widget"
               >
                 ×
@@ -237,7 +233,7 @@ export default function AccountingAccountsPage() {
         ) : null}
 
         {showPanelWidget ? (
-        <div className="relative rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm space-y-5">
+        <div className="relative rounded-xl border border-violet-100 bg-white p-5 shadow-sm space-y-5">
           <WidgetCloseGate>
             <button
               type="button"
@@ -278,7 +274,7 @@ export default function AccountingAccountsPage() {
 
           {loading ? (
             <div className="py-12 flex justify-center">
-              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-violet-600" />
+              <InlineSkeleton />
             </div>
           ) : (
             <CompanyAccountingPanel

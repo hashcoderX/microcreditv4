@@ -200,17 +200,17 @@ export default function AllBranchExpensesPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-rose-50 via-orange-50 to-amber-50">
+      <div className="min-h-screen flex items-center justify-center bg-rose-50">
         <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-rose-600" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-rose-50 via-orange-50/60 to-amber-50 p-4 sm:p-6">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
       <div className="mx-auto max-w-none space-y-6">
-        <section className="overflow-hidden rounded-3xl border border-white/70 bg-white/90 shadow-xl">
-          <div className="bg-gradient-to-r from-rose-700 via-orange-700 to-amber-700 px-6 py-6 text-white">
+        <section className="overflow-hidden rounded-xl border border-white/70 bg-white shadow-md">
+          <div className="bg-rose-700 px-6 py-6 text-white">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-rose-100">Top Management View</p>
@@ -337,7 +337,7 @@ export default function AllBranchExpensesPage() {
                           <span className="font-bold text-rose-700">{money(row.total_amount)}</span>
                         </div>
                         <div className="h-2 rounded-full bg-rose-100">
-                          <div className="h-2 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 transition-all duration-700" style={{ width: `${widthPercent}%` }} />
+                          <div className="h-2 rounded-full bg-rose-500 transition" style={{ width: `${widthPercent}%` }} />
                         </div>
                       </div>
                     );

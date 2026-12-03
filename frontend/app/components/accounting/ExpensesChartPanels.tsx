@@ -51,7 +51,7 @@ function ChartPanel({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm h-full chart-animate-panel">
+    <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm h-full chart-animate-panel">
       <div className="flex items-center gap-2 mb-4">
         <Icon className="h-4 w-4 text-violet-700 chart-animate-icon" />
         <h3 className="text-sm font-bold text-black">{title}</h3>
@@ -116,7 +116,7 @@ function ExpenseTimelineChart({
               </div>
               <div className="h-2.5 rounded-full bg-rose-100 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-rose-500 to-red-500 chart-animate-fill"
+                  className="h-full rounded-full bg-rose-500 chart-animate-fill"
                   style={{
                     width: `${Math.max(width, row.total > 0 ? 4 : 0)}%`,
                     animationDelay: chartStaggerDelay(index, 0.18),
@@ -167,7 +167,7 @@ function PeriodSpendBarChart({
               </p>
               <div className="w-full flex items-end justify-center h-40">
                 <div
-                  className="w-full max-w-[44px] rounded-t-xl shadow-sm chart-animate-bar chart-animate-fill bg-gradient-to-t from-rose-600 to-red-400"
+                  className="w-full max-w-[44px] rounded-t-xl shadow-sm chart-animate-bar chart-animate-fill bg-rose-600"
                   style={{ height: `${height}%`, animationDelay: chartStaggerDelay(index, 0.2) }}
                 />
               </div>
@@ -256,7 +256,7 @@ export function ExpensesCharts({
 
   return (
     <div className="space-y-4">
-      <div className="chart-animate-panel rounded-2xl border border-violet-100 bg-white/70 px-4 py-3">
+      <div className="chart-animate-panel rounded-2xl border border-violet-100 bg-white px-4 py-3">
         <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-violet-700">Visual Summary</p>
         <h2 className="text-lg font-extrabold text-black mt-1">Expense Charts</h2>
         <p className="text-xs text-slate-600 mt-1">

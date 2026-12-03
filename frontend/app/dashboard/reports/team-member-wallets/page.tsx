@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -383,18 +384,16 @@ export default function TeamMemberWalletsReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
     <>
-      <div className="sticky top-0 z-40 border-b border-violet-200/80 bg-white/90 backdrop-blur-md">
+      <div className="sticky top-0 z-40 border-b border-violet-200/80 bg-white">
         <div className="mx-auto flex w-full max-w-none flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-sm">
+            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white shadow-sm">
               <LayoutGrid className="h-4 w-4" />
             </div>
             <div>
@@ -507,7 +506,7 @@ export default function TeamMemberWalletsReportPage() {
         ]}
       />
 
-      <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm space-y-4">
+      <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm space-y-4">
         <h2 className="text-sm font-bold text-black">Filters</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
           <div>
@@ -576,7 +575,7 @@ export default function TeamMemberWalletsReportPage() {
               void fetchReport();
             }}
             disabled={loading}
-            className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2 text-xs font-bold text-white hover:opacity-95 disabled:opacity-60"
+            className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:opacity-95 disabled:opacity-60"
           >
             Apply Filters
           </button>
@@ -656,17 +655,17 @@ export default function TeamMemberWalletsReportPage() {
 
       {selectedWalletRow ? (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 px-4 py-6 backdrop-blur-[1px]"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 px-4 py-6-[1px]"
           onClick={() => {
             setSelectedWalletRow(null);
             setModalTransactionsError('');
           }}
         >
           <div
-            className="w-full max-w-3xl rounded-3xl border border-violet-100 bg-white shadow-2xl"
+            className="w-full max-w-3xl rounded-xl border border-violet-100 bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="rounded-t-3xl bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 p-5 text-white">
+            <div className="rounded-t-3xl bg-violet-700 p-5 text-white">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-violet-100">Wallet Details</p>

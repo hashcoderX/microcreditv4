@@ -217,16 +217,16 @@ export default function SmsCommunicationReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-sky-50 via-cyan-50 to-blue-100 flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-cyan-600" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-cyan-50 to-blue-100 p-5 md:p-7">
+    <div className="min-h-screen bg-slate-50 p-5 md:p-7">
       <div className="mx-auto max-w-none space-y-5">
-        <div className="rounded-3xl border border-cyan-100 bg-white/90 p-5 shadow-[0_18px_45px_-28px_rgba(8,145,178,0.45)]">
+        <div className="rounded-xl border border-cyan-100 bg-white p-5 shadow-md">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="inline-flex rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cyan-800">
@@ -293,7 +293,7 @@ export default function SmsCommunicationReportPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-cyan-100 bg-white/90 p-4">
+        <div className="rounded-2xl border border-cyan-100 bg-white p-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Status</label>
@@ -392,7 +392,7 @@ export default function SmsCommunicationReportPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-cyan-100 bg-white/95">
+        <div className="overflow-x-auto rounded-2xl border border-cyan-100 bg-white">
           <table className="min-w-full text-sm text-left text-slate-700">
             <thead className="bg-cyan-50 text-slate-800">
               <tr>

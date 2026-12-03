@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { useEffect, useMemo, useState } from 'react';
@@ -708,33 +709,27 @@ export default function FieldOfficerCollectionReportPage() {
 
   if (!token || loading || loadingWidgets) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <div className="bg-white/82 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(14,116,144,0.45)] p-6 md:p-7">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-6 md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700 border border-cyan-100">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Reports Desk
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">Field Officer Collection Report</h1>
+              <h1 className="text-slate-900 mt-3 text-xl font-semibold">Field Officer Collection Report</h1>
               <p className="text-sm text-slate-600 mt-1">Measure collection outcomes by officer with contribution and trend visibility.</p>
             </div>
             <button
               onClick={() => router.back()}
-              className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
+              className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
             >
               Back
             </button>
@@ -742,12 +737,12 @@ export default function FieldOfficerCollectionReportPage() {
 
           <div className="mt-5 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3">
             {visibleSummaryCards.map((card) => (
-              <div key={card.key} className="relative rounded-xl bg-white/90 border border-white shadow-sm p-4">
+              <div key={card.key} className="relative rounded-lg bg-white border border-slate-200 shadow-sm p-4">
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(card.key)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${card.label} summary card`}
                   >
                     ×
@@ -759,19 +754,19 @@ export default function FieldOfficerCollectionReportPage() {
             ))}
           </div>
           {visibleSummaryCards.length === 0 && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               All summary widgets are hidden. Restore from dashboard with admin approval.
             </div>
           )}
         </div>
 
         {showOfficerSummarySection && (
-        <div className="relative bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-4 md:p-5">
+        <div className="relative bg-white rounded-lg border border-cyan-100 shadow-sm p-4 md:p-5">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}officer_summary_section`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide officer performance summary widget"
             >
               ×
@@ -783,14 +778,14 @@ export default function FieldOfficerCollectionReportPage() {
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
+                className="px-3 py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
               >
                 Download CSV
               </button>
               <button
                 type="button"
                 onClick={handleDownloadPdf}
-                className="px-3 py-2 rounded-xl bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
+                className="px-3 py-2 rounded-lg bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
               >
                 Download PDF
               </button>
@@ -799,7 +794,7 @@ export default function FieldOfficerCollectionReportPage() {
                 <select
                   value={officerFilter}
                   onChange={(e) => setOfficerFilter(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 >
                   <option value="all">All Officers</option>
                   {officerOptions.map((officer) => (
@@ -814,7 +809,7 @@ export default function FieldOfficerCollectionReportPage() {
                 <select
                   value={routeFilter}
                   onChange={(e) => setRouteFilter(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 >
                   <option value="all">All Routes</option>
                   {routeOptions.map((route) => (
@@ -829,7 +824,7 @@ export default function FieldOfficerCollectionReportPage() {
                 <select
                   value={loanScopeFilter}
                   onChange={(e) => setLoanScopeFilter(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 >
                   <option value="all">All Loan Types</option>
                   <option value="route_loan">Route Loan</option>
@@ -843,7 +838,7 @@ export default function FieldOfficerCollectionReportPage() {
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 />
               </div>
               <div>
@@ -852,7 +847,7 @@ export default function FieldOfficerCollectionReportPage() {
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 />
               </div>
               <button
@@ -865,7 +860,7 @@ export default function FieldOfficerCollectionReportPage() {
                   setToDate('');
                   setCurrentPage(1);
                 }}
-                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
+                className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
               >
                 Reset
               </button>
@@ -873,26 +868,26 @@ export default function FieldOfficerCollectionReportPage() {
           </div>
 
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-cyan-100 bg-cyan-50/70 p-3">
+            <div className="rounded-lg border border-cyan-100 bg-cyan-50/70 p-3">
               <p className="text-xs uppercase tracking-wide text-cyan-800">Average Collection / Transaction</p>
               <p className="mt-1 text-sm font-bold text-cyan-900">LKR {formatMoney(summary.avgCollectionPerTxn)}</p>
             </div>
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+            <div className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-3">
               <p className="text-xs uppercase tracking-wide text-emerald-800">Collection Mix</p>
               <p className="mt-1 text-sm font-bold text-emerald-900">Cap {summary.capitalShare.toFixed(1)}% | Int {summary.interestShare.toFixed(1)}% | Pen {summary.penaltyShare.toFixed(1)}%</p>
             </div>
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-3">
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50/70 p-3">
               <p className="text-xs uppercase tracking-wide text-indigo-800">Top Officer</p>
               <p className="mt-1 text-sm font-bold text-indigo-900">{topOfficer ? `${topOfficer.officer} (LKR ${formatMoney(topOfficer.collected)})` : '-'}</p>
             </div>
-            <div className="rounded-xl border border-sky-100 bg-sky-50/70 p-3">
+            <div className="rounded-lg border border-sky-100 bg-sky-50/70 p-3">
               <p className="text-xs uppercase tracking-wide text-sky-800">Top Route</p>
               <p className="mt-1 text-sm font-bold text-sky-900">{topRoute ? `${topRoute.routeName} (LKR ${formatMoney(topRoute.collected)})` : '-'}</p>
             </div>
           </div>
 
           <div className="mt-4 grid grid-cols-1 xl:grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-cyan-100 bg-white/90 p-4">
+            <div className="rounded-lg border border-cyan-100 bg-white p-4">
               <h3 className="text-sm font-bold text-slate-900">Collection Mix Preview</h3>
               <p className="mt-1 text-xs text-slate-500">Capital, interest, and penalty contribution to total collected value.</p>
               <div className="mt-4 flex items-center gap-4 flex-wrap">
@@ -914,7 +909,7 @@ export default function FieldOfficerCollectionReportPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-cyan-100 bg-white/90 p-4">
+            <div className="rounded-lg border border-cyan-100 bg-white p-4">
               <h3 className="text-sm font-bold text-slate-900">Officer Share Preview</h3>
               <p className="mt-1 text-xs text-slate-500">Collected amount share by top officers (with others grouped).</p>
               <div className="mt-4 flex items-center gap-4 flex-wrap">
@@ -938,11 +933,11 @@ export default function FieldOfficerCollectionReportPage() {
           </div>
 
           {officerSummaries.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               No data found for selected filters.
             </div>
           ) : (
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-cyan-100">
+            <div className="mt-4 overflow-x-auto rounded-lg border border-cyan-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 <thead className="bg-cyan-50/70 text-slate-700">
                   <tr>
@@ -977,12 +972,12 @@ export default function FieldOfficerCollectionReportPage() {
         )}
 
         {showTransactionDetailsSection && (
-        <div className="relative bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-4 md:p-5">
+        <div className="relative bg-white rounded-lg border border-cyan-100 shadow-sm p-4 md:p-5">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}transaction_details_section`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide transaction details widget"
             >
               ×
@@ -991,12 +986,12 @@ export default function FieldOfficerCollectionReportPage() {
           <h2 className="text-lg font-bold text-slate-900">Transaction Details</h2>
 
           {filteredRows.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               No transactions available.
             </div>
           ) : (
             <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-cyan-100 bg-cyan-50/50 px-3 py-2">
+              <div className="flex items-center justify-between gap-3 flex-wrap rounded-lg border border-cyan-100 bg-cyan-50/50 px-3 py-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-cyan-900">
                   Showing {transactionRange.from}-{transactionRange.to} of {filteredRows.length} transactions
                 </p>
@@ -1017,7 +1012,7 @@ export default function FieldOfficerCollectionReportPage() {
                   </select>
                 </div>
               </div>
-              <div className="overflow-x-auto rounded-2xl border border-cyan-100">
+              <div className="overflow-x-auto rounded-lg border border-cyan-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 <thead className="bg-cyan-50/70 text-slate-700">
                   <tr>
@@ -1083,15 +1078,15 @@ export default function FieldOfficerCollectionReportPage() {
         </div>
         )}
         {!showOfficerSummarySection && !showTransactionDetailsSection && visibleSummaryCards.length === 0 && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All widgets on this page are hidden. Use "Restore Hidden Widgets" on dashboard to show them again.
           </div>
         )}
       </div>
       {widgetNotice.open && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
-          <div className="relative w-full max-w-sm rounded-2xl border border-cyan-100 bg-white p-5 shadow-xl">
+          <div className="absolute inset-0 bg-black/35" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
+          <div className="relative w-full max-w-sm rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
             <h3 className="text-base font-bold text-slate-900">{widgetNotice.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{widgetNotice.message}</p>
             <div className="mt-4 flex justify-end">

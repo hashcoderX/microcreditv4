@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="base" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#fff"/><stop offset=".48" stop-color="#f9fdfd"/><stop offset="1" stop-color="#bcefee"/></linearGradient>
+ <linearGradient id="wave" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b5f0ee" stop-opacity=".15"/><stop offset="1" stop-color="#35bfc2" stop-opacity=".8"/></linearGradient>
+ <linearGradient id="top"><stop stop-color="#d9f8f6" stop-opacity="0"/><stop offset="1" stop-color="#65d5d6" stop-opacity=".55"/></linearGradient>
+ <style>@media (prefers-reduced-motion: reduce){.moving{display:none}.still{display:inline}} @media (prefers-reduced-motion: no-preference){.still{display:none}}</style>
+ <path id="upper" d="M300 112 C530 120 650 18 730 -30 L850 -30 L850 12 C650 115 510 158 300 112Z" fill="url(#top)"/>
+ <path id="lower" d="M310 390 C480 280 650 340 850 205 L850 410Z" fill="url(#wave)"/>
+ <path id="front" d="M460 390 C650 365 700 258 850 250 L850 410Z" fill="#21aeb3" opacity=".55"/>
+</defs>
+<rect width="800" height="360" fill="url(#base)"/>
+<g class="still"><use href="#upper"/><use href="#lower"/><use href="#front"/></g>
+<g class="moving"><use href="#upper"><animateTransform attributeName="transform" type="translate" values="0 0; -12 8; 0 0" dur="12s" repeatCount="indefinite"/></use><use href="#lower"><animateTransform attributeName="transform" type="translate" values="0 0; -15 -8; 0 0" dur="9s" repeatCount="indefinite"/></use><use href="#front"><animateTransform attributeName="transform" type="translate" values="0 0; -10 9; 0 0" dur="11s" repeatCount="indefinite"/></use></g>
+</svg>

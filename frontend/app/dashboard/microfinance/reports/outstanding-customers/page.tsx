@@ -476,15 +476,15 @@ export default function OutstandingCustomersReportPage() {
   const showTableSection = !hiddenWidgetKeys.has(`${widgetPrefix}table_section`);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-rose-50 via-orange-50 to-amber-100 p-5 md:p-7">
+    <div className="min-h-screen bg-slate-50 p-5 md:p-7">
       <div className="mx-auto max-w-none space-y-6">
-        <div className="rounded-3xl border border-rose-100 bg-white/85 p-5 shadow-[0_20px_50px_-30px_rgba(190,24,93,0.4)] backdrop-blur-xl">
+        <div className="rounded-lg border border-rose-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <p className="inline-flex rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-rose-700">
                 Report Center
               </p>
-              <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-slate-900">Outstanding Customer Report</h1>
+              <h1 className="mt-2 text-slate-900 text-xl font-semibold">Outstanding Customer Report</h1>
               <p className="mt-1 text-sm text-slate-600">Customers with outstanding loan balances and unpaid installments.</p>
             </div>
             <div className="flex items-center gap-2">
@@ -492,7 +492,7 @@ export default function OutstandingCustomersReportPage() {
                 type="button"
                 onClick={handleDownloadCsv}
                 disabled={loading || filteredRows.length === 0}
-                className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Download CSV
               </button>
@@ -500,14 +500,14 @@ export default function OutstandingCustomersReportPage() {
                 type="button"
                 onClick={() => void handleDownloadPdf()}
                 disabled={loading || filteredRows.length === 0}
-                className="rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-lg border border-orange-200 bg-white px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Download PDF
               </button>
               <button
                 type="button"
                 onClick={() => router.back()}
-                className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+                className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800"
               >
                 Back
               </button>
@@ -516,12 +516,12 @@ export default function OutstandingCustomersReportPage() {
         </div>
 
         {showFilterSection && (
-        <div className="relative rounded-3xl border border-rose-100 bg-white/85 p-5 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(190,24,93,0.35)]">
+        <div className="relative rounded-lg border border-rose-100 bg-white p-5 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}filters_section`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide filters widget"
             >
               ×
@@ -534,7 +534,7 @@ export default function OutstandingCustomersReportPage() {
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder="Loan code, customer no, customer name"
-                className="mt-1 w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
               />
             </div>
             <div>
@@ -542,7 +542,7 @@ export default function OutstandingCustomersReportPage() {
               <select
                 value={officerFilter}
                 onChange={(e) => setOfficerFilter(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
               >
                 <option value="all">All Officers</option>
                 {officerOptions.map((officer) => (
@@ -557,7 +557,7 @@ export default function OutstandingCustomersReportPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'all' | 'approved' | 'released' | 'completed')}
-                className="mt-1 w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
               >
                 <option value="all">All Status</option>
                 <option value="approved">Approved</option>
@@ -575,7 +575,7 @@ export default function OutstandingCustomersReportPage() {
                 setOfficerFilter('all');
                 setStatusFilter('all');
               }}
-              className="rounded-xl border border-rose-100 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-rose-50"
+              className="rounded-lg border border-rose-100 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-rose-50"
             >
               Reset Filters
             </button>
@@ -583,12 +583,12 @@ export default function OutstandingCustomersReportPage() {
 
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {visibleSummaryCards.map((card) => (
-              <div key={card.key} className={`relative rounded-xl border p-3 ${card.boxClass}`}>
+              <div key={card.key} className={`relative rounded-lg border p-3 ${card.boxClass}`}>
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(card.key)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${card.label} summary card`}
                   >
                     ×
@@ -600,7 +600,7 @@ export default function OutstandingCustomersReportPage() {
             ))}
           </div>
           {visibleSummaryCards.length === 0 && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               All summary widgets are hidden. Restore from dashboard with admin approval.
             </div>
           )}
@@ -608,12 +608,12 @@ export default function OutstandingCustomersReportPage() {
         )}
 
         {showChartsSection && (
-        <div className="relative rounded-3xl border border-rose-100 bg-white/90 p-5 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(190,24,93,0.35)]">
+        <div className="relative rounded-lg border border-rose-100 bg-white p-5 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}charts_section`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide charts widget"
             >
               ×
@@ -621,12 +621,12 @@ export default function OutstandingCustomersReportPage() {
           </WidgetCloseGate>
 
           <div className="mb-4">
-            <h2 className="text-xl font-black text-slate-900">Graphical Insights</h2>
+            <h2 className="text-xl font-semibold text-slate-900">Graphical Insights</h2>
             <p className="text-xs text-slate-500">Visualize portfolio composition from the current filtered result set.</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <div className="rounded-2xl border border-rose-100 bg-gradient-to-br from-white to-rose-50/50 p-4">
+            <div className="rounded-lg border border-rose-100 bg-white p-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-rose-600">Status Mix</p>
@@ -638,7 +638,7 @@ export default function OutstandingCustomersReportPage() {
               <div className="mt-3 flex flex-col items-center gap-4 lg:flex-row lg:items-start">
                 <div className="relative h-44 w-44 shrink-0 rounded-full border border-rose-100 bg-white p-2 shadow-inner">
                   <div className="h-full w-full rounded-full" style={{ backgroundImage: statusChartBackground }} />
-                  <div className="absolute inset-[30%] flex items-center justify-center rounded-full border border-rose-100 bg-white/95 text-center shadow-sm">
+                  <div className="absolute inset-[30%] flex items-center justify-center rounded-full border border-rose-100 bg-white text-center shadow-sm">
                     <div>
                       <p className="text-lg font-black text-slate-900">{statusChartTotal}</p>
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Loans</p>
@@ -650,7 +650,7 @@ export default function OutstandingCustomersReportPage() {
                   {statusChartData.map((item) => {
                     const percentage = statusChartTotal > 0 ? (item.value / statusChartTotal) * 100 : 0;
                     return (
-                      <div key={item.label} className="rounded-xl border border-slate-100 bg-white p-2.5">
+                      <div key={item.label} className="rounded-lg border border-slate-100 bg-white p-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
@@ -666,7 +666,7 @@ export default function OutstandingCustomersReportPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-orange-100 bg-gradient-to-br from-white to-orange-50/50 p-4">
+            <div className="rounded-lg border border-orange-100 bg-white p-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">Amount Mix</p>
@@ -680,7 +680,7 @@ export default function OutstandingCustomersReportPage() {
               <div className="mt-3 flex flex-col items-center gap-4 lg:flex-row lg:items-start">
                 <div className="relative h-44 w-44 shrink-0 rounded-full border border-orange-100 bg-white p-2 shadow-inner">
                   <div className="h-full w-full rounded-full" style={{ backgroundImage: amountMixBackground }} />
-                  <div className="absolute inset-[28%] flex items-center justify-center rounded-full border border-orange-100 bg-white/95 text-center shadow-sm">
+                  <div className="absolute inset-[28%] flex items-center justify-center rounded-full border border-orange-100 bg-white text-center shadow-sm">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Customers</p>
                       <p className="text-sm font-black text-slate-900">{summary.customers}</p>
@@ -692,7 +692,7 @@ export default function OutstandingCustomersReportPage() {
                   {amountMixData.map((item) => {
                     const percentage = amountMixTotal > 0 ? (item.value / amountMixTotal) * 100 : 0;
                     return (
-                      <div key={item.label} className="rounded-xl border border-slate-100 bg-white p-2.5">
+                      <div key={item.label} className="rounded-lg border border-slate-100 bg-white p-2.5">
                         <div className="flex items-center gap-2">
                           <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                           <p className="text-xs font-semibold text-slate-700">{item.label}</p>
@@ -712,12 +712,12 @@ export default function OutstandingCustomersReportPage() {
         )}
 
         {showTableSection && (
-        <div className="relative rounded-3xl border border-rose-100 bg-white/90 p-4 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(190,24,93,0.35)]">
+        <div className="relative rounded-lg border border-rose-100 bg-white p-4 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}table_section`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide table widget"
             >
               ×
@@ -747,7 +747,7 @@ export default function OutstandingCustomersReportPage() {
                 </select>
               </div>
             </div>
-            <div className="overflow-x-auto rounded-2xl border border-rose-100">
+            <div className="overflow-x-auto rounded-lg border border-rose-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 <thead className="bg-rose-50 text-slate-700">
                   <tr>
@@ -813,15 +813,15 @@ export default function OutstandingCustomersReportPage() {
         </div>
         )}
         {!showFilterSection && !showChartsSection && !showTableSection && visibleSummaryCards.length === 0 && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All widgets on this page are hidden. Use "Restore Hidden Widgets" on dashboard to show them again.
           </div>
         )}
       </div>
       {widgetNotice.open && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
-          <div className="relative w-full max-w-sm rounded-2xl border border-rose-100 bg-white p-5 shadow-xl">
+          <div className="absolute inset-0 bg-black/35" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
+          <div className="relative w-full max-w-sm rounded-lg border border-rose-100 bg-white p-5 shadow-sm">
             <h3 className="text-base font-bold text-slate-900">{widgetNotice.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{widgetNotice.message}</p>
             <div className="mt-4 flex justify-end">

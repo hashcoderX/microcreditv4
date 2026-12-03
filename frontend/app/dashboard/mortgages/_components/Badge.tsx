@@ -38,7 +38,7 @@ export default function Badge({ label, variant = "default", onHideWidget, hideWi
                 onHideWidget();
               }
             }}
-            className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-white/70 bg-white/85 text-[10px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+            className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
             aria-label={hideWidgetAriaLabel || `Hide ${label} widget`}
           >
             ×

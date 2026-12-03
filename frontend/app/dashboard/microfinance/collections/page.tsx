@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl, getBackendOrigin, resolveStorageAssetUrl } from '@/lib/api';
@@ -2959,39 +2961,39 @@ export default function CollectionManagementPage() {
           badge: 'Center Desk',
           title: 'Center Collection',
           subtitle: 'Daily center-level collection tracking with due-date visibility.',
-          glow: 'from-emerald-400/50 to-teal-400/20',
-          accent: 'from-emerald-500 to-teal-500',
+          glow: 'bg-emerald-400/50',
+          accent: 'bg-emerald-500',
         }
       : activeMode === 'route'
         ? {
             badge: 'Route Desk',
             title: 'Route Collection',
             subtitle: 'Manage route-based installments and upcoming payment windows.',
-            glow: 'from-blue-400/50 to-cyan-400/20',
-            accent: 'from-blue-500 to-cyan-500',
+            glow: 'bg-blue-400/50',
+            accent: 'bg-blue-500',
           }
         : activeMode === 'today'
           ? {
               badge: 'Today Desk',
               title: 'Debt To Be Collected Today',
               subtitle: 'Focus on all due installments scheduled for today.',
-              glow: 'from-rose-400/45 to-orange-300/25',
-              accent: 'from-rose-500 to-orange-500',
+              glow: 'bg-rose-400/45',
+              accent: 'bg-rose-500',
             }
           : activeMode === 'next'
             ? {
                 badge: 'Next Day Desk',
                 title: 'Next Collection Loans',
                 subtitle: 'Prepare upcoming collections for the next day.',
-                glow: 'from-indigo-400/45 to-sky-300/25',
-                accent: 'from-indigo-500 to-sky-500',
+                glow: 'bg-indigo-400/45',
+                accent: 'bg-indigo-500',
               }
         : {
             badge: 'Office Desk',
             title: 'Office Collection',
             subtitle: 'Handle direct office collections and manual repayment follow-up.',
-            glow: 'from-amber-400/55 to-orange-400/20',
-            accent: 'from-amber-500 to-orange-500',
+            glow: 'bg-amber-400/55',
+            accent: 'bg-amber-500',
           };
 
   const cards = [
@@ -3002,16 +3004,16 @@ export default function CollectionManagementPage() {
             widgetKey: 'mf_collections_widget_mode_center',
             title: 'Center Collection',
             subtitle: 'Collect installments center-wise',
-            color: 'from-emerald-500 to-teal-500',
-            bg: 'from-emerald-50 to-teal-50',
+            color: 'bg-emerald-500',
+            bg: 'bg-emerald-50',
           },
           {
             id: 'route' as const,
             widgetKey: 'mf_collections_widget_mode_route',
             title: 'Route Collection',
             subtitle: 'Collect installments route-wise',
-            color: 'from-blue-500 to-cyan-500',
-            bg: 'from-blue-50 to-cyan-50',
+            color: 'bg-blue-500',
+            bg: 'bg-blue-50',
           },
         ]
       : []),
@@ -3022,16 +3024,16 @@ export default function CollectionManagementPage() {
             widgetKey: 'mf_collections_widget_mode_today',
             title: 'Debt Today',
             subtitle: 'Loans due for collection today',
-            color: 'from-rose-500 to-orange-500',
-            bg: 'from-rose-50 to-orange-50',
+            color: 'bg-rose-500',
+            bg: 'bg-rose-50',
           },
           {
             id: 'next' as const,
             widgetKey: 'mf_collections_widget_mode_next',
             title: 'Next Collection',
             subtitle: 'Loans scheduled for next day collection',
-            color: 'from-indigo-500 to-sky-500',
-            bg: 'from-indigo-50 to-sky-50',
+            color: 'bg-indigo-500',
+            bg: 'bg-indigo-50',
           },
         ]
       : []),
@@ -3042,8 +3044,8 @@ export default function CollectionManagementPage() {
             widgetKey: 'mf_collections_widget_mode_office',
             title: 'Office Collection',
             subtitle: 'Collect direct/office installments',
-            color: 'from-amber-500 to-orange-500',
-            bg: 'from-amber-50 to-orange-50',
+            color: 'bg-amber-500',
+            bg: 'bg-amber-50',
           },
         ]
       : []),
@@ -3082,7 +3084,7 @@ export default function CollectionManagementPage() {
             event.stopPropagation();
             void hideWidget(`mf_collections_widget_col_${columnKey}`);
           }}
-          className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+          className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
           aria-label={`Hide ${label} column`}
         >
           ×
@@ -3104,76 +3106,25 @@ export default function CollectionManagementPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-cyan-50 to-blue-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-cyan-50 to-blue-100 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-50">
-        <div className="absolute -top-20 left-16 h-72 w-72 rounded-full bg-emerald-300 blur-3xl"></div>
-        <div className="absolute top-24 right-4 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="max-w-none mx-auto space-y-6 relative z-10">
-        <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl p-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex-shrink-0 flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">DOF</span>
-                </div>
-                <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-transparent truncate max-w-[220px] sm:max-w-none">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/microfinance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Microfinance
-              </button>
-
-              <div className="hidden sm:flex items-center space-x-2 text-xs sm:text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden sm:flex items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left">
-                <div className="leading-tight">
-                  <p className="text-xs font-semibold text-slate-900 max-w-[220px] truncate">{displayName}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
+        <ModuleTopBar
+          title="Collections"
+          onBack={() => router.push('/dashboard/microfinance')}
+          backLabel="Back to Microfinance"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
         <MfOfflineBanner
           isOnline={isOnline}
@@ -3190,19 +3141,19 @@ export default function CollectionManagementPage() {
           }}
         />
 
-        <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(14,116,144,0.45)] p-6 md:p-7">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-6 md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700 border border-cyan-100">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 {modeMeta.badge}
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">{modeMeta.title}</h1>
+              <h1 className="text-slate-900 mt-3 text-xl font-semibold">{modeMeta.title}</h1>
               <p className="text-sm text-slate-600 mt-1">{modeMeta.subtitle}</p>
               {loadingWidgets ? <p className="mt-2 text-xs font-semibold text-cyan-700">Syncing widget preferences...</p> : null}
             </div>
             <button
               onClick={() => router.push('/dashboard/microfinance')}
-              className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
+              className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
             >
               Back
             </button>
@@ -3210,14 +3161,14 @@ export default function CollectionManagementPage() {
 
           <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-3">
             {visibleSummaryCards.map((card) => (
-              <div key={card.key} className="relative rounded-xl bg-white/85 border border-white shadow-sm p-4">
+              <div key={card.key} className="relative rounded-lg bg-white border border-slate-200 shadow-sm p-4">
                 <WidgetCloseGate>
 <button
                   type="button"
                   onClick={() => {
                     void hideWidget(card.key);
                   }}
-                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label={`Hide ${card.label} card`}
                 >
                   ×
@@ -3229,12 +3180,12 @@ export default function CollectionManagementPage() {
             ))}
           </div>
           {visibleSummaryCards.length === 0 && (
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               All summary cards are hidden. Restore from dashboard with admin approval.
             </div>
           )}
 
-          <div className="mt-4 rounded-xl border border-cyan-100/70 bg-cyan-50/50 px-3 py-2 text-xs text-cyan-900 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-4 rounded-lg border border-cyan-100/70 bg-cyan-50/50 px-3 py-2 text-xs text-cyan-900 flex flex-wrap items-center justify-between gap-2">
             <p>
               Load profile: <span className="font-bold uppercase">{loadProfile}</span>
               {loadProfile === 'fast' ? ' (opens quicker with limited initial records)' : ' (loads complete records)'}
@@ -3276,11 +3227,11 @@ export default function CollectionManagementPage() {
                 setActiveMode(card.id);
                 setQuery('');
               }}
-              className={`text-left rounded-2xl border p-4 shadow-sm transition-all duration-300 bg-gradient-to-br ${card.bg} relative overflow-hidden ${
-                activeMode === card.id
-                  ? 'border-transparent ring-2 ring-cyan-300 shadow-xl scale-[1.01]'
-                  : 'border-white/70 hover:shadow-md hover:-translate-y-0.5'
-              }`}
+              className={`text-left rounded-lg border p-4 shadow-sm transition r ${card.bg} relative overflow-hidden ${
+ activeMode === card.id
+ ? 'border-transparent ring-2 ring-cyan-300 shadow-sm scale-[1.01]'
+ : 'border-slate-200 hover:-translate-y-0.5'
+ }`}
             >
               <WidgetCloseGate>
               <span
@@ -3297,14 +3248,14 @@ export default function CollectionManagementPage() {
                     void hideWidget(card.widgetKey);
                   }
                 }}
-                className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label={`Hide ${card.title} card`}
               >
                 ×
               </span>
               </WidgetCloseGate>
-              <div className={`absolute -right-6 -top-6 h-20 w-20 rounded-full bg-gradient-to-r ${card.color} opacity-20 blur-xl`}></div>
-              <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-white bg-gradient-to-r ${card.color}`}>
+              <div className={`absolute -right-6 -top-6 h-20 w-20 rounded-full ${card.color} opacity-20 blur-xl`}></div>
+              <div className={`inline-flex h-10 w-10 items-center justify-center rounded-lg text-white ${card.color}`}>
                 {card.id === 'center' ? 'C' : card.id === 'route' ? 'R' : card.id === 'today' ? 'T' : card.id === 'next' ? 'N' : 'O'}
               </div>
               <h3 className="mt-3 text-base font-bold text-slate-900">{card.title}</h3>
@@ -3313,25 +3264,25 @@ export default function CollectionManagementPage() {
           ))}
         </div>
         {visibleCards.length === 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All collection mode cards are hidden. Restore from dashboard with admin approval.
           </div>
         )}
 
-        <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-4 md:p-5">
+        <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-4 md:p-5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900">Common Loan Finder</h2>
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => void startQrScanner('finder')}
-                className="shrink-0 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
+                className="shrink-0 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
               >
                 Scan QR
               </button>
               <div className="relative min-w-[280px] flex-1 sm:flex-none">
                 <input
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                   placeholder="Find by Customer No / NIC"
                   value={finderCustomerNo}
                   onChange={(e) => setFinderCustomerNo(e.target.value)}
@@ -3342,7 +3293,7 @@ export default function CollectionManagementPage() {
           </div>
 
           {qrScanModal.open && qrScanModal.target === 'finder' && (
-            <div className="mt-3 rounded-2xl border border-cyan-200 bg-cyan-50/70 p-3 text-slate-800">
+            <div className="mt-3 rounded-lg border border-cyan-200 bg-cyan-50/70 p-3 text-slate-800">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-cyan-900">Scan Loan QR</p>
                 <button
@@ -3356,7 +3307,7 @@ export default function CollectionManagementPage() {
                   Close Scanner
                 </button>
               </div>
-              <div className="mt-2 overflow-hidden rounded-xl border border-cyan-200 bg-slate-900">
+              <div className="mt-2 overflow-hidden rounded-lg border border-cyan-200 bg-slate-900">
                 <video ref={qrVideoRef} className="h-56 w-full object-cover" playsInline muted autoPlay />
               </div>
               <p className="mt-2 text-xs text-slate-600">
@@ -3377,7 +3328,7 @@ export default function CollectionManagementPage() {
           ) : commonFinderResults.length === 0 ? (
             <p className="mt-3 text-sm text-rose-600">No loan found for this customer number or NIC.</p>
           ) : (
-            <div className="mt-3 overflow-x-auto rounded-2xl border border-cyan-100">
+            <div className="mt-3 overflow-x-auto rounded-lg border border-cyan-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 <thead className="bg-cyan-50/70 text-slate-700">
                   <tr>
@@ -3423,7 +3374,7 @@ export default function CollectionManagementPage() {
                             type="button"
                             onClick={() => openCollectModal(loan)}
                             disabled={getOutstandingBalance(loan) <= 0}
-                            className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-semibold hover:from-emerald-600 hover:to-teal-600 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:text-slate-100"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-semibold hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-100"
                           >
                             Collect
                           </button>
@@ -3432,7 +3383,7 @@ export default function CollectionManagementPage() {
                               type="button"
                               onClick={() => openEarlySettlementModal(loan)}
                               disabled={getOutstandingBalance(loan) <= 0}
-                              className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-red-500 text-white text-xs font-semibold hover:from-amber-600 hover:to-red-600 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:text-slate-100"
+                              className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-100"
                             >
                               Early Settle
                             </button>
@@ -3448,11 +3399,11 @@ export default function CollectionManagementPage() {
           )}
         </div>
 
-        <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-4 md:p-5">
+        <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-4 md:p-5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <span className={`inline-block h-2.5 w-2.5 rounded-full bg-gradient-to-r ${modeMeta.accent}`}></span>
+                <span className={`inline-block h-2.5 w-2.5 rounded-full ${modeMeta.accent}`}></span>
                 {activeMode === 'center'
                   ? selectedGroupId !== null
                     ? `Loan Records - ${selectedGroup?.groupName || 'Selected Group'}`
@@ -3516,13 +3467,13 @@ export default function CollectionManagementPage() {
               </button>
             )}
             {activeMode === 'office' && isAdmin && (
-              <div className="inline-flex rounded-xl border border-cyan-200 bg-cyan-50 p-1">
+              <div className="inline-flex rounded-lg border border-cyan-200 bg-cyan-50 p-1">
                 <button
                   type="button"
                   onClick={() => setOfficeView('all')}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                    officeView === 'all' ? 'bg-white text-cyan-800 shadow-sm' : 'text-cyan-700'
-                  }`}
+ officeView === 'all' ? 'bg-white text-cyan-800 shadow-sm' : 'text-cyan-700'
+ }`}
                 >
                   All Active Loans
                 </button>
@@ -3530,8 +3481,8 @@ export default function CollectionManagementPage() {
                   type="button"
                   onClick={() => setOfficeView('today_debt')}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                    officeView === 'today_debt' ? 'bg-white text-cyan-800 shadow-sm' : 'text-cyan-700'
-                  }`}
+ officeView === 'today_debt' ? 'bg-white text-cyan-800 shadow-sm' : 'text-cyan-700'
+ }`}
                 >
                   Debt Today
                 </button>
@@ -3544,8 +3495,8 @@ export default function CollectionManagementPage() {
                     setOfficeView('date_debt');
                   }}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                    officeView === 'date_debt' ? 'bg-white text-cyan-800 shadow-sm' : 'text-cyan-700'
-                  }`}
+ officeView === 'date_debt' ? 'bg-white text-cyan-800 shadow-sm' : 'text-cyan-700'
+ }`}
                 >
                   Next Day
                 </button>
@@ -3579,7 +3530,7 @@ export default function CollectionManagementPage() {
             <div className="relative min-w-[260px]">
               <div className="mb-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <select
-                  className="px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                   value={loanOfficerFilter}
                   onChange={(e) => setLoanOfficerFilter(e.target.value)}
                 >
@@ -3592,7 +3543,7 @@ export default function CollectionManagementPage() {
                 </select>
 
                 <select
-                  className="px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                   value={loanRouteFilter}
                   onChange={(e) => {
                     setLoanRouteFilter(e.target.value);
@@ -3608,7 +3559,7 @@ export default function CollectionManagementPage() {
                 </select>
 
                 <select
-                  className="px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                   value={loanCenterFilter}
                   onChange={(e) => setLoanCenterFilter(e.target.value)}
                 >
@@ -3622,7 +3573,7 @@ export default function CollectionManagementPage() {
               </div>
 
               <input
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                 placeholder={
                   activeMode === 'center' && selectedGroupId !== null
                     ? 'Search loan code / customer'
@@ -3660,7 +3611,7 @@ export default function CollectionManagementPage() {
                 ? routeLoanRecords.length
                 : routeCollections.length
             : officeDisplayLoans.length) === 0 ? (
-            <div className={`mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br ${modeMeta.glow} p-8 text-sm text-slate-700 text-center`}>
+            <div className={`mt-4 rounded-lg border border-cyan-100 r ${modeMeta.glow} p-8 text-sm text-slate-700 text-center`}>
               {activeMode === 'center'
                 ? selectedGroupId !== null
                   ? 'No loans found for selected group.'
@@ -3683,11 +3634,11 @@ export default function CollectionManagementPage() {
             </div>
           ) : (
             <>
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-cyan-100">
+            <div className="mt-4 overflow-x-auto rounded-lg border border-cyan-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 {activeMode === 'center' ? (
                   <>
-                    <thead className="bg-gradient-to-r from-slate-100 to-cyan-50 text-slate-800">
+                    <thead className="bg-slate-100 text-slate-800">
                       {selectedGroupId !== null ? (
                         <tr>
                           {isColumnVisible('main_loan_code') && renderColumnHeader('main_loan_code', 'Loan Code')}
@@ -3779,7 +3730,7 @@ export default function CollectionManagementPage() {
                                       openCollectModal(loan);
                                     }}
                                     disabled={getOutstandingBalance(loan) <= 0}
-                                    className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-semibold hover:from-emerald-600 hover:to-teal-600 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:text-slate-100"
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-semibold hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-100"
                                   >
                                     Collect
                                   </button>
@@ -3791,7 +3742,7 @@ export default function CollectionManagementPage() {
                                         openEarlySettlementModal(loan);
                                       }}
                                       disabled={getOutstandingBalance(loan) <= 0}
-                                      className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-red-500 text-white text-xs font-semibold hover:from-amber-600 hover:to-red-600 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:text-slate-100"
+                                      className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-100"
                                     >
                                       Early Settle
                                     </button>
@@ -3831,7 +3782,7 @@ export default function CollectionManagementPage() {
                                       e.stopPropagation();
                                       openBulkCollectModal(row);
                                     }}
-                                    className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-semibold hover:from-cyan-600 hover:to-blue-600"
+                                    className="px-3 py-1.5 rounded-lg bg-cyan-500 text-white text-xs font-semibold hover:bg-cyan-600"
                                   >
                                     Bulk Collection
                                   </button>
@@ -3861,7 +3812,7 @@ export default function CollectionManagementPage() {
                   </>
                 ) : activeMode === 'route' ? (
                   <>
-                    <thead className="bg-gradient-to-r from-slate-100 to-cyan-50 text-slate-800">
+                    <thead className="bg-slate-100 text-slate-800">
                       {selectedRouteId !== null ? (
                         <tr>
                           {isColumnVisible('route_loan_code') && renderColumnHeader('route_loan_code', 'Loan Code')}
@@ -3944,7 +3895,7 @@ export default function CollectionManagementPage() {
                                       openCollectModal(loan);
                                     }}
                                     disabled={getOutstandingBalance(loan) <= 0}
-                                    className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-semibold hover:from-emerald-600 hover:to-teal-600 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:text-slate-100"
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-semibold hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-100"
                                   >
                                     Collect
                                   </button>
@@ -3956,7 +3907,7 @@ export default function CollectionManagementPage() {
                                         openEarlySettlementModal(loan);
                                       }}
                                       disabled={getOutstandingBalance(loan) <= 0}
-                                      className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-red-500 text-white text-xs font-semibold hover:from-amber-600 hover:to-red-600 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:text-slate-100"
+                                      className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-100"
                                     >
                                       Early Settle
                                     </button>
@@ -3987,7 +3938,7 @@ export default function CollectionManagementPage() {
                   </>
                 ) : (
                   <>
-                    <thead className="bg-gradient-to-r from-slate-100 to-cyan-50 text-slate-800">
+                    <thead className="bg-slate-100 text-slate-800">
                       <tr>
                         {isColumnVisible('office_loan_code') && renderColumnHeader('office_loan_code', 'Loan Code')}
                         {isColumnVisible('office_customer_no') && renderColumnHeader('office_customer_no', 'Customer No')}
@@ -4067,7 +4018,7 @@ export default function CollectionManagementPage() {
             </div>
 
             {activeMode === 'center' && selectedCenterId === null && selectedGroupId === null && centerCollections.length > 0 && (
-              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-cyan-100 bg-white/80 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-3 flex flex-col gap-2 rounded-lg border border-cyan-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-slate-600">
                   Showing {(centerListPage - 1) * centerListPageSize + 1}-
                   {Math.min(centerListPage * centerListPageSize, centerCollections.length)} of {centerCollections.length} centers
@@ -4106,7 +4057,7 @@ export default function CollectionManagementPage() {
             )}
 
             {activeMode === 'route' && selectedRouteId === null && routeCollections.length > 0 && (
-              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-cyan-100 bg-white/80 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-3 flex flex-col gap-2 rounded-lg border border-cyan-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-slate-600">
                   Showing {(routeListPage - 1) * routeListPageSize + 1}-
                   {Math.min(routeListPage * routeListPageSize, routeCollections.length)} of {routeCollections.length} routes
@@ -4145,7 +4096,7 @@ export default function CollectionManagementPage() {
             )}
 
             {(activeMode === 'office' || activeMode === 'today' || activeMode === 'next') && officeDisplayLoansSorted.length > 0 && (
-              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-cyan-100 bg-white/80 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-3 flex flex-col gap-2 rounded-lg border border-cyan-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-slate-600">
                   Showing {(officeListPage - 1) * officeListPageSize + 1}-
                   {Math.min(officeListPage * officeListPageSize, officeDisplayLoansSorted.length)} of {officeDisplayLoansSorted.length} loans
@@ -4184,7 +4135,7 @@ export default function CollectionManagementPage() {
             )}
 
             {currentLoanRecordRows.length > 0 && (
-              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
+              <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Preview</p>
                 <p className="mt-1 text-sm font-bold text-emerald-900">
                   Today Collected Amount: {currentLoanRecordsTodayCollectedTotal.toFixed(2)}
@@ -4196,10 +4147,10 @@ export default function CollectionManagementPage() {
         </div>
 
         {bulkCollectModal.open && (
-          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-y-auto bg-slate-900/55 backdrop-blur-sm px-2 sm:px-4 py-2 sm:py-6">
-            <div className="my-auto flex h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-cyan-100 bg-white shadow-[0_30px_90px_-35px_rgba(15,23,42,0.75)] sm:h-auto sm:max-h-[calc(100dvh-2rem)]">
-              <div className="relative bg-gradient-to-r from-cyan-600 via-sky-500 to-blue-500 px-5 py-5 text-white">
-                <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/20 blur-2xl"></div>
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-y-auto bg-slate-900/55 px-2 sm:px-4 py-2 sm:py-6">
+            <div className="my-auto flex h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-cyan-100 bg-white shadow-sm sm:h-auto sm:max-h-[calc(100dvh-2rem)]">
+              <div className="relative bg-cyan-600 px-5 py-5 text-white">
+                
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] uppercase tracking-[0.18em] text-white/85">Group Collection Desk</p>
@@ -4211,20 +4162,20 @@ export default function CollectionManagementPage() {
                   <button
                     type="button"
                     onClick={closeBulkCollectModal}
-                    className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/30 text-white text-sm font-semibold"
+                    className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 border border-white/30 text-white text-sm font-semibold"
                   >
                     Close
                   </button>
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-black bg-gradient-to-b from-cyan-50/35 to-white">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-black bg-cyan-50/35">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                   <div>
                     <label className="text-xs font-semibold uppercase text-slate-600">Collection Date</label>
                     <input
                       type="date"
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white"
                       value={bulkCollectModal.date}
                       onChange={(e) => setBulkCollectModal((prev) => ({ ...prev, date: e.target.value }))}
                     />
@@ -4232,7 +4183,7 @@ export default function CollectionManagementPage() {
                   <div>
                     <label className="text-xs font-semibold uppercase text-slate-600">Pay Type</label>
                     <select
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white"
                       value={bulkCollectModal.paymentType}
                       onChange={(e) =>
                         setBulkCollectModal((prev) => ({
@@ -4249,7 +4200,7 @@ export default function CollectionManagementPage() {
                   <div className="md:col-span-2">
                     <label className="text-xs font-semibold uppercase text-slate-600">Reference</label>
                     <input
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white"
                       value={bulkCollectModal.paymentReference}
                       onChange={(e) =>
                         setBulkCollectModal((prev) => ({
@@ -4265,7 +4216,7 @@ export default function CollectionManagementPage() {
                 <div>
                   <label className="text-xs font-semibold uppercase text-slate-600">Note</label>
                   <textarea
-                    className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white"
+                    className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white"
                     rows={2}
                     value={bulkCollectModal.note}
                     onChange={(e) => setBulkCollectModal((prev) => ({ ...prev, note: e.target.value }))}
@@ -4273,9 +4224,9 @@ export default function CollectionManagementPage() {
                   />
                 </div>
 
-                <div className="overflow-x-auto rounded-2xl border border-cyan-100">
+                <div className="overflow-x-auto rounded-lg border border-cyan-100">
                   <table className="min-w-full text-sm text-left text-slate-700 bg-white">
-                    <thead className="bg-gradient-to-r from-slate-100 to-cyan-50 text-slate-800">
+                    <thead className="bg-slate-100 text-slate-800">
                       <tr>
                         <th className="px-3 py-2 font-semibold">Select</th>
                         <th className="px-3 py-2 font-semibold">Loan Code</th>
@@ -4334,7 +4285,7 @@ export default function CollectionManagementPage() {
                 </div>
               </div>
 
-              <div className="sticky bottom-0 z-10 border-t border-cyan-100 bg-white px-4 sm:px-5 py-4 pb-5 flex flex-col-reverse sm:flex-row sm:justify-between gap-2 shadow-[0_-8px_18px_-12px_rgba(15,23,42,0.35)]">
+              <div className="sticky bottom-0 z-10 border-t border-cyan-100 bg-white px-4 sm:px-5 py-4 pb-5 flex flex-col-reverse sm:flex-row sm:justify-between gap-2 shadow-sm">
                 <p className="text-xs text-slate-500">
                   Selected Members:{' '}
                   <span className="font-semibold text-slate-700">
@@ -4345,7 +4296,7 @@ export default function CollectionManagementPage() {
                   <button
                     type="button"
                     onClick={closeBulkCollectModal}
-                    className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200"
+                    className="w-full sm:w-auto px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200"
                   >
                     Cancel
                   </button>
@@ -4353,7 +4304,7 @@ export default function CollectionManagementPage() {
                     type="button"
                     onClick={submitBulkCollection}
                     disabled={bulkCollectSaving}
-                    className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-sm font-semibold disabled:opacity-60"
+                    className="w-full sm:w-auto px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-semibold disabled:opacity-60"
                   >
                     {bulkCollectSaving ? 'Saving...' : 'Complete Collection'}
                   </button>
@@ -4364,10 +4315,10 @@ export default function CollectionManagementPage() {
         )}
 
         {collectModal.open && (
-          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-y-auto bg-slate-900/55 backdrop-blur-sm px-2 sm:px-4 py-2 sm:py-6">
-            <div className="my-auto flex h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-emerald-100 bg-white shadow-[0_30px_90px_-35px_rgba(15,23,42,0.75)] sm:h-auto sm:max-h-[calc(100dvh-2rem)]">
-              <div className="relative bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 px-5 py-5 text-white">
-                <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/20 blur-2xl"></div>
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-y-auto bg-slate-900/55 px-2 sm:px-4 py-2 sm:py-6">
+            <div className="my-auto flex h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-emerald-100 bg-white shadow-sm sm:h-auto sm:max-h-[calc(100dvh-2rem)]">
+              <div className="relative bg-emerald-500 px-5 py-5 text-white">
+                
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] uppercase tracking-[0.18em] text-white/85">Collection Desk</p>
@@ -4378,15 +4329,15 @@ export default function CollectionManagementPage() {
                   <button
                     type="button"
                     onClick={closeCollectModal}
-                    className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/30 text-white text-sm font-semibold"
+                    className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 border border-white/30 text-white text-sm font-semibold"
                   >
                     Close
                   </button>
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-black bg-gradient-to-b from-emerald-50/35 to-white">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 rounded-2xl border border-emerald-100 bg-white p-3 text-xs">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-black bg-emerald-50/35">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 rounded-lg border border-emerald-100 bg-white p-3 text-xs">
                   <div>
                     <p className="uppercase text-slate-500">Due Date</p>
                     <p className="font-semibold text-slate-800">{formatDateDisplay(collectModal.dueDate)}</p>
@@ -4419,7 +4370,7 @@ export default function CollectionManagementPage() {
                   <div>
                     <label className="text-xs font-semibold uppercase text-slate-600">Amount</label>
                     <input
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-emerald-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-emerald-100 bg-white"
                       value={collectModal.amount}
                       onChange={(e) => setCollectModal((p) => ({ ...p, amount: e.target.value }))}
                     />
@@ -4428,7 +4379,7 @@ export default function CollectionManagementPage() {
                     <label className="text-xs font-semibold uppercase text-slate-600">Collection Date</label>
                     <input
                       type="date"
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-emerald-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-emerald-100 bg-white"
                       value={collectModal.date}
                       onChange={(e) => setCollectModal((p) => ({ ...p, date: e.target.value }))}
                     />
@@ -4436,7 +4387,7 @@ export default function CollectionManagementPage() {
                   <div>
                     <label className="text-xs font-semibold uppercase text-slate-600">Pay Type</label>
                     <select
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-emerald-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-emerald-100 bg-white"
                       value={collectModal.paymentType}
                       onChange={(e) =>
                         setCollectModal((p) => ({
@@ -4453,7 +4404,7 @@ export default function CollectionManagementPage() {
                   <div>
                     <label className="text-xs font-semibold uppercase text-slate-600">Reference</label>
                     <input
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-emerald-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-emerald-100 bg-white"
                       value={collectModal.paymentReference}
                       onChange={(e) => setCollectModal((p) => ({ ...p, paymentReference: e.target.value }))}
                       placeholder="Cheque no / TXN ID / Bank reference"
@@ -4462,7 +4413,7 @@ export default function CollectionManagementPage() {
                   <div className="md:col-span-2">
                     <label className="text-xs font-semibold uppercase text-slate-600">Note</label>
                     <textarea
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-emerald-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-emerald-100 bg-white"
                       rows={3}
                       value={collectModal.note}
                       onChange={(e) => setCollectModal((p) => ({ ...p, note: e.target.value }))}
@@ -4472,11 +4423,11 @@ export default function CollectionManagementPage() {
                 </div>
               </div>
 
-              <div className="sticky bottom-0 z-10 border-t border-emerald-100 bg-white px-4 sm:px-5 py-4 pb-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 shadow-[0_-8px_18px_-12px_rgba(15,23,42,0.35)]">
+              <div className="sticky bottom-0 z-10 border-t border-emerald-100 bg-white px-4 sm:px-5 py-4 pb-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 shadow-sm">
                 <button
                   type="button"
                   onClick={closeCollectModal}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200"
                 >
                   Cancel
                 </button>
@@ -4484,7 +4435,7 @@ export default function CollectionManagementPage() {
                   type="button"
                   onClick={submitCollection}
                   disabled={collectSaving}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-60"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg bg-emerald-500 text-white text-sm font-semibold disabled:opacity-60"
                 >
                   {collectSaving ? 'Saving...' : 'Confirm Collection'}
                 </button>
@@ -4494,10 +4445,10 @@ export default function CollectionManagementPage() {
         )}
 
         {earlySettlementModal.open && (
-          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-y-auto bg-slate-900/55 backdrop-blur-sm px-2 sm:px-4 py-2 sm:py-6">
-            <div className="my-auto flex h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-amber-100 bg-white shadow-[0_30px_90px_-35px_rgba(15,23,42,0.75)] sm:h-auto sm:max-h-[calc(100dvh-2rem)]">
-              <div className="relative bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 px-5 py-5 text-white">
-                <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/20 blur-2xl"></div>
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-y-auto bg-slate-900/55 px-2 sm:px-4 py-2 sm:py-6">
+            <div className="my-auto flex h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-amber-100 bg-white shadow-sm sm:h-auto sm:max-h-[calc(100dvh-2rem)]">
+              <div className="relative bg-amber-500 px-5 py-5 text-white">
+                
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] uppercase tracking-[0.18em] text-white/85">Top Management Action</p>
@@ -4510,15 +4461,15 @@ export default function CollectionManagementPage() {
                   <button
                     type="button"
                     onClick={closeEarlySettlementModal}
-                    className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/30 text-white text-sm font-semibold"
+                    className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 border border-white/30 text-white text-sm font-semibold"
                   >
                     Close
                   </button>
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-black bg-gradient-to-b from-amber-50/35 to-white">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-amber-100 bg-white p-3">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-black bg-amber-50/35">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-amber-100 bg-white p-3">
                   <div>
                     <p className="text-xs uppercase text-slate-500">Outstanding Before Deduction</p>
                     <p className="font-extrabold text-rose-700 text-lg">{earlySettlementModal.outstandingAmount.toFixed(2)}</p>
@@ -4539,7 +4490,7 @@ export default function CollectionManagementPage() {
                     <label className="text-xs font-semibold uppercase text-slate-600">Settlement Date</label>
                     <input
                       type="date"
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-amber-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-amber-100 bg-white"
                       value={earlySettlementModal.date}
                       onChange={(e) => setEarlySettlementModal((prev) => ({ ...prev, date: e.target.value }))}
                     />
@@ -4547,7 +4498,7 @@ export default function CollectionManagementPage() {
                   <div>
                     <label className="text-xs font-semibold uppercase text-slate-600">Interest Deduction Amount</label>
                     <input
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-amber-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-amber-100 bg-white"
                       value={earlySettlementModal.interestDiscountAmount}
                       onChange={(e) => setEarlySettlementModal((prev) => ({ ...prev, interestDiscountAmount: e.target.value }))}
                       placeholder="0.00"
@@ -4560,7 +4511,7 @@ export default function CollectionManagementPage() {
                   <div>
                     <label className="text-xs font-semibold uppercase text-slate-600">Pay Type</label>
                     <select
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-amber-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-amber-100 bg-white"
                       value={earlySettlementModal.paymentType}
                       onChange={(e) =>
                         setEarlySettlementModal((prev) => ({
@@ -4578,7 +4529,7 @@ export default function CollectionManagementPage() {
                   <div>
                     <label className="text-xs font-semibold uppercase text-slate-600">Reference</label>
                     <input
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-amber-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-amber-100 bg-white"
                       value={earlySettlementModal.paymentReference}
                       onChange={(e) => setEarlySettlementModal((prev) => ({ ...prev, paymentReference: e.target.value }))}
                       placeholder="Cheque no / TXN ID / Bank reference"
@@ -4588,7 +4539,7 @@ export default function CollectionManagementPage() {
                   <div className="md:col-span-2">
                     <label className="text-xs font-semibold uppercase text-slate-600">Settlement Note</label>
                     <textarea
-                      className="mt-1 w-full px-3 py-2.5 rounded-xl border border-amber-100 bg-white"
+                      className="mt-1 w-full px-3 py-2.5 rounded-lg border border-amber-100 bg-white"
                       rows={3}
                       value={earlySettlementModal.note}
                       onChange={(e) => setEarlySettlementModal((prev) => ({ ...prev, note: e.target.value }))}
@@ -4598,11 +4549,11 @@ export default function CollectionManagementPage() {
                 </div>
               </div>
 
-              <div className="sticky bottom-0 z-10 border-t border-amber-100 bg-white px-4 sm:px-5 py-4 pb-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 shadow-[0_-8px_18px_-12px_rgba(15,23,42,0.35)]">
+              <div className="sticky bottom-0 z-10 border-t border-amber-100 bg-white px-4 sm:px-5 py-4 pb-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 shadow-sm">
                 <button
                   type="button"
                   onClick={closeEarlySettlementModal}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200"
                 >
                   Cancel
                 </button>
@@ -4610,7 +4561,7 @@ export default function CollectionManagementPage() {
                   type="button"
                   onClick={submitEarlySettlement}
                   disabled={earlySettlementSaving}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-red-500 text-white text-sm font-semibold disabled:opacity-60"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg bg-amber-500 text-white text-sm font-semibold disabled:opacity-60"
                 >
                   {earlySettlementSaving ? 'Saving...' : 'Confirm Early Settlement'}
                 </button>
@@ -4620,11 +4571,11 @@ export default function CollectionManagementPage() {
         )}
 
         {loanDetailsModal.open && loanDetailsModal.loan && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/55 backdrop-blur-sm px-3 py-4 sm:px-4 sm:py-6">
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/55 px-3 py-4 sm:px-4 sm:py-6">
             <div className="mx-auto flex min-h-full w-full max-w-5xl items-start sm:items-center justify-center">
-              <div className="w-full max-h-[94vh] overflow-hidden rounded-2xl sm:rounded-3xl border border-cyan-100 bg-white shadow-[0_30px_90px_-35px_rgba(15,23,42,0.75)] flex flex-col">
-              <div className="relative bg-gradient-to-r from-cyan-600 via-sky-500 to-blue-500 px-5 py-5 text-white">
-                <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/20 blur-2xl"></div>
+              <div className="w-full max-h-[94vh] overflow-hidden rounded-lg sm:rounded-lg border border-cyan-100 bg-white shadow-sm flex flex-col">
+              <div className="relative bg-cyan-600 px-5 py-5 text-white">
+                
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] uppercase tracking-[0.18em] text-white/85">Loan Intelligence Card</p>
@@ -4634,7 +4585,7 @@ export default function CollectionManagementPage() {
                   <button
                     type="button"
                     onClick={closeLoanDetailsModal}
-                    className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/30 text-white text-sm font-semibold"
+                    className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 border border-white/30 text-white text-sm font-semibold"
                   >
                     Close
                   </button>
@@ -4645,9 +4596,9 @@ export default function CollectionManagementPage() {
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-gradient-to-b from-cyan-50/35 to-white">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-cyan-50/35">
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 text-sm text-slate-700">
-                  <div className="rounded-xl border border-cyan-100 bg-cyan-50/70 p-3 md:col-span-3">
+                  <div className="rounded-lg border border-cyan-100 bg-cyan-50/70 p-3 md:col-span-3">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-700">Responsible Officers</p>
                     <div className="mt-2 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
                       <div className="rounded-lg border border-cyan-100 bg-white px-3 py-2">
@@ -4671,43 +4622,43 @@ export default function CollectionManagementPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Route</p><p className="font-semibold">{loanDetailsModal.loan.route?.name || loanDetailsModal.loan.route_name || '-'}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Center</p><p className="font-semibold">{loanDetailsModal.loan.center?.name || '-'}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Group</p><p className="font-semibold">{loanDetailsModal.loan.group?.name || '-'}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Route</p><p className="font-semibold">{loanDetailsModal.loan.route?.name || loanDetailsModal.loan.route_name || '-'}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Center</p><p className="font-semibold">{loanDetailsModal.loan.center?.name || '-'}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Group</p><p className="font-semibold">{loanDetailsModal.loan.group?.name || '-'}</p></div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Loan Amount</p><p className="font-semibold text-slate-900">{formatMoneyDisplay(loanDetailsModal.loan.loan_amount)}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Refundable Amount</p><p className="font-semibold text-slate-900">{formatMoneyDisplay(loanDetailsModal.loan.refundable_amount)}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Installment Amount</p><p className="font-semibold text-slate-900">{formatMoneyDisplay(loanDetailsModal.loan.installment_amount)}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Loan Amount</p><p className="font-semibold text-slate-900">{formatMoneyDisplay(loanDetailsModal.loan.loan_amount)}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Refundable Amount</p><p className="font-semibold text-slate-900">{formatMoneyDisplay(loanDetailsModal.loan.refundable_amount)}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Installment Amount</p><p className="font-semibold text-slate-900">{formatMoneyDisplay(loanDetailsModal.loan.installment_amount)}</p></div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Net Disbursed</p><p className="font-semibold text-slate-900">{formatMoneyDisplay(loanDetailsModal.loan.net_disbursed_amount)}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Interest Rate</p><p className="font-semibold text-slate-900">{loanDetailsModal.loan.interest_rate != null ? `${Number(loanDetailsModal.loan.interest_rate)}%` : '-'}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Term Count</p><p className="font-semibold text-slate-900">{loanDetailsModal.loan.terms_count ?? '-'}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Net Disbursed</p><p className="font-semibold text-slate-900">{formatMoneyDisplay(loanDetailsModal.loan.net_disbursed_amount)}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Interest Rate</p><p className="font-semibold text-slate-900">{loanDetailsModal.loan.interest_rate != null ? `${Number(loanDetailsModal.loan.interest_rate)}%` : '-'}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Term Count</p><p className="font-semibold text-slate-900">{loanDetailsModal.loan.terms_count ?? '-'}</p></div>
 
-                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-3"><p className="text-xs text-emerald-700">Paid Total</p><p className="font-extrabold text-emerald-700">{getPaidTotal(loanDetailsModal.loan.id).toFixed(2)}</p></div>
-                  <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-3"><p className="text-xs text-rose-700">Outstanding Balance</p><p className="font-extrabold text-rose-700">{getOutstandingBalance(loanDetailsModal.loan).toFixed(2)}</p></div>
-                  <div className="rounded-xl border border-amber-100 bg-amber-50/60 p-3"><p className="text-xs text-amber-700">Arrears</p><p className="font-extrabold text-amber-700">{getArrearsAmount(loanDetailsModal.loan).toFixed(2)}</p><p className="mt-1 text-[11px] text-amber-800/80">{getArrearsStatusText(loanDetailsModal.loan)}</p></div>
+                  <div className="rounded-lg border border-emerald-100 bg-emerald-50/60 p-3"><p className="text-xs text-emerald-700">Paid Total</p><p className="font-extrabold text-emerald-700">{getPaidTotal(loanDetailsModal.loan.id).toFixed(2)}</p></div>
+                  <div className="rounded-lg border border-rose-100 bg-rose-50/60 p-3"><p className="text-xs text-rose-700">Outstanding Balance</p><p className="font-extrabold text-rose-700">{getOutstandingBalance(loanDetailsModal.loan).toFixed(2)}</p></div>
+                  <div className="rounded-lg border border-amber-100 bg-amber-50/60 p-3"><p className="text-xs text-amber-700">Arrears</p><p className="font-extrabold text-amber-700">{getArrearsAmount(loanDetailsModal.loan).toFixed(2)}</p><p className="mt-1 text-[11px] text-amber-800/80">{getArrearsStatusText(loanDetailsModal.loan)}</p></div>
 
-                  <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-3">
+                  <div className="rounded-lg border border-rose-100 bg-rose-50/60 p-3">
                     <p className="text-xs text-rose-700">Penalty (as of today)</p>
                     <p className="font-extrabold text-rose-700">{getPenaltyPreview(loanDetailsModal.loan).amount.toFixed(2)}</p>
                     <p className="mt-1 text-[11px] text-rose-800/80">Late days: {getPenaltyPreview(loanDetailsModal.loan).lateDays}</p>
                   </div>
 
-                  <div className="rounded-xl border border-violet-100 bg-violet-50/60 p-3"><p className="text-xs text-violet-700">Extra Payment</p><p className="font-extrabold text-violet-700">{getExtraPayment(loanDetailsModal.loan).toFixed(2)}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Due Date</p><p className="font-semibold">{formatDateDisplay(loanDetailsModal.loan.due_date)}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Next Payment Date</p><p className="font-semibold">{formatDateDisplay(loanDetailsModal.loan.next_payment_date)}</p></div>
-                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+                  <div className="rounded-lg border border-violet-100 bg-violet-50/60 p-3"><p className="text-xs text-violet-700">Extra Payment</p><p className="font-extrabold text-violet-700">{getExtraPayment(loanDetailsModal.loan).toFixed(2)}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Due Date</p><p className="font-semibold">{formatDateDisplay(loanDetailsModal.loan.due_date)}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Next Payment Date</p><p className="font-semibold">{formatDateDisplay(loanDetailsModal.loan.next_payment_date)}</p></div>
+                  <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-3">
                     <p className="text-xs text-indigo-700">Last Pay Date</p>
                     <p className="font-semibold text-indigo-900">{formatDateDisplay(getLastPayDate(loanDetailsModal.loan))}</p>
                   </div>
-                  <div className="rounded-xl border border-orange-100 bg-orange-50/60 p-3">
+                  <div className="rounded-lg border border-orange-100 bg-orange-50/60 p-3">
                     <p className="text-xs text-orange-700">Loan End Date</p>
                     <p className="font-semibold text-orange-900">{formatDateDisplay(loanDetailsModal.loan.loan_end_date)}</p>
                   </div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Request Date</p><p className="font-semibold">{formatDateDisplay(loanDetailsModal.loan.loan_request_date || loanDetailsModal.loan.created_at)}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Reference No</p><p className="font-semibold">{loanDetailsModal.loan.reference_no || '-'}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Workflow Step</p><p className="font-semibold">{loanDetailsModal.loan.workflow_step ?? '-'}</p></div>
-                  <div className="rounded-xl border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Branch</p><p className="font-semibold">{loanDetailsModal.loan.branch?.name || '-'}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Request Date</p><p className="font-semibold">{formatDateDisplay(loanDetailsModal.loan.loan_request_date || loanDetailsModal.loan.created_at)}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Reference No</p><p className="font-semibold">{loanDetailsModal.loan.reference_no || '-'}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Workflow Step</p><p className="font-semibold">{loanDetailsModal.loan.workflow_step ?? '-'}</p></div>
+                  <div className="rounded-lg border border-cyan-100 bg-white p-3"><p className="text-xs text-slate-500">Branch</p><p className="font-semibold">{loanDetailsModal.loan.branch?.name || '-'}</p></div>
                 </div>
               </div>
 
@@ -4715,7 +4666,7 @@ export default function CollectionManagementPage() {
                 <button
                   type="button"
                   onClick={closeLoanDetailsModal}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
                 >
                   Close
                 </button>
@@ -4723,7 +4674,7 @@ export default function CollectionManagementPage() {
                   <button
                     type="button"
                     onClick={() => openEarlySettlementModal(loanDetailsModal.loan as LoanRow)}
-                    className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-red-500 text-white text-sm font-semibold"
+                    className="w-full sm:w-auto px-4 py-2 rounded-lg bg-amber-500 text-white text-sm font-semibold"
                   >
                     Settle Early
                   </button>
@@ -4734,7 +4685,7 @@ export default function CollectionManagementPage() {
                     closeLoanDetailsModal();
                     openCollectModal(loanDetailsModal.loan as LoanRow);
                   }}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-sm font-semibold"
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg bg-emerald-500 text-white text-sm font-semibold"
                 >
                   Collect From This Loan
                 </button>
@@ -4756,14 +4707,14 @@ export default function CollectionManagementPage() {
 
         {noticeModal.open && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-cyan-100">
+            <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl border border-cyan-100">
               <h3 className="text-lg font-bold text-slate-900">{noticeModal.title}</h3>
               <p className="mt-2 text-sm text-slate-600 whitespace-pre-line">{noticeModal.message}</p>
               <div className="mt-5 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setNoticeModal({ open: false, title: '', message: '' })}
-                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold"
+                  className="px-4 py-2 rounded-lg bg-blue-500 text-white text-sm font-semibold"
                 >
                   OK
                 </button>

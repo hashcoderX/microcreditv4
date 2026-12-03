@@ -21,7 +21,7 @@ export default function ModuleHeader({
   hideWidgetAriaLabel,
 }: ModuleHeaderProps) {
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 text-white shadow-xl">
+    <div className="relative overflow-hidden rounded-lg bg-cyan-600 text-white shadow-sm">
       <div className="absolute inset-0 opacity-20">
         <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1920 1080">
           <defs>
@@ -42,7 +42,7 @@ export default function ModuleHeader({
             <button
               type="button"
               onClick={onHideWidget}
-              className="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/50 bg-white/85 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label={hideWidgetAriaLabel || `Hide ${title} widget`}
             >
               ×
@@ -51,7 +51,7 @@ export default function ModuleHeader({
         ) : null}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
+            <h1 className="font-semibold text-xl font-semibold">{title}</h1>
             {subtitle && (
               <p className="mt-1 text-sm sm:text-base text-cyan-100/90">{subtitle}</p>
             )}

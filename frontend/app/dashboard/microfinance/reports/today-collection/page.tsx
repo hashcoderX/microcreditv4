@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
@@ -106,13 +107,13 @@ function KPI({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-white/70 bg-white/90 p-4 shadow-sm">
+    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] uppercase tracking-[0.14em] text-slate-500">{label}</p>
           <p className="mt-1 text-xl font-black text-slate-900">{value}</p>
         </div>
-        <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow`}>
+        <div className={`inline-flex h-10 w-10 items-center justify-center rounded-lg r ${tone} text-white shadow`}>
           {icon}
         </div>
       </div>
@@ -126,7 +127,7 @@ function RouteBarChart({ points }: { points: BarPoint[] }) {
   return (
     <div className="space-y-3">
       {points.length === 0 && (
-        <div className="rounded-xl border border-dashed border-cyan-200 bg-cyan-50/50 p-4 text-sm text-slate-600">
+        <div className="rounded-lg border border-dashed border-cyan-200 bg-cyan-50/50 p-4 text-sm text-slate-600">
           No route data to visualize today.
         </div>
       )}
@@ -140,7 +141,7 @@ function RouteBarChart({ points }: { points: BarPoint[] }) {
             </div>
             <div className="h-2.5 rounded-full bg-cyan-100">
               <div
-                className="h-2.5 rounded-full bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500"
+                className="h-2.5 rounded-full bg-cyan-500"
                 style={{ width: `${Math.max(width, point.value > 0 ? 5 : 0)}%` }}
               />
             </div>
@@ -427,35 +428,35 @@ export default function TodayCollectionReportPage() {
       key: `${widgetPrefix}summary_transactions`,
       label: 'Transactions',
       value: String(activeSummary.transactions),
-      tone: 'from-cyan-500 to-blue-600',
+      tone: 'bg-cyan-500',
       icon: <Activity size={18} />,
     },
     {
       key: `${widgetPrefix}summary_collected`,
       label: 'Collected',
       value: formatMoney(activeSummary.collected),
-      tone: 'from-emerald-500 to-teal-600',
+      tone: 'bg-emerald-500',
       icon: <Wallet2 size={18} />,
     },
     {
       key: `${widgetPrefix}summary_capital`,
       label: 'Capital',
       value: formatMoney(activeSummary.capital),
-      tone: 'from-teal-500 to-cyan-600',
+      tone: 'bg-teal-500',
       icon: <TrendingUp size={18} />,
     },
     {
       key: `${widgetPrefix}summary_interest`,
       label: 'Interest',
       value: formatMoney(activeSummary.interest),
-      tone: 'from-indigo-500 to-blue-600',
+      tone: 'bg-indigo-500',
       icon: <TrendingUp size={18} />,
     },
     {
       key: `${widgetPrefix}summary_penalty`,
       label: 'Penalty',
       value: formatMoney(activeSummary.penalty),
-      tone: 'from-rose-500 to-pink-600',
+      tone: 'bg-rose-500',
       icon: <TrendingUp size={18} />,
     },
   ];
@@ -469,28 +470,22 @@ export default function TodayCollectionReportPage() {
 
   if (!token || loading || loadingWidgets) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_10%_10%,#a5f3fc_0%,#ecfeff_35%,#f8fafc_100%)] p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-50">
-        <div className="absolute -top-24 left-10 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute top-10 right-4 h-96 w-96 rounded-full bg-sky-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-teal-200 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
         {showHero && (
-        <div className="relative rounded-3xl border border-white/80 bg-white/85 p-6 shadow-[0_28px_70px_-35px_rgba(8,47,73,0.6)] backdrop-blur-xl md:p-7">
+        <div className="relative rounded-lg border border-slate-200 bg-white p-6 shadow-sm md:p-7">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}hero`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide hero section"
             >
               ×
@@ -498,21 +493,21 @@ export default function TodayCollectionReportPage() {
           </WidgetCloseGate>
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-800">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Performance Dashboard
               </span>
-              <h1 className="mt-3 text-2xl font-black tracking-tight text-slate-900 md:text-3xl">Today Collection Command Center</h1>
+              <h1 className="mt-3 text-slate-900 text-xl font-semibold">Today Collection Command Center</h1>
               <p className="mt-1 text-sm text-slate-600">Rich view for today only, auto-scoped to logged user and field collection activity.</p>
             </div>
             <button
               onClick={() => router.back()}
-              className="inline-flex items-center gap-2 rounded-xl border border-cyan-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-cyan-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-cyan-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-cyan-50"
             >
               <ArrowLeft size={16} /> Back
             </button>
           </div>
 
-          <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-r from-cyan-50 to-sky-50 p-4 text-sm text-slate-700">
+          <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-50 p-4 text-sm text-slate-700">
             <p>
               Logged User: <span className="font-semibold text-slate-900">{String(authUser?.name || authUser?.email || 'User')}</span>
             </p>
@@ -532,7 +527,7 @@ export default function TodayCollectionReportPage() {
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Field Officer Filter</label>
                 <select
-                  className="mt-1 rounded-xl border border-cyan-200 bg-white px-3 py-2 text-sm text-slate-800"
+                  className="mt-1 rounded-lg border border-cyan-200 bg-white px-3 py-2 text-sm text-slate-800"
                   value={officerFilter}
                   onChange={(e) => setOfficerFilter(e.target.value)}
                 >
@@ -552,7 +547,7 @@ export default function TodayCollectionReportPage() {
                   <button
                     type="button"
                     onClick={() => void hideWidget(card.key)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${card.label} widget`}
                   >
                     ×
@@ -563,7 +558,7 @@ export default function TodayCollectionReportPage() {
             ))}
           </div>
           {visibleSummaryCards.length === 0 && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               All summary cards are hidden. Restore them from dashboard with admin approval.
             </div>
           )}
@@ -571,19 +566,19 @@ export default function TodayCollectionReportPage() {
         )}
 
         {!showHero && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             Main widget is hidden. Restore it from dashboard with admin approval.
           </div>
         )}
 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           {showTargetWidget && (
-          <div className="relative rounded-3xl border border-white/80 bg-white/88 p-5 shadow-[0_24px_60px_-38px_rgba(15,23,42,0.6)] backdrop-blur-xl">
+          <div className="relative rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}target_progress`)}
-                className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide daily target progress widget"
               >
                 ×
@@ -593,7 +588,7 @@ export default function TodayCollectionReportPage() {
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-100 text-cyan-700">
                 <Target size={16} />
               </span>
-              <h2 className="text-base font-extrabold text-slate-900">Daily Target Progress</h2>
+              <h2 className="text-base font-semibold text-slate-900">Daily Target Progress</h2>
             </div>
             <div className="flex items-center gap-4">
               <div className="relative h-36 w-36 rounded-full p-2" style={donutStyle(targetProgressClamped)}>
@@ -622,18 +617,18 @@ export default function TodayCollectionReportPage() {
           )}
 
           {showMixWidget && (
-          <div className="relative rounded-3xl border border-white/80 bg-white/88 p-5 shadow-[0_24px_60px_-38px_rgba(15,23,42,0.6)] backdrop-blur-xl">
+          <div className="relative rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}collection_mix`)}
-                className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide collection mix widget"
               >
                 ×
               </button>
             </WidgetCloseGate>
-            <h2 className="text-base font-extrabold text-slate-900">Collection Mix (Donut)</h2>
+            <h2 className="text-base font-semibold text-slate-900">Collection Mix (Donut)</h2>
             <div className="mt-4 flex items-center gap-4">
               <div className="relative h-36 w-36 rounded-full p-2" style={mixDonut}>
                 <div className="flex h-full w-full items-center justify-center rounded-full bg-white shadow-inner">
@@ -653,18 +648,18 @@ export default function TodayCollectionReportPage() {
           )}
 
           {showRouteWidget && (
-          <div className="relative rounded-3xl border border-white/80 bg-white/88 p-5 shadow-[0_24px_60px_-38px_rgba(15,23,42,0.6)] backdrop-blur-xl">
+          <div className="relative rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}route_bar_chart`)}
-                className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide route bar chart widget"
               >
                 ×
               </button>
             </WidgetCloseGate>
-            <h2 className="text-base font-extrabold text-slate-900">Top Routes by Collection (Bar)</h2>
+            <h2 className="text-base font-semibold text-slate-900">Top Routes by Collection (Bar)</h2>
             <div className="mt-4">
               <RouteBarChart points={routeChart} />
             </div>
@@ -673,28 +668,28 @@ export default function TodayCollectionReportPage() {
         </div>
 
         {!showTargetWidget && !showMixWidget && !showRouteWidget && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All analytic widgets are hidden. Restore them from dashboard with admin approval.
           </div>
         )}
 
         {showTransactionsTable && (
-        <div className="relative rounded-3xl border border-cyan-100 bg-white/90 p-4 shadow-[0_24px_56px_-32px_rgba(14,116,144,0.5)] backdrop-blur-xl md:p-5">
+        <div className="relative rounded-lg border border-cyan-100 bg-white p-4 shadow-sm md:p-5">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}transactions_table`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide transactions table widget"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <h2 className="text-lg font-black tracking-tight text-slate-900">Today Collection Transactions</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-slate-900">Today Collection Transactions</h2>
 
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-cyan-100 bg-white">
+          <div className="mt-4 overflow-x-auto rounded-lg border border-cyan-100 bg-white">
             <table className="min-w-full text-sm text-black">
-              <thead className="bg-gradient-to-r from-cyan-50 to-sky-50 text-slate-700">
+              <thead className="bg-cyan-50 text-slate-700">
                 <tr>
                   <th className="px-3 py-2 text-left font-semibold">Date & Time</th>
                   <th className="px-3 py-2 text-left font-semibold">Customer No</th>
@@ -739,7 +734,7 @@ export default function TodayCollectionReportPage() {
         )}
 
         {!showTransactionsTable && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             Transactions table widget is hidden. Restore it from dashboard with admin approval.
           </div>
         )}

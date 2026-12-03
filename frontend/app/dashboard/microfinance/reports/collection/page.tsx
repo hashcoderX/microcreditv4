@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { getApiBaseUrl, getBackendOrigin } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
@@ -628,30 +629,22 @@ export default function MicrofinanceCollectionReportPage() {
 
   if (!token || loading || loadingWidgets) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-cyan-50 to-emerald-50 px-3 py-4 sm:px-4 sm:py-6 md:px-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-sky-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-emerald-300 blur-3xl"></div>
-      </div>
-      <div className="pointer-events-none absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_1px_1px,rgba(14,116,144,0.38)_1px,transparent_1px)] [background-size:24px_24px]">
-      </div>
+    <div className="min-h-screen bg-slate-50 px-3 py-4 sm:px-4 sm:py-6 md:px-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <div className="bg-white/82 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(14,116,144,0.45)] p-6 md:p-7">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-6 md:p-7">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700 border border-cyan-100 shadow-sm">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Reports Desk
               </span>
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 mt-3 tracking-tight">Micro Finance Collection Report</h1>
+              <h1 className="text-slate-900 mt-3 text-xl font-semibold">Micro Finance Collection Report</h1>
               <p className="text-sm sm:text-base text-slate-600 mt-2 max-w-2xl">Period-wise collection performance with capital, interest, and penalty breakdown.</p>
               <p className="text-xs sm:text-sm text-cyan-700 mt-2 font-semibold">
                 Scope: {isAllBranchScope ? 'All Branches' : `Branch ${selectedBranchScopeId || branchId}`}
@@ -663,7 +656,7 @@ export default function MicrofinanceCollectionReportPage() {
 <button
                   type="button"
                   onClick={() => void hideWidget('mf_collection_widget_header_back')}
-                  className="absolute -top-2 -left-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute -top-2 -left-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide back button"
                 >
                   ×
@@ -671,29 +664,29 @@ export default function MicrofinanceCollectionReportPage() {
 </WidgetCloseGate>
                 <button
                   onClick={handleBack}
-                  className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm w-full sm:w-auto"
+                  className="px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm w-full sm:w-auto"
                 >
                   Back
                 </button>
                 </div>
               )}
               {!showMobileCards && (
-                <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 lg:hidden">
+                <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 lg:hidden">
                   Mobile cards are hidden. Restore from dashboard with admin approval.
                 </div>
               )}
           </div>
 
-          <div className="mt-5 h-1.5 w-40 rounded-full bg-gradient-to-r from-cyan-500 via-sky-500 to-emerald-500"></div>
+          <div className="mt-5 h-1.5 w-40 rounded-full bg-cyan-500"></div>
 
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             {visibleSummaryCards.map((card) => (
-              <div key={card.key} className="relative overflow-hidden rounded-2xl border border-cyan-100 bg-gradient-to-br from-white via-cyan-50/60 to-sky-50/70 p-4 shadow-sm">
+              <div key={card.key} className="relative overflow-hidden rounded-lg border border-cyan-100 bg-white p-4 shadow-sm">
                 <WidgetCloseGate>
 <button
                   type="button"
                   onClick={() => void hideWidget(card.key)}
-                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label={`Hide ${card.label} card`}
                 >
                   ×
@@ -706,14 +699,14 @@ export default function MicrofinanceCollectionReportPage() {
               </div>
             ))}
           {visibleSummaryCards.length === 0 && (
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               All summary cards are hidden. Restore from dashboard with admin approval.
             </div>
           )}
           </div>
         </div>
 
-        <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-4 md:p-5">
+        <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-4 md:p-5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900">Collection Transactions</h2>
             {showToolbar && (
@@ -722,7 +715,7 @@ export default function MicrofinanceCollectionReportPage() {
 <button
                 type="button"
                 onClick={() => void hideWidget('mf_collection_widget_toolbar')}
-                className="absolute -top-2 -left-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute -top-2 -left-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide toolbar"
               >
                 ×
@@ -734,7 +727,7 @@ export default function MicrofinanceCollectionReportPage() {
                   <select
                     value={isAllBranchScope ? 'all' : 'selected'}
                     onChange={(e) => handleBranchScopeChange(e.target.value === 'all' ? 'all' : 'selected')}
-                    className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                    className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                   >
                     <option value="all">All Branches</option>
                     <option value="selected" disabled={selectedBranchScopeId === ''}>
@@ -748,7 +741,7 @@ export default function MicrofinanceCollectionReportPage() {
                     type="date"
                     value={fromDate}
                     onChange={(e) => setFromDate(e.target.value)}
-                    className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                    className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                   />
                 </div>
                 <div>
@@ -757,7 +750,7 @@ export default function MicrofinanceCollectionReportPage() {
                     type="date"
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
-                    className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                    className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                   />
                 </div>
                 <div>
@@ -765,7 +758,7 @@ export default function MicrofinanceCollectionReportPage() {
                   <select
                     value={routeFilter}
                     onChange={(e) => setRouteFilter(e.target.value)}
-                    className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                    className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                   >
                     <option value="all">All Routes</option>
                     {routeOptions.map((option) => (
@@ -778,7 +771,7 @@ export default function MicrofinanceCollectionReportPage() {
                   <select
                     value={centerFilter}
                     onChange={(e) => setCenterFilter(e.target.value)}
-                    className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                    className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                   >
                     <option value="all">All Centers</option>
                     {centerOptions.map((option) => (
@@ -791,7 +784,7 @@ export default function MicrofinanceCollectionReportPage() {
                   <select
                     value={officerFilter}
                     onChange={(e) => setOfficerFilter(e.target.value)}
-                    className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                    className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                   >
                     <option value="all">All Officers</option>
                     {officerOptions.map((option) => (
@@ -804,7 +797,7 @@ export default function MicrofinanceCollectionReportPage() {
                   <select
                     value={paymentTypeFilter}
                     onChange={(e) => setPaymentTypeFilter(e.target.value)}
-                    className="mt-1 w-full px-3 py-2.5 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                    className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                   >
                     <option value="all">All Payment Types</option>
                     {paymentTypeOptions.map((option) => (
@@ -825,21 +818,21 @@ export default function MicrofinanceCollectionReportPage() {
                     setOfficerFilter('all');
                     setPaymentTypeFilter('all');
                   }}
-                  className="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
+                  className="px-3 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
                 >
                   Reset
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadCsv}
-                  className="px-3 py-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
+                  className="px-3 py-2.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
                 >
                   Download CSV
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadPdf}
-                  className="px-3 py-2.5 rounded-xl bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
+                  className="px-3 py-2.5 rounded-lg bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
                 >
                   Download PDF
                 </button>
@@ -847,32 +840,32 @@ export default function MicrofinanceCollectionReportPage() {
               </div>
             )}
           {!showToolbar && (
-            <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               Toolbar controls are hidden. Restore from dashboard with admin approval.
             </div>
           )}
 
-          <div className="mt-3 rounded-xl border border-cyan-100 bg-gradient-to-r from-cyan-50/80 via-sky-50/70 to-emerald-50/70 px-3 py-2 text-xs sm:text-sm text-slate-600">
+          <div className="mt-3 rounded-lg border border-cyan-100 bg-cyan-50/80 px-3 py-2 text-xs sm:text-sm text-slate-600">
             Showing <span className="font-bold text-slate-800">{pageStart}-{pageEnd}</span> of <span className="font-bold text-slate-800">{filteredRows.length}</span> transaction(s)
             {fromDate || toDate ? ` for ${fromDate || 'Start'} to ${toDate || 'End'}` : ' for all dates'}.
           </div>
 
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-cyan-100 bg-white p-3">
+            <div className="rounded-lg border border-cyan-100 bg-white p-3">
               <p className="text-[11px] uppercase tracking-wide text-slate-500">Portfolio Mix</p>
               <p className="mt-1 text-sm font-semibold text-slate-900">{summary.productCount} product segment(s)</p>
             </div>
-            <div className="rounded-xl border border-cyan-100 bg-white p-3">
+            <div className="rounded-lg border border-cyan-100 bg-white p-3">
               <p className="text-[11px] uppercase tracking-wide text-slate-500">Geographic Coverage</p>
               <p className="mt-1 text-sm font-semibold text-slate-900">{summary.routeCount} routes / {summary.centerCount} centers</p>
             </div>
-            <div className="rounded-xl border border-cyan-100 bg-white p-3">
+            <div className="rounded-lg border border-cyan-100 bg-white p-3">
               <p className="text-[11px] uppercase tracking-wide text-slate-500">Transaction Integrity Gap</p>
               <p className={`mt-1 text-sm font-semibold ${Math.abs(summary.totalBreakdownGap) > 0.02 ? 'text-rose-700' : 'text-emerald-700'}`}>
                 {formatMoney(summary.totalBreakdownGap)}
               </p>
             </div>
-            <div className="rounded-xl border border-cyan-100 bg-white p-3">
+            <div className="rounded-lg border border-cyan-100 bg-white p-3">
               <p className="text-[11px] uppercase tracking-wide text-slate-500">Data Accuracy Flags</p>
               <p className={`mt-1 text-sm font-semibold ${summary.qualityIssueCount > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
                 {summary.qualityIssueCount} row(s)
@@ -881,7 +874,7 @@ export default function MicrofinanceCollectionReportPage() {
           </div>
 
           {filteredRows.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               No collection data found for selected period.
             </div>
           ) : (
@@ -892,7 +885,7 @@ export default function MicrofinanceCollectionReportPage() {
 <button
                   type="button"
                   onClick={() => void hideWidget('mf_collection_widget_mobile_cards')}
-                  className="absolute -top-2 -left-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute -top-2 -left-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide mobile cards"
                 >
                   ×
@@ -901,7 +894,7 @@ export default function MicrofinanceCollectionReportPage() {
                 {paginatedRows.map((row) => (
                   <div
                     key={row.id}
-                    className="rounded-2xl border border-cyan-100 bg-white/90 p-4 shadow-sm"
+                    className="rounded-lg border border-cyan-100 bg-white p-4 shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -945,7 +938,7 @@ export default function MicrofinanceCollectionReportPage() {
                       <p className="text-slate-800 text-right break-words [overflow-wrap:anywhere]">{row.reference}</p>
                     </div>
 
-                    <div className="mt-3 rounded-xl border border-cyan-100 bg-cyan-50/40 p-3 grid grid-cols-2 gap-2 text-sm">
+                    <div className="mt-3 rounded-lg border border-cyan-100 bg-cyan-50/40 p-3 grid grid-cols-2 gap-2 text-sm">
                       <div>
                         <p className="text-[11px] uppercase tracking-wide text-slate-500">Collected</p>
                         <p className="font-bold text-emerald-700">{formatMoney(row.collected)}</p>
@@ -976,7 +969,7 @@ export default function MicrofinanceCollectionReportPage() {
               </div>
               )}
 
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-cyan-100 hidden lg:block">
+              <div className="mt-4 overflow-x-auto rounded-lg border border-cyan-100 hidden lg:block">
                 <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                   <thead className="bg-cyan-50/70 text-slate-700 sticky top-0">
                     <tr>

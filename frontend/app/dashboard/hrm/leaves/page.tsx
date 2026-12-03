@@ -1,5 +1,9 @@
 'use client';
 
+
+import HrmPageHeader from '@/app/components/hrm/HrmPageHeader';
+import { ClipboardList } from 'lucide-react';
+import PageSkeleton from '@/app/components/PageSkeleton';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -493,158 +497,28 @@ export default function Leaves() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 relative overflow-hidden">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-30">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-teal-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
+      
 
       {widgetNotice && (
         <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {widgetNotice}
           </div>
         </div>
       )}
 
-      {/* Modern Navigation */}
-      {!hiddenWidgetKeys.includes(`${widgetPrefix}top_nav`) && (
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <WidgetCloseGate>
-          <button
-            type="button"
-            onClick={() => hideWidget(`${widgetPrefix}top_nav`)}
-            className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-            aria-label="Hide leaves top navigation widget"
-            title="Hide widget"
-          >
-            ×
-          </button>
-        </WidgetCloseGate>
-        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center h-auto sm:h-16 py-3 gap-3">
-            <div className="flex items-center justify-between sm:justify-start gap-3">
-              <a href="/dashboard/hrm" className="flex items-center space-x-2 text-gray-700 hover:text-blue-600 transition-colors duration-300">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                <span className="font-medium text-sm sm:text-base">Back to HRM</span>
-              </a>
-            </div>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
-              <div className="hidden md:flex items-center space-x-2 text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>Leave Management Active</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white text-sm font-bold">
-                  📅
-                </div>
-                <span className="font-medium text-gray-900">Leave Management</span>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white px-6 py-2 rounded-full text-sm font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
-      )}
+      <HrmPageHeader
+        title="Leaves"
+        subtitle="Leave requests with two-step approval"
+      />
 
-      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
-        {/* Hero Section */}
-        {!hiddenWidgetKeys.includes(`${widgetPrefix}hero`) && (
-        <div className="text-center mb-12 relative">
-          <WidgetCloseGate>
-            <button
-              type="button"
-              onClick={() => hideWidget(`${widgetPrefix}hero`)}
-              className="absolute -top-2 right-0 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-              aria-label="Hide leaves hero widget"
-              title="Hide widget"
-            >
-              ×
-            </button>
-          </WidgetCloseGate>
-          <div className="inline-block p-1 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full mb-6">
-            <div className="bg-white rounded-full p-4">
-              <span className="text-4xl">🏖️</span>
-            </div>
-          </div>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-            Leave <span className="bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">Management</span>
-          </h2>
-          <p className="text-base sm:text-lg md:text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed mb-6 px-2">
-            Manage employee leave requests with a streamlined two-stage approval process.
-            From request submission to final HR approval, handle everything efficiently.
-          </p>
-          <div className="flex flex-col sm:flex-row justify-center gap-4 sm:space-x-6 sm:gap-0">
-            {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_pending`) && <div className="text-center relative">
-              <WidgetCloseGate>
-                <button
-                  type="button"
-                  onClick={() => hideWidget(`${widgetPrefix}stat_pending`)}
-                  className="absolute -top-3 -right-6 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                  aria-label="Hide pending requests stat widget"
-                  title="Hide widget"
-                >
-                  ×
-                </button>
-              </WidgetCloseGate>
-              <div className="text-xl sm:text-2xl font-bold text-blue-600">
-                {leaves.filter(l => l.status === 'pending').length}
-              </div>
-              <div className="text-sm text-gray-500">Pending Requests</div>
-            </div>}
-            {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_approved`) && <div className="text-center relative">
-              <WidgetCloseGate>
-                <button
-                  type="button"
-                  onClick={() => hideWidget(`${widgetPrefix}stat_approved`)}
-                  className="absolute -top-3 -right-6 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                  aria-label="Hide approved stat widget"
-                  title="Hide widget"
-                >
-                  ×
-                </button>
-              </WidgetCloseGate>
-              <div className="text-xl sm:text-2xl font-bold text-green-600">
-                {leaves.filter(l => l.status === 'approved').length}
-              </div>
-              <div className="text-sm text-gray-500">Approved This Month</div>
-            </div>}
-            {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_leave_types`) && <div className="text-center relative">
-              <WidgetCloseGate>
-                <button
-                  type="button"
-                  onClick={() => hideWidget(`${widgetPrefix}stat_leave_types`)}
-                  className="absolute -top-3 -right-6 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                  aria-label="Hide leave types stat widget"
-                  title="Hide widget"
-                >
-                  ×
-                </button>
-              </WidgetCloseGate>
-              <div className="text-xl sm:text-2xl font-bold text-purple-600">
-                {leaveTypes.length}
-              </div>
-              <div className="text-sm text-gray-500">Leave Types</div>
-            </div>}
-          </div>
-        </div>
-        )}
+      <main className="w-full py-6 px-4 sm:px-6 lg:px-8">
 
         {/* Action Buttons */}
         {!hiddenWidgetKeys.includes(`${widgetPrefix}action_buttons`) && (
@@ -653,7 +527,7 @@ export default function Leaves() {
               <button
                 type="button"
                 onClick={() => hideWidget(`${widgetPrefix}action_buttons`)}
-                className="absolute -top-2 right-0 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+                className="absolute -top-2 right-0 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide leave action buttons widget"
                 title="Hide widget"
               >
@@ -666,7 +540,7 @@ export default function Leaves() {
                   <button
                     type="button"
                     onClick={() => hideWidget(`${widgetPrefix}btn_new_leave`)}
-                    className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
+                    className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide new leave request button widget"
                     title="Hide widget"
                   >
@@ -675,7 +549,7 @@ export default function Leaves() {
                 </WidgetCloseGate>
                 <button
                   onClick={() => setShowForm(true)}
-                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl flex items-center space-x-2"
+                  className="bg-cyan-700 hover:bg-cyan-800 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm flex items-center space-x-2"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
@@ -690,7 +564,7 @@ export default function Leaves() {
                   <button
                     type="button"
                     onClick={() => hideWidget(`${widgetPrefix}btn_manage_types`)}
-                    className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
+                    className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide manage leave types button widget"
                     title="Hide widget"
                   >
@@ -699,7 +573,7 @@ export default function Leaves() {
                 </WidgetCloseGate>
                 <button
                   onClick={() => setShowLeaveTypesModal(true)}
-                  className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl flex items-center space-x-2"
+                  className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm flex items-center space-x-2"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -713,26 +587,26 @@ export default function Leaves() {
 
         {/* Leave Requests List */}
         {!hiddenWidgetKeys.includes(`${widgetPrefix}leave_requests`) && (
-          <div className="bg-white/70 backdrop-blur-sm shadow-xl rounded-2xl border border-white/20 overflow-hidden relative">
+          <div className="bg-white shadow-sm rounded-lg border border-slate-200 overflow-hidden relative">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => hideWidget(`${widgetPrefix}leave_requests`)}
-                className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+                className="absolute top-3 right-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide leave requests widget"
                 title="Hide widget"
               >
                 ×
               </button>
             </WidgetCloseGate>
-            <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6">
+            <div className="border-b border-slate-200 bg-white px-6 py-4">
               <div className="flex items-center space-x-3">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">
-                  📋
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                  <ClipboardList className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-white">Leave Requests</h3>
-                  <p className="text-white/80">Manage and approve employee leave requests</p>
+                  <h3 className="text-base font-semibold text-slate-900">Leave Requests</h3>
+                  <p className="text-sm text-slate-500">Manage and approve employee leave requests</p>
                 </div>
               </div>
             </div>
@@ -895,24 +769,14 @@ export default function Leaves() {
                         )}
                         {showStatusColumn && (
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${
-                              leave.status === 'approved'
-                                ? 'bg-green-100 text-green-800'
-                                : leave.status === 'rejected'
-                                ? 'bg-red-100 text-red-800'
-                                : leave.status === 'section_head_approved'
-                                ? 'bg-yellow-100 text-yellow-800'
-                                : 'bg-gray-100 text-gray-800'
-                            }`}>
+                            <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${ leave.status === 'approved' ? 'bg-green-100 text-green-800' : leave.status === 'rejected' ? 'bg-red-100 text-red-800' : leave.status === 'section_head_approved' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800' }`}>
                               {leave.status.replace('_', ' ').toUpperCase()}
                             </span>
                           </td>
                         )}
                         {showSectionHeadColumn && (
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            <div className={`w-3 h-3 rounded-full mx-auto ${
-                              leave.section_head_approved ? 'bg-green-500' : 'bg-gray-300'
-                            }`}></div>
+                            <div className={`w-3 h-3 rounded-full mx-auto ${ leave.section_head_approved ? 'bg-green-500' : 'bg-gray-300' }`}></div>
                             {leave.section_head_approved && leave.sectionHeadApprover && (
                               <div className="text-xs text-gray-500 mt-1 text-center">
                                 {leave.sectionHeadApprover.first_name}
@@ -922,9 +786,7 @@ export default function Leaves() {
                         )}
                         {showHrApprovalColumn && (
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            <div className={`w-3 h-3 rounded-full mx-auto ${
-                              leave.hr_approved ? 'bg-green-500' : 'bg-gray-300'
-                            }`}></div>
+                            <div className={`w-3 h-3 rounded-full mx-auto ${ leave.hr_approved ? 'bg-green-500' : 'bg-gray-300' }`}></div>
                             {leave.hr_approved && leave.hrApprover && (
                               <div className="text-xs text-gray-500 mt-1 text-center">
                                 {leave.hrApprover.first_name}
@@ -938,7 +800,7 @@ export default function Leaves() {
                               {leave.status === 'pending' && (
                                 <button
                                   onClick={() => openApprovalModal(leave, 'section_head')}
-                                  className="text-blue-600 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded text-xs"
+                                  className="text-cyan-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded text-xs"
                                 >
                                   Section Head
                                 </button>
@@ -980,10 +842,10 @@ export default function Leaves() {
 
       {/* Leave Request Form Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6 rounded-t-2xl">
-              <h3 className="text-xl font-bold text-white">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-slate-200 bg-white px-6 py-4 rounded-t-lg">
+              <h3 className="text-base font-semibold text-slate-900">
                 {editingLeave ? 'Edit Leave Request' : 'New Leave Request'}
               </h3>
             </div>
@@ -994,7 +856,7 @@ export default function Leaves() {
                   <select
                     value={employeeId}
                     onChange={(e) => setEmployeeId(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
                     required
                   >
                     <option value="">Select Employee</option>
@@ -1010,7 +872,7 @@ export default function Leaves() {
                   <select
                     value={leaveType}
                     onChange={(e) => setLeaveType(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
                     required
                   >
                     <option value="">Select Leave Type</option>
@@ -1027,7 +889,7 @@ export default function Leaves() {
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
                     required
                   />
                 </div>
@@ -1037,7 +899,7 @@ export default function Leaves() {
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
                     required
                   />
                 </div>
@@ -1048,7 +910,7 @@ export default function Leaves() {
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   rows={4}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
                   placeholder="Please provide a reason for your leave request..."
                   required
                 />
@@ -1066,7 +928,7 @@ export default function Leaves() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105"
+                  className="bg-cyan-700 hover:bg-cyan-800 text-white px-6 py-2 rounded-lg font-medium transition"
                 >
                   {editingLeave ? 'Update Request' : 'Submit Request'}
                 </button>
@@ -1078,10 +940,10 @@ export default function Leaves() {
 
       {/* Leave Types Management Modal */}
       {showLeaveTypesModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="bg-gradient-to-r from-green-500 to-emerald-500 p-6 rounded-t-2xl">
-              <h3 className="text-xl font-bold text-white">Leave Types Management</h3>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-slate-200 bg-white px-6 py-4 rounded-t-lg">
+              <h3 className="text-base font-semibold text-slate-900">Leave Types Management</h3>
             </div>
             <div className="p-6">
               {/* Leave Types List */}
@@ -1105,7 +967,7 @@ export default function Leaves() {
                       <div className="flex space-x-2 mt-3">
                         <button
                           onClick={() => handleEditLeaveType(type)}
-                          className="text-blue-600 hover:text-blue-800 text-sm"
+                          className="text-cyan-700 hover:text-cyan-800 text-sm"
                         >
                           Edit
                         </button>
@@ -1200,7 +1062,7 @@ export default function Leaves() {
                   </button>
                   <button
                     type="submit"
-                    className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105"
+                    className="bg-green-500 hover:bg-green-600 text-white px-6 py-2 rounded-lg font-medium transition"
                   >
                     {editingLeaveType ? 'Update Type' : 'Add Type'}
                   </button>
@@ -1213,10 +1075,10 @@ export default function Leaves() {
 
       {/* Approval Modal */}
       {showApprovalModal && currentLeave && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
-            <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6 rounded-t-2xl">
-              <h3 className="text-xl font-bold text-white">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
+            <div className="border-b border-slate-200 bg-white px-6 py-4 rounded-t-lg">
+              <h3 className="text-base font-semibold text-slate-900">
                 {approvalStage === 'section_head' ? 'Section Head' : 'HR'} Approval
               </h3>
             </div>
@@ -1242,7 +1104,7 @@ export default function Leaves() {
                       value="approve"
                       checked={approvalAction === 'approve'}
                       onChange={(e) => setApprovalAction(e.target.value as 'approve' | 'reject')}
-                      className="text-blue-600 focus:ring-blue-500"
+                      className="text-cyan-700 focus:ring-cyan-600"
                     />
                     <span className="ml-2 text-sm text-gray-700">Approve</span>
                   </label>
@@ -1265,7 +1127,7 @@ export default function Leaves() {
                   value={approvalNotes}
                   onChange={(e) => setApprovalNotes(e.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent"
                   placeholder="Add any comments or notes..."
                 />
               </div>
@@ -1282,11 +1144,7 @@ export default function Leaves() {
                 </button>
                 <button
                   onClick={handleApproval}
-                  className={`px-6 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 ${
-                    approvalAction === 'approve'
-                      ? 'bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white'
-                      : 'bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white'
-                  }`}
+                  className={`px-6 py-2 rounded-lg font-medium transition ${ approvalAction === 'approve' ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-red-500 hover:bg-red-600 text-white' }`}
                 >
                   {approvalAction === 'approve' ? 'Approve' : 'Reject'} Leave
                 </button>
@@ -1298,15 +1156,11 @@ export default function Leaves() {
 
       {/* Notification Modal */}
       {noticeOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
             <div className="p-6">
               <div className="flex items-center space-x-4 mb-4">
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                  noticeType === 'success' ? 'bg-green-100 text-green-600' :
-                  noticeType === 'error' ? 'bg-red-100 text-red-600' :
-                  'bg-blue-100 text-blue-600'
-                }`}>
+                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${ noticeType === 'success' ? 'bg-green-100 text-green-600' : noticeType === 'error' ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-cyan-700' }`}>
                   {noticeType === 'success' ? '✓' : noticeType === 'error' ? '✕' : 'ℹ'}
                 </div>
                 <div>
@@ -1317,7 +1171,7 @@ export default function Leaves() {
               <div className="flex justify-end">
                 <button
                   onClick={closeNotice}
-                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105"
+                  className="bg-cyan-700 hover:bg-cyan-800 text-white px-6 py-2 rounded-lg font-medium transition"
                 >
                   OK
                 </button>
@@ -1329,8 +1183,8 @@ export default function Leaves() {
 
       {/* Confirmation Modal */}
       {confirmOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
             <div className="p-6">
               <div className="flex items-center space-x-4 mb-4">
                 <div className="w-12 h-12 bg-yellow-100 text-yellow-600 rounded-full w-12 h-12 flex items-center justify-center">
@@ -1355,7 +1209,7 @@ export default function Leaves() {
                     }
                     setConfirmOpen(false);
                   }}
-                  className="bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105"
+                  className="bg-red-500 hover:bg-red-600 text-white px-6 py-2 rounded-lg font-medium transition"
                 >
                   Confirm
                 </button>

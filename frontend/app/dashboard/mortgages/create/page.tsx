@@ -1,5 +1,6 @@
 "use client";
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -17,7 +18,6 @@ import {
   FileText,
   Home,
   Plus,
-  Sparkles,
   Trash2,
   User,
   Users,
@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 
 const inputClass =
-  "w-full rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/70";
+  "w-full rounded-xl border border-slate-200/90 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/70";
 
 const labelClass = "mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500";
 
@@ -1218,10 +1218,10 @@ export default function CreateMortgage() {
   ]);
 
   const statsCards = [
-    { key: "stat_current_step", label: "Current Step", value: STEP_LABELS[step], tone: "text-cyan-700", bg: "from-cyan-500/10 to-blue-500/5" },
-    { key: "stat_steps_complete", label: "Steps Complete", value: `${progressStats.completedSteps}/${progressStats.totalSteps}`, tone: "text-emerald-700", bg: "from-emerald-500/10 to-green-500/5" },
-    { key: "stat_progress", label: "Progress", value: `${progressStats.progressPercent}%`, tone: "text-indigo-700", bg: "from-indigo-500/10 to-violet-500/5" },
-    { key: "stat_docs_added", label: "Documents Added", value: progressStats.totalDocs, tone: "text-amber-700", bg: "from-amber-500/10 to-orange-500/5" },
+    { key: "stat_current_step", label: "Current Step", value: STEP_LABELS[step], tone: "text-cyan-700", bg: "bg-cyan-500/10" },
+    { key: "stat_steps_complete", label: "Steps Complete", value: `${progressStats.completedSteps}/${progressStats.totalSteps}`, tone: "text-emerald-700", bg: "bg-emerald-500/10" },
+    { key: "stat_progress", label: "Progress", value: `${progressStats.progressPercent}%`, tone: "text-indigo-700", bg: "bg-indigo-500/10" },
+    { key: "stat_docs_added", label: "Documents Added", value: progressStats.totalDocs, tone: "text-amber-700", bg: "bg-amber-500/10" },
   ];
   const visibleStatsCards = statsCards.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
 
@@ -1241,7 +1241,7 @@ export default function CreateMortgage() {
     showActionBarWidget;
 
   const pageFallback = (
-    <div className="flex min-h-screen items-center justify-center bg-[#071a22]">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <div className="flex flex-col items-center gap-4">
         <div className="h-14 w-14 animate-spin rounded-full border-2 border-cyan-400/30 border-t-cyan-400" />
         <p className="text-sm font-medium text-cyan-100/80">Loading application form...</p>
@@ -1255,99 +1255,40 @@ export default function CreateMortgage() {
 
   return (
     <ClientMountGate fallback={pageFallback}>
-      <div className="relative min-h-screen overflow-hidden bg-[#f3f8fb]">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-24 top-0 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
-          <div className="absolute right-0 top-16 h-[28rem] w-[28rem] rounded-full bg-blue-500/12 blur-3xl" />
-          <div className="absolute bottom-0 left-1/4 h-72 w-72 rounded-full bg-teal-400/10 blur-3xl" />
-          <div
-            className="absolute inset-0 opacity-[0.3]"
-            style={{
-              backgroundImage: "radial-gradient(circle at 1px 1px, rgba(14,116,144,0.1) 1px, transparent 0)",
-              backgroundSize: "26px 26px",
-            }}
-          />
-        </div>
+      <div className="relative min-h-screen overflow-hidden bg-slate-50">
 
         <div className="relative z-10 mx-auto max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center">
-                <div className="flex items-center space-x-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                    <span className="text-sm font-bold text-white">DOF</span>
-                  </div>
-                  <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                    <CompanyNameText />
-                  </h1>
-                </div>
-              </div>
-
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => router.push("/dashboard/mortgages")}
-                  className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-                >
-                  Back to Mortgages
-                </button>
-
-                <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                  <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                  <span>System Online</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => router.push("/dashboard/action-center")}
-                  className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-                >
-                  <span className="text-base">🔔</span>
-                  <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                  <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                    {actionCenterTotalCount}
-                  </span>
-                </button>
-
-                <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                  <div className="leading-tight">
-                    <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                    <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-                >
-                  Logout
-                </button>
-              </div>
-            </div>
-          </nav>
+          <ModuleTopBar
+            title="New mortgage"
+            onBack={() => router.push("/dashboard/mortgages")}
+            backLabel="Back to Mortgages"
+            actionCenterCount={actionCenterTotalCount}
+            displayName={displayName}
+            roleName={roleName}
+            onLogout={handleLogout}
+            inset
+          />
 
           {widgetNotice ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
               {widgetNotice}
             </div>
           ) : null}
 
           {!showAnyWidget ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
               All widgets are hidden. Use Restore Hidden Widgets from the dashboard to bring them back.
             </div>
           ) : null}
 
           {showHeroWidget ? (
-          <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#0a1a24] via-[#0f3a52] to-[#0c5a7a] text-white shadow-[0_30px_80px_-24px_rgba(14,116,144,0.8)]">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(34,211,238,0.25),transparent_42%)]" />
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-900 shadow-sm">
             <div className="relative p-6 md:p-8">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}hero`)}
-                  className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-white/85 text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide create mortgage hero widget"
                 >
                   ×
@@ -1355,25 +1296,24 @@ export default function CreateMortgage() {
               </WidgetCloseGate>
               <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                 <div className="max-w-2xl">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-100">
-                    <Sparkles className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                     New Application
                   </span>
-                  <h1 className="mt-4 text-3xl font-black tracking-tight md:text-4xl">Mortgage Application</h1>
-                  <p className="mt-2 text-sm leading-relaxed text-cyan-50/90 md:text-base">
+                  <h1 className="mt-4 text-xl font-semibold">Mortgage Application</h1>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-500 md:text-base">
                     Guided multi-step onboarding for customer profile, financials, collateral, and document capture.
                   </p>
-                  <div className="mt-4 flex flex-wrap gap-2 text-xs text-cyan-100/90">
-                    <span className="rounded-lg bg-white/10 px-2.5 py-1">Mortgages</span>
-                    <span className="text-cyan-200/50">/</span>
-                    <span className="rounded-lg bg-cyan-400/20 px-2.5 py-1 font-semibold text-white">Create</span>
+                  <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-500">
+                    <span className="rounded-lg bg-white px-2.5 py-1">Mortgages</span>
+                    <span className="text-slate-500">/</span>
+                    <span className="rounded-lg bg-slate-50 px-2.5 py-1 font-semibold text-slate-900">Create</span>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => router.push("/dashboard/mortgages")}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Mortgages Hub
@@ -1381,7 +1321,7 @@ export default function CreateMortgage() {
                   <button
                     type="button"
                     onClick={() => router.push("/dashboard")}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <Home className="h-4 w-4" />
                     Dashboard
@@ -1397,13 +1337,13 @@ export default function CreateMortgage() {
             {visibleStatsCards.map((item) => (
               <div
                 key={item.label}
-                className={`relative overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5`}
+                className={`relative overflow-hidden rounded-lg border border-slate-200 r ${item.bg} p-4 shadow-sm transition hover:-translate-y-0.5`}
               >
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                    className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white/85 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${item.label} widget`}
                   >
                     ×
@@ -1414,7 +1354,7 @@ export default function CreateMortgage() {
               </div>
             ))}
             {visibleStatsCards.length === 0 ? (
-              <div className="sm:col-span-2 xl:col-span-4 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+              <div className="sm:col-span-2 xl:col-span-4 rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
                 All progress cards are hidden.
               </div>
             ) : null}
@@ -1422,12 +1362,12 @@ export default function CreateMortgage() {
           ) : null}
 
           {showStepNavigatorWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 p-4 shadow-[0_22px_55px_-34px_rgba(14,116,144,0.45)] backdrop-blur-xl sm:p-5">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}step_navigator`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide step navigator widget"
               >
                 ×
@@ -1440,7 +1380,7 @@ export default function CreateMortgage() {
               </div>
               <div className="hidden h-2 w-40 overflow-hidden rounded-full bg-slate-100 sm:block">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 transition-all"
+                  className="h-full rounded-full bg-cyan-500 transition-all"
                   style={{ width: `${progressStats.progressPercent}%` }}
                 />
               </div>
@@ -1460,27 +1400,27 @@ export default function CreateMortgage() {
                       if (!isLocked) setStep(key);
                     }}
                     disabled={isLocked}
-                    className={`rounded-2xl border px-3 py-3 text-left transition ${
-                      isCurrent
-                        ? "border-cyan-300 bg-gradient-to-r from-cyan-50 to-blue-50 shadow-sm"
-                        : complete
-                          ? "border-emerald-200 bg-emerald-50/70"
-                          : active
-                            ? "border-cyan-100 bg-cyan-50/60"
-                            : "border-slate-200 bg-slate-50"
-                    } ${isLocked ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:shadow-md"}`}
+                    className={`rounded-lg border px-3 py-3 text-left transition ${
+ isCurrent
+ ? "border-cyan-300 bg-cyan-50 shadow-sm"
+ : complete
+ ? "border-emerald-200 bg-emerald-50/70"
+ : active
+ ? "border-cyan-100 bg-cyan-50/60"
+ : "border-slate-200 bg-slate-50"
+ } ${isLocked ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 "}`}
                   >
                     <div className="flex items-center gap-2">
                       <div
-                        className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-                          isCurrent
-                            ? "bg-gradient-to-br from-cyan-600 to-blue-700 text-white shadow-sm"
-                            : complete
-                              ? "bg-emerald-600 text-white"
-                              : active
-                                ? "bg-cyan-500 text-white"
-                                : "bg-slate-200 text-slate-600"
-                        }`}
+                        className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+ isCurrent
+ ? "bg-cyan-600 text-white shadow-sm"
+ : complete
+ ? "bg-emerald-600 text-white"
+ : active
+ ? "bg-cyan-500 text-white"
+ : "bg-slate-200 text-slate-600"
+ }`}
                       >
                         {complete && !isCurrent ? <CheckCircle2 className="h-4 w-4" /> : <StepIcon className="h-4 w-4" />}
                       </div>
@@ -1499,20 +1439,20 @@ export default function CreateMortgage() {
           ) : null}
 
           {showStepContentWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_24px_60px_-34px_rgba(14,116,144,0.5)] backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}step_content`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide step content widget"
               >
                 ×
               </button>
             </WidgetCloseGate>
-            <div className="border-b border-slate-100 bg-gradient-to-r from-cyan-50/80 to-blue-50/50 px-5 py-4 md:px-6">
+            <div className="border-b border-slate-100 bg-cyan-50/80 px-5 py-4 md:px-6">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Step {currentStepIndex + 1} of {STEP_ORDER.length}</p>
-              <h2 className="mt-1 text-xl font-extrabold text-slate-900">{stepTitle}</h2>
+              <h2 className="mt-1 text-xl font-semibold text-slate-900">{stepTitle}</h2>
               <p className="mt-1 text-sm text-slate-600">Provide the required information for this step.</p>
               {!isCurrentStepComplete && (
                 <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
@@ -1524,7 +1464,7 @@ export default function CreateMortgage() {
                 <button
                   type="button"
                   onClick={() => void hideWidget(currentStepWidgetKey)}
-                  className="mt-3 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                  className="mt-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label={`Hide ${STEP_LABELS[step]} step widget`}
                 >
                   ×
@@ -1533,7 +1473,7 @@ export default function CreateMortgage() {
             </div>
             <div className="space-y-6 p-5 md:p-6">
           {!isActiveStepWidgetVisible ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
               Current step widget is hidden. Move to another step or restore hidden widgets.
             </div>
           ) : null}
@@ -1541,7 +1481,7 @@ export default function CreateMortgage() {
             <>
             <div>
               <p className={sectionTitleClass}>Find Existing Customer</p>
-              <div className="rounded-2xl border border-cyan-100 bg-cyan-50/40 p-4">
+              <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-4">
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-[210px_1fr_auto]">
                   <div>
                     <label className={labelClass}>Search By</label>
@@ -1580,7 +1520,7 @@ export default function CreateMortgage() {
                     />
                     {showCustomerSuggestions && (loadingCustomerSuggestions || customerSuggestions.length > 0) && (
                       <div className="relative">
-                        <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-cyan-200 bg-white shadow-xl">
+                        <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-cyan-200 bg-white shadow-sm">
                           {loadingCustomerSuggestions ? (
                             <div className="px-3 py-2 text-xs text-slate-600">Searching customers...</div>
                           ) : (
@@ -1613,14 +1553,14 @@ export default function CreateMortgage() {
                       void searchCustomerForMortgage(token);
                     }}
                     disabled={searchingCustomer}
-                    className="mt-0 rounded-xl border border-cyan-200 bg-white px-4 py-2.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-50 disabled:opacity-60 md:mt-7"
+                    className="mt-0 rounded-lg border border-cyan-200 bg-white px-4 py-2.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-50 disabled:opacity-60 md:mt-7"
                   >
                     {searchingCustomer ? "Searching..." : "Search Customer"}
                   </button>
                 </div>
 
                 {selectedCustomerId ? (
-                  <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                  <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                     Existing customer selected. Mortgage will be created under this customer account.
                     {selectedInvestmentAccountNo ? ` Investment Account: ${selectedInvestmentAccountNo}` : ""}
                     {loadingSelectedCustomerProfile ? " Loading saved profile data..." : ""}
@@ -1629,7 +1569,7 @@ export default function CreateMortgage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4">
+            <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-4">
               <p className={sectionTitleClass}>Selected Customer</p>
               {selectedCustomerId ? (
                 <div className="grid grid-cols-1 gap-3 text-sm text-emerald-900 md:grid-cols-3">
@@ -1778,7 +1718,7 @@ export default function CreateMortgage() {
 
           {step === "coBorrower" && isActiveStepWidgetVisible && (
             <>
-            <div className="rounded-2xl border border-cyan-100 bg-cyan-50/60 px-4 py-3 text-sm text-slate-600">
+            <div className="rounded-lg border border-cyan-100 bg-cyan-50/60 px-4 py-3 text-sm text-slate-600">
               Guarantor details are optional. Leave all rows blank to skip this step, or complete all required fields for each guarantor you add.
             </div>
             <div className="space-y-4">
@@ -1787,7 +1727,7 @@ export default function CreateMortgage() {
                 const rowComplete = guarantorHasRequiredValues(guarantor);
 
                 return (
-                  <div key={`guarantor-row-${index}`} className="rounded-2xl border border-slate-200 bg-white/80 p-4">
+                  <div key={`guarantor-row-${index}`} className="rounded-lg border border-slate-200 bg-white p-4">
                     <div className="mb-3 flex items-center justify-between">
                       <p className="text-sm font-bold text-slate-800">Guarantor #{index + 1}</p>
                       <button
@@ -1875,7 +1815,7 @@ export default function CreateMortgage() {
               <button
                 type="button"
                 onClick={addGuarantor}
-                className="inline-flex items-center gap-2 rounded-xl border border-cyan-300 bg-cyan-50 px-3 py-2 text-sm font-bold text-cyan-800 transition hover:bg-cyan-100"
+                className="inline-flex items-center gap-2 rounded-lg border border-cyan-300 bg-cyan-50 px-3 py-2 text-sm font-bold text-cyan-800 transition hover:bg-cyan-100"
               >
                 <Plus className="h-4 w-4" />
                 Add Another Guarantor
@@ -2078,88 +2018,88 @@ export default function CreateMortgage() {
             </div>
               </div>
 
-              <aside className="rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-cyan-50 to-blue-50/70 p-4 shadow-sm xl:sticky xl:top-4">
+              <aside className="rounded-lg border border-cyan-200/80 bg-cyan-50 p-4 shadow-sm xl:sticky xl:top-4">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Loan Preview Card</p>
                 <p className="mt-1 text-xs text-slate-600">Live estimate for amount, interest, installments, and refund totals.</p>
 
                 <div className="mt-4 space-y-2">
-                  <div className="rounded-xl border border-white/80 bg-white/90 px-3 py-2">
+                  <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Requested Amount</p>
                     <p className="mt-0.5 text-sm font-bold text-slate-900">{formatMoney(loanPreview.requested)}</p>
                   </div>
 
-                  <div className="rounded-xl border border-white/80 bg-white/90 px-3 py-2">
+                  <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Approved / Principal Used</p>
                     <p className="mt-0.5 text-sm font-bold text-slate-900">{formatMoney(loanPreview.principal)}</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-xl border border-white/80 bg-white/90 px-3 py-2">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Interest Rate</p>
                       <p className="mt-0.5 text-sm font-bold text-indigo-700">{formatMoney(loanPreview.annualInterestRate)}%</p>
                     </div>
-                    <div className="rounded-xl border border-white/80 bg-white/90 px-3 py-2">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Installments</p>
                       <p className="mt-0.5 text-sm font-bold text-indigo-700">{loanPreview.totalInstallments}</p>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2">
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700">Estimated Total Interest</p>
                     <p className="mt-0.5 text-sm font-extrabold text-amber-900">{formatMoney(loanPreview.loanOnlyInterest)}</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-xl border border-yellow-200 bg-yellow-50/90 px-3 py-2">
+                    <div className="rounded-lg border border-yellow-200 bg-yellow-50/90 px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-yellow-700">Interest / Month</p>
                       <p className="mt-0.5 text-sm font-extrabold text-yellow-900">{formatMoney(loanPreview.monthlyInterestEstimate)}</p>
                     </div>
-                    <div className="rounded-xl border border-orange-200 bg-orange-50/90 px-3 py-2">
+                    <div className="rounded-lg border border-orange-200 bg-orange-50/90 px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-orange-700">Interest / Year</p>
                       <p className="mt-0.5 text-sm font-extrabold text-orange-900">{formatMoney(loanPreview.yearlyInterestEstimate)}</p>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-3 py-2">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/90 px-3 py-2">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Installment (Loan Only)</p>
                     <p className="mt-0.5 text-sm font-extrabold text-emerald-900">{formatMoney(loanPreview.installmentExcludingFees)}</p>
                   </div>
 
-                  <div className="rounded-xl border border-sky-200 bg-sky-50/90 px-3 py-2">
+                  <div className="rounded-lg border border-sky-200 bg-sky-50/90 px-3 py-2">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-sky-700">Installment (With Fees)</p>
                     <p className="mt-0.5 text-sm font-extrabold text-sky-900">{formatMoney(loanPreview.installmentWithFees)}</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-xl border border-white/80 bg-white/90 px-3 py-2">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Processing Fee</p>
                       <p className="mt-0.5 text-sm font-semibold text-slate-900">{formatMoney(loanPreview.processing)}</p>
                     </div>
-                    <div className="rounded-xl border border-white/80 bg-white/90 px-3 py-2">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Document Charges</p>
                       <p className="mt-0.5 text-sm font-semibold text-slate-900">{formatMoney(loanPreview.document)}</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-xl border border-white/80 bg-white/90 px-3 py-2">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Additional Charges</p>
                       <p className="mt-0.5 text-sm font-semibold text-slate-900">{formatMoney(loanPreview.additional)}</p>
                     </div>
-                    <div className="rounded-xl border border-white/80 bg-white/90 px-3 py-2">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Stamp Charges</p>
                       <p className="mt-0.5 text-sm font-semibold text-slate-900">{formatMoney(loanPreview.stamp)}</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-xl border border-white/80 bg-white/90 px-3 py-2">
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Insurance Fee</p>
                       <p className="mt-0.5 text-sm font-semibold text-slate-900">{formatMoney(loanPreview.insurance)}</p>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-300 bg-cyan-100/90 px-3 py-2">
+                  <div className="rounded-lg border border-cyan-300 bg-cyan-100/90 px-3 py-2">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-800">Total Refund / Repayable</p>
                     <p className="mt-0.5 text-base font-black text-cyan-900">{formatMoney(loanPreview.totalRefund)}</p>
                   </div>
@@ -2625,18 +2565,18 @@ export default function CreateMortgage() {
                   />
                 </div>
               </div>
-              <div className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-blue-50/60 p-5">
+              <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-5">
                 <p className="text-sm font-extrabold text-slate-900">Ready to submit</p>
                 <p className="mt-1 text-sm text-slate-600">
                   Review customer, loan, collateral, and uploaded documents before submitting for approval.
                 </p>
                 <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="rounded-xl border border-white/80 bg-white/85 p-3">
+                  <div className="rounded-lg border border-slate-200 bg-white p-3">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Entering Officer</p>
                     <p className="mt-1 text-sm font-semibold text-slate-900">{displayName || "-"}</p>
                     <p className="text-xs text-slate-600">{roleName || "-"}</p>
                   </div>
-                  <div className="rounded-xl border border-white/80 bg-white/85 p-3">
+                  <div className="rounded-lg border border-slate-200 bg-white p-3">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Responsible Branch Manager</p>
                     <p className="mt-1 text-sm font-semibold text-slate-900">
                       {resolvingResponsibleManager
@@ -2661,12 +2601,12 @@ export default function CreateMortgage() {
           ) : null}
 
           {showActionBarWidget ? (
-          <section className="relative flex flex-col gap-3 rounded-3xl border border-white/90 bg-white/95 p-4 shadow-sm backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <section className="relative flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}actions`)}
-                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide step action bar widget"
               >
                 ×
@@ -2676,7 +2616,7 @@ export default function CreateMortgage() {
               type="button"
               onClick={prevStep}
               disabled={isSubmitting || currentStepIndex === 0}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <ChevronLeft className="h-4 w-4" />
               Back
@@ -2686,7 +2626,7 @@ export default function CreateMortgage() {
                 type="button"
                 onClick={requestSubmit}
                 disabled={isSubmitting || !isCurrentStepComplete}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-md transition hover:from-cyan-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? "Submitting..." : "Submit Application"}
                 <CheckCircle2 className="h-4 w-4" />
@@ -2696,7 +2636,7 @@ export default function CreateMortgage() {
                 type="button"
                 onClick={nextStep}
                 disabled={isSubmitting || !isCurrentStepComplete}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-md transition hover:from-cyan-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Next Step
                 <ChevronRight className="h-4 w-4" />
@@ -2707,9 +2647,9 @@ export default function CreateMortgage() {
         </div>
 
         {modalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4 backdrop-blur-sm">
-            <div className="w-full max-w-md overflow-hidden rounded-3xl border border-cyan-100 bg-white shadow-2xl">
-              <div className="border-b border-cyan-100 bg-gradient-to-r from-cyan-50 to-blue-50 px-6 py-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4">
+            <div className="w-full max-w-md overflow-hidden rounded-lg border border-cyan-100 bg-white shadow-xl">
+              <div className="border-b border-cyan-100 bg-cyan-50 px-6 py-4">
                 <h3 className="text-lg font-extrabold text-slate-900">{modalTitle}</h3>
               </div>
               <div className="px-6 py-4">
@@ -2721,7 +2661,7 @@ export default function CreateMortgage() {
                     <button
                       type="button"
                       onClick={closeModal}
-                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                      className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       Cancel
                     </button>
@@ -2731,7 +2671,7 @@ export default function CreateMortgage() {
                         closeModal();
                         await handleSubmit();
                       }}
-                      className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+                      className="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white shadow-sm"
                     >
                       Confirm Submit
                     </button>
@@ -2740,7 +2680,7 @@ export default function CreateMortgage() {
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+                    className="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white shadow-sm"
                   >
                     OK
                   </button>

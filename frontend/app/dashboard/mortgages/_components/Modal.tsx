@@ -38,7 +38,7 @@ export default function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className={clsx('relative w-full rounded-2xl bg-white shadow-xl max-h-[92vh] overflow-hidden', width)}>
+      <div className={clsx('relative w-full rounded-2xl bg-white shadow-md max-h-[92vh] overflow-hidden', width)}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
           <h3 className="text-base font-semibold text-gray-900">{title}</h3>
           <div className="flex items-center gap-1.5">

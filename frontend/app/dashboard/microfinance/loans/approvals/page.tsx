@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import { InlineSkeleton } from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl, resolveStorageAssetUrl } from '@/lib/api';
@@ -3085,90 +3087,45 @@ export default function LoanApprovalsPage() {
 
   if (!token || pageLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 p-6 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600"></div>
+      <div className="min-h-screen bg-slate-50 p-6 flex items-center justify-center">
+        <InlineSkeleton />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 p-6">
+    <div className="min-h-screen bg-slate-50 p-6">
       <div className="max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl p-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex-shrink-0 flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-r from-amber-500 to-orange-500 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">DOF</span>
-                </div>
-                <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-amber-600 to-orange-600 bg-clip-text text-transparent truncate max-w-[220px] sm:max-w-none">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/microfinance/loans')}
-                className="rounded-full border border-orange-200 bg-white px-3 py-1.5 text-xs font-semibold text-orange-700 transition hover:bg-orange-50"
-              >
-                Back to Loans
-              </button>
-
-              <div className="hidden sm:flex items-center space-x-2 text-xs sm:text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden sm:flex items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left">
-                <div className="leading-tight">
-                  <p className="text-xs font-semibold text-slate-900 max-w-[220px] truncate">{displayName}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-amber-600 hover:to-orange-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
+        <ModuleTopBar
+          title="Loan approvals"
+          onBack={() => router.push('/dashboard/microfinance/loans')}
+          backLabel="Back to Loans"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
         {widgetNotice && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             {widgetNotice}
           </div>
         )}
         {showHeaderWidget && (
-        <div className="bg-white/80 backdrop-blur-lg rounded-2xl shadow-lg border border-white/20 p-6 flex items-center justify-between relative">
+        <div className="bg-white rounded-lg shadow-sm border border-white/20 p-6 flex items-center justify-between relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}header`)}
-              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide header widget"
             >
               ×
             </button>
           </WidgetCloseGate>
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Loan Approvals</h1>
+            <h1 className="text-gray-900 text-xl font-semibold">Loan Approvals</h1>
             <p className="text-sm text-gray-600 mt-1">
               Assistant Manager can approve amounts under 10000. Manager can approve amounts up to 10000.
             </p>
@@ -3186,12 +3143,12 @@ export default function LoanApprovalsPage() {
         )}
 
         {showFiltersWidget && (
-        <div className="bg-white/90 rounded-2xl shadow-lg border border-orange-100 p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 text-black relative">
+        <div className="bg-white rounded-lg shadow-sm border border-orange-100 p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 text-black relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}filters`)}
-              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide filter widget"
             >
               ×
@@ -3221,12 +3178,12 @@ export default function LoanApprovalsPage() {
         )}
 
         {showResultsMetaWidget && (
-        <div className="flex items-center justify-between gap-3 relative rounded-xl p-2">
+        <div className="flex items-center justify-between gap-3 relative rounded-lg p-2">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}results_meta`)}
-              className="absolute -right-1 -top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute -right-1 -top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide result meta widget"
             >
               ×
@@ -3252,11 +3209,11 @@ export default function LoanApprovalsPage() {
         )}
 
         {filteredRequests.length === 0 ? (
-          <div className="bg-white rounded-2xl shadow-lg p-8 text-center text-gray-600">
+          <div className="bg-white rounded-lg shadow-sm p-8 text-center text-gray-600">
             No requested loans found for selected filters.
           </div>
         ) : visiblePaginatedRequests.length === 0 ? (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl shadow-lg p-8 text-center text-amber-800">
+          <div className="bg-amber-50 border border-amber-200 rounded-lg shadow-sm p-8 text-center text-amber-800">
             All widgets on this page are hidden for the current results. Restore hidden widgets from dashboard to show them again.
           </div>
         ) : (
@@ -3299,12 +3256,12 @@ export default function LoanApprovalsPage() {
               const canMarkCalledWorkflow = Boolean(loan.can_mark_called_workflow);
 
               return (
-              <div key={loan.id} className="bg-white/90 rounded-2xl shadow-lg border border-orange-100 p-5 relative">
+              <div key={loan.id} className="bg-white rounded-lg shadow-sm border border-orange-100 p-5 relative">
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}loan_card_${loan.id}`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide loan widget ${loan.customer_no}`}
                   >
                     ×
@@ -3315,7 +3272,7 @@ export default function LoanApprovalsPage() {
                     <button
                       type="button"
                       onClick={() => openPhotoViewer(loan)}
-                      className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-orange-200 bg-orange-50 shadow-sm transition hover:border-orange-400 hover:shadow-md"
+                      className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-orange-200 bg-orange-50 shadow-sm transition hover:border-orange-400"
                       title={customerPhotoUrl ? 'View customer photo' : 'No customer photo uploaded'}
                     >
                       {customerPhotoUrl ? (
@@ -3537,7 +3494,7 @@ export default function LoanApprovalsPage() {
                           e.stopPropagation();
                           openEditLoanModal(loan);
                         }}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold shadow"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 text-white font-semibold shadow"
                       >
                         Edit Loan Details
                       </button>
@@ -3550,7 +3507,7 @@ export default function LoanApprovalsPage() {
                           handleDirectApprove(loan);
                         }}
                         disabled={directApprovingId === loan.id || approvingId === loan.id || advancingId === loan.id}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-fuchsia-600 to-violet-600 text-white font-semibold shadow disabled:opacity-70"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-fuchsia-600 text-white font-semibold shadow disabled:opacity-70"
                         title="Bypass workflow steps and grant loan instantly"
                       >
                         {(directApprovingId === loan.id) && (
@@ -3577,7 +3534,7 @@ export default function LoanApprovalsPage() {
                             handleSendBackButtonClick(loan, e);
                           }}
                           disabled={sendBackSubmittingId === loan.id || !canSendBackWorkflow}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-rose-500 to-pink-500 text-white font-semibold shadow disabled:opacity-70"
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-rose-500 text-white font-semibold shadow disabled:opacity-70"
                           title={canSendBackWorkflow ? 'Send back to previous step' : 'Only approver roles can send back'}
                         >
                           {sendBackSubmittingId === loan.id ? 'Sending...' : 'Send Back'}
@@ -3601,7 +3558,7 @@ export default function LoanApprovalsPage() {
                               openMarkCalledModal(loan);
                             }}
                             disabled={markCalledSubmittingId === loan.id || approvingId === loan.id || !canMarkCalledWorkflow}
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold shadow disabled:opacity-70"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 text-white font-semibold shadow disabled:opacity-70"
                             title={canMarkCalledWorkflow ? 'Mark customer call confirmation and move to next step' : 'Only allowed for approvers or branch Credit Officer at Step 2'}
                           >
                             {(markCalledSubmittingId === loan.id || approvingId === loan.id) && (
@@ -3654,7 +3611,7 @@ export default function LoanApprovalsPage() {
                               handleApprove(loan);
                             }}
                             disabled={approvingId === loan.id || advancingId === loan.id}
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold shadow disabled:opacity-70"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 text-white font-semibold shadow disabled:opacity-70"
                           >
                             {(approvingId === loan.id || advancingId === loan.id) && (
                               <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span>
@@ -3698,7 +3655,7 @@ export default function LoanApprovalsPage() {
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}pagination`)}
-                  className="absolute -right-1 -top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute -right-1 -top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide pagination widget"
                 >
                   ×
@@ -3731,7 +3688,7 @@ export default function LoanApprovalsPage() {
 
       {photoViewer.open && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/75 px-4 py-8">
-          <div className="w-full max-w-3xl rounded-2xl bg-white p-4 shadow-2xl border border-orange-100">
+          <div className="w-full max-w-3xl rounded-lg bg-white p-4 shadow-xl border border-orange-100">
             <div className="flex items-start justify-between gap-3 mb-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Customer Photo</h3>
@@ -3745,7 +3702,7 @@ export default function LoanApprovalsPage() {
                 Close
               </button>
             </div>
-            <div className="rounded-xl border border-orange-100 bg-slate-50 p-3 flex items-center justify-center min-h-[280px]">
+            <div className="rounded-lg border border-orange-100 bg-slate-50 p-3 flex items-center justify-center min-h-[280px]">
               <img
                 src={photoViewer.imageUrl}
                 alt={photoViewer.title}
@@ -3758,7 +3715,7 @@ export default function LoanApprovalsPage() {
 
       {bmApprovalModal.open && bmApprovalModal.loan && (
         <div className="fixed inset-0 z-[64] flex items-center justify-center bg-slate-900/70 px-3 py-6">
-          <div className="w-full max-w-[96vw] rounded-2xl bg-white p-5 shadow-2xl border border-amber-100 max-h-[95vh] overflow-auto">
+          <div className="w-full max-w-[96vw] rounded-lg bg-white p-5 shadow-xl border border-amber-100 max-h-[95vh] overflow-auto">
             {(() => {
               const loan = bmApprovalModal.loan;
               const customerPhotoUrl = resolveLoanCustomerPhotoUrl(loan);
@@ -3799,7 +3756,7 @@ export default function LoanApprovalsPage() {
                       <button
                         type="button"
                         onClick={() => void submitBmApprovalAndMoveNext()}
-                        className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
+                        className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
                         disabled={advancingId === loan.id || String(bmApprovalModal.form.bm_comments || '').trim() === ''}
                       >
                         {advancingId === loan.id && (
@@ -3811,7 +3768,7 @@ export default function LoanApprovalsPage() {
                   </div>
 
                   <div className="space-y-4 text-sm">
-                    <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Customer Profile</p>
                       <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-4">
                         <div className="rounded-lg border border-cyan-100 bg-white p-3">
@@ -3847,7 +3804,7 @@ export default function LoanApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-sky-100 bg-sky-50/40 p-4">
+                    <div className="rounded-lg border border-sky-100 bg-sky-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-sky-700">Customer Full Details & Spouse Details</p>
                       <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-2">
                         <div><p className="text-[11px] uppercase tracking-wide text-slate-500">Customer Name</p><p className="font-bold text-slate-900">{loan.customer_name || '-'}</p></div>
@@ -3877,7 +3834,7 @@ export default function LoanApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
+                    <div className="rounded-lg border border-blue-100 bg-blue-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Loan Details</p>
                       <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-2">
                         <div><p className="text-[11px] uppercase tracking-wide text-slate-500">Reference</p><p className="font-bold text-slate-900">{loan.reference_no || loan.loan_code || '-'}</p></div>
@@ -3891,7 +3848,7 @@ export default function LoanApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-fuchsia-100 bg-fuchsia-50/40 p-4">
+                    <div className="rounded-lg border border-fuchsia-100 bg-fuchsia-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-fuchsia-700">Guarantor Details</p>
                       {(loan.guarantors || []).length === 0 ? (
                         <p className="mt-2 text-slate-600">No guarantors available.</p>
@@ -3912,7 +3869,7 @@ export default function LoanApprovalsPage() {
                       )}
                     </div>
 
-                    <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
+                    <div className="rounded-lg border border-blue-100 bg-blue-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Documents for Branch Manager Review</p>
                       {detailsLoading ? (
                         <p className="mt-2 text-slate-600">Loading documents...</p>
@@ -4031,7 +3988,7 @@ export default function LoanApprovalsPage() {
                       )}
                     </div>
 
-                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
+                    <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Call Confirmation Details</p>
                       {Object.keys(callPayload).length === 0 ? (
                         <p className="mt-2 text-slate-600">No call confirmation data available.</p>
@@ -4055,7 +4012,7 @@ export default function LoanApprovalsPage() {
                       )}
                     </div>
 
-                    <div className="rounded-xl border border-amber-100 bg-amber-50/40 p-4">
+                    <div className="rounded-lg border border-amber-100 bg-amber-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Branch Manager Approval Comments</p>
                       <div className="mt-3 grid grid-cols-1 gap-3">
                         <div>
@@ -4113,7 +4070,7 @@ export default function LoanApprovalsPage() {
 
       {hoApprovalModal.open && hoApprovalModal.loan && (
         <div className="fixed inset-0 z-[64] flex items-center justify-center bg-slate-900/70 px-3 py-6">
-          <div className="w-full max-w-[96vw] rounded-2xl bg-white p-5 shadow-2xl border border-indigo-100 max-h-[95vh] overflow-auto">
+          <div className="w-full max-w-[96vw] rounded-lg bg-white p-5 shadow-xl border border-indigo-100 max-h-[95vh] overflow-auto">
             {(() => {
               const loan = hoApprovalModal.loan;
               const customerPhotoUrl = resolveLoanCustomerPhotoUrl(loan);
@@ -4152,7 +4109,7 @@ export default function LoanApprovalsPage() {
                       <button
                         type="button"
                         onClick={() => void submitHeadOfficeApprovalAndMoveNext()}
-                        className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-blue-600 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
+                        className="inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
                         disabled={advancingId === loan.id}
                       >
                         {advancingId === loan.id && (
@@ -4164,7 +4121,7 @@ export default function LoanApprovalsPage() {
                   </div>
 
                   <div className="space-y-4 text-sm">
-                    <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Customer Details</p>
                       <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-4">
                         <div className="rounded-lg border border-cyan-100 bg-white p-3">
@@ -4200,7 +4157,7 @@ export default function LoanApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
+                    <div className="rounded-lg border border-blue-100 bg-blue-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Loan Details</p>
                       <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-2">
                         <div><p className="text-[11px] uppercase tracking-wide text-slate-500">Reference</p><p className="font-bold text-slate-900">{loan.reference_no || loan.loan_code || '-'}</p></div>
@@ -4214,7 +4171,7 @@ export default function LoanApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-sky-100 bg-sky-50/40 p-4">
+                    <div className="rounded-lg border border-sky-100 bg-sky-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-sky-700">Spouse Details</p>
                       <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-2">
                         <div><p className="text-[11px] uppercase tracking-wide text-slate-500">Spouse Name</p><p className="font-bold text-slate-900">{spouseName || '-'}</p></div>
@@ -4226,7 +4183,7 @@ export default function LoanApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-fuchsia-100 bg-fuchsia-50/40 p-4">
+                    <div className="rounded-lg border border-fuchsia-100 bg-fuchsia-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-fuchsia-700">Guarantor Details</p>
                       {(loan.guarantors || []).length === 0 ? (
                         <p className="mt-2 text-slate-600">No guarantors available.</p>
@@ -4247,7 +4204,7 @@ export default function LoanApprovalsPage() {
                       )}
                     </div>
 
-                    <div className="rounded-xl border border-amber-100 bg-amber-50/40 p-4">
+                    <div className="rounded-lg border border-amber-100 bg-amber-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Branch Manager Approval Details</p>
                       <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-2">
                         <div><p className="text-[11px] uppercase tracking-wide text-slate-500">Approved By</p><p className="font-bold text-slate-900">{bmValue('approved_by_name')}</p></div>
@@ -4257,7 +4214,7 @@ export default function LoanApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
+                    <div className="rounded-lg border border-blue-100 bg-blue-50/40 p-4">
                       <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Documents for Head Office Review</p>
                       {detailsLoading ? (
                         <p className="mt-2 text-slate-600">Loading documents...</p>
@@ -4385,12 +4342,12 @@ export default function LoanApprovalsPage() {
 
       {cashAllocationModal.open && cashAllocationModal.loan && (
         <div className="fixed inset-0 z-[64] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-3xl rounded-2xl bg-white p-5 shadow-2xl border border-cyan-100 max-h-[92vh] overflow-auto">
-            <div className="rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 px-4 py-3 text-white">
+          <div className="w-full max-w-3xl rounded-lg bg-white p-5 shadow-xl border border-cyan-100 max-h-[92vh] overflow-auto">
+            <div className="rounded-lg bg-cyan-500 px-4 py-3 text-white">
               <h3 className="text-lg font-bold">HO Cash Allocations</h3>
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-100 bg-white p-4">
+            <div className="mt-4 rounded-lg border border-slate-100 bg-white p-4">
               <p className="text-sm font-semibold text-slate-700">Account Journal Entry</p>
 
               <div className="mt-4 grid grid-cols-1 gap-3 text-sm">
@@ -4519,12 +4476,12 @@ export default function LoanApprovalsPage() {
 
       {cashRequestModal.open && cashRequestModal.loan && (
         <div className="fixed inset-0 z-[64] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl border border-amber-100">
-            <div className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-white">
+          <div className="w-full max-w-2xl rounded-lg bg-white p-5 shadow-xl border border-amber-100">
+            <div className="rounded-lg bg-amber-500 px-4 py-3 text-white">
               <h3 className="text-lg font-bold">Cash Request</h3>
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-100 bg-white p-4">
+            <div className="mt-4 rounded-lg border border-slate-100 bg-white p-4">
               <p className="text-sm text-slate-700">
                 Click Request to submit this loan for cash request processing and move workflow to Step 7.
               </p>
@@ -4567,12 +4524,12 @@ export default function LoanApprovalsPage() {
 
       {cashWithdrawalModal.open && cashWithdrawalModal.loan && (
         <div className="fixed inset-0 z-[64] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl border border-emerald-100">
-            <div className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-3 text-white">
+          <div className="w-full max-w-2xl rounded-lg bg-white p-5 shadow-xl border border-emerald-100">
+            <div className="rounded-lg bg-emerald-500 px-4 py-3 text-white">
               <h3 className="text-lg font-bold">Cash Withdrawal</h3>
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-100 bg-white p-4">
+            <div className="mt-4 rounded-lg border border-slate-100 bg-white p-4">
               <p className="text-sm text-slate-700">
                 Click Withdraw Cash to complete cash withdrawal, update the Branch Main Account balance, and move to the next step.
               </p>
@@ -4615,8 +4572,8 @@ export default function LoanApprovalsPage() {
 
       {secondCallConfirmationModal.open && secondCallConfirmationModal.loan && (
         <div className="fixed inset-0 z-[64] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-4xl rounded-2xl bg-white p-5 shadow-2xl border border-indigo-100 max-h-[92vh] overflow-auto">
-            <div className="rounded-xl bg-gradient-to-r from-indigo-500 to-blue-500 px-4 py-3 text-white">
+          <div className="w-full max-w-4xl rounded-lg bg-white p-5 shadow-xl border border-indigo-100 max-h-[92vh] overflow-auto">
+            <div className="rounded-lg bg-indigo-500 px-4 py-3 text-white">
               <h3 className="text-lg font-bold">Second Call Confirmation</h3>
             </div>
 
@@ -4651,7 +4608,7 @@ export default function LoanApprovalsPage() {
               ];
 
               return (
-                <div className="mt-4 rounded-xl border border-slate-100 bg-white p-4">
+                <div className="mt-4 rounded-lg border border-slate-100 bg-white p-4">
                   <p className="text-sm text-slate-700">Confirm each detail after customer verification on second call.</p>
 
                   <div className="mt-4 space-y-2">
@@ -4704,8 +4661,8 @@ export default function LoanApprovalsPage() {
 
       {loanSignatureCheckModal.open && loanSignatureCheckModal.loan && (
         <div className="fixed inset-0 z-[64] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-4xl rounded-2xl bg-white p-5 shadow-2xl border border-emerald-100 max-h-[92vh] overflow-auto">
-            <div className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-3 text-white">
+          <div className="w-full max-w-4xl rounded-lg bg-white p-5 shadow-xl border border-emerald-100 max-h-[92vh] overflow-auto">
+            <div className="rounded-lg bg-emerald-500 px-4 py-3 text-white">
               <h3 className="text-lg font-bold">Loan Signature Check</h3>
             </div>
 
@@ -4716,11 +4673,11 @@ export default function LoanApprovalsPage() {
               const customerSignatureUrl = resolveLoanCustomerSignatureUrl(loan);
 
               return (
-                <div className="mt-4 rounded-xl border border-slate-100 bg-white p-4">
+                <div className="mt-4 rounded-lg border border-slate-100 bg-white p-4">
                   <p className="text-sm text-slate-700">Verify customer photo and customer signature before moving to Step 10: Document failing.</p>
 
                   <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Customer Photo</p>
                       <div className="mt-2 h-52 w-full rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden">
                         {customerPhotoUrl ? (
@@ -4746,7 +4703,7 @@ export default function LoanApprovalsPage() {
                       </label>
                     </div>
 
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Customer Signature</p>
                       <div className="mt-2 h-52 w-full rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden">
                         {customerSignatureUrl ? (
@@ -4800,8 +4757,8 @@ export default function LoanApprovalsPage() {
 
       {documentVerificationModal.open && documentVerificationModal.loan && (
         <div className="fixed inset-0 z-[64] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-5xl rounded-2xl bg-white p-5 shadow-2xl border border-amber-100 max-h-[92vh] overflow-auto">
-            <div className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-white">
+          <div className="w-full max-w-5xl rounded-lg bg-white p-5 shadow-xl border border-amber-100 max-h-[92vh] overflow-auto">
+            <div className="rounded-lg bg-amber-500 px-4 py-3 text-white">
               <h3 className="text-lg font-bold">Document Verification</h3>
             </div>
 
@@ -4812,7 +4769,7 @@ export default function LoanApprovalsPage() {
               const items = buildDocumentVerificationItems(loan);
 
               return (
-                <div className="mt-4 rounded-xl border border-slate-100 bg-white p-4">
+                <div className="mt-4 rounded-lg border border-slate-100 bg-white p-4">
                   <p className="text-sm text-slate-700">
                     Verify required documents: Customer National ID, Passport, Driving License, Bank Statements, EPF Reports, Tax Returns,
                     Paysheets, Business Documents, Guarantor Image, and Guarantor Signature.
@@ -4905,7 +4862,7 @@ export default function LoanApprovalsPage() {
 
       {detailsViewer.open && detailsViewer.loan && (
         <div className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-900/65 px-4 py-8">
-          <div className="w-full max-w-7xl rounded-2xl bg-white p-4 shadow-2xl border border-cyan-100 max-h-[94vh] overflow-auto">
+          <div className="w-full max-w-7xl rounded-lg bg-white p-4 shadow-xl border border-cyan-100 max-h-[94vh] overflow-auto">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Loan Request Details</h3>
@@ -4945,7 +4902,7 @@ export default function LoanApprovalsPage() {
             </div>
 
             <div className="space-y-4 text-sm">
-              <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
+              <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-3">
                 <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Step 1 - Location Mapping</p>
                 <div className="mt-2 grid grid-cols-1 md:grid-cols-4 gap-2">
                   <div><p className="text-[11px] uppercase tracking-wide text-slate-500">Loan Scope</p><p className="font-bold text-slate-900">{detailsViewer.loan.loan_scope}</p></div>
@@ -4955,7 +4912,7 @@ export default function LoanApprovalsPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-amber-100 bg-amber-50/40 p-3">
+              <div className="rounded-lg border border-amber-100 bg-amber-50/40 p-3">
                 <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Step 2 - Officer & Team</p>
                 <div className="mt-2 grid grid-cols-1 md:grid-cols-4 gap-2">
                   <div><p className="text-[11px] uppercase tracking-wide text-slate-500">Request Approval To</p><p className="font-bold text-slate-900">{getApprovalEmployeeName(detailsViewer.loan)}</p></div>
@@ -4965,7 +4922,7 @@ export default function LoanApprovalsPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-3">
+              <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-3">
                 <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Step 3 - Customer Details</p>
                 <div className="mt-2 grid grid-cols-1 md:grid-cols-4 gap-2">
                   <div><p className="text-[11px] uppercase tracking-wide text-slate-500">Customer No</p><p className="font-bold text-slate-900">{detailsViewer.loan.customer_no || '-'}</p></div>
@@ -4979,7 +4936,7 @@ export default function LoanApprovalsPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-fuchsia-100 bg-fuchsia-50/40 p-3">
+              <div className="rounded-lg border border-fuchsia-100 bg-fuchsia-50/40 p-3">
                 <p className="text-xs font-bold uppercase tracking-wide text-fuchsia-700">Step 4 - Guarantors</p>
                 {(detailsViewer.loan.guarantors || []).length === 0 ? (
                   <p className="mt-2 text-slate-600">No guarantors available.</p>
@@ -5018,7 +4975,7 @@ export default function LoanApprovalsPage() {
                 )}
               </div>
 
-              <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-3">
+              <div className="rounded-lg border border-blue-100 bg-blue-50/40 p-3">
                 <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Step 5 - Loan Details & Documents</p>
                 <div className="mt-2 grid grid-cols-1 md:grid-cols-4 gap-2">
                   <div><p className="text-[11px] uppercase tracking-wide text-slate-500">Loan Amount</p><p className="font-bold text-slate-900">{Number(detailsViewer.loan.loan_amount || 0).toFixed(2)}</p></div>
@@ -5110,7 +5067,7 @@ export default function LoanApprovalsPage() {
 
       {documentViewer.open && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-6xl rounded-2xl bg-white p-4 shadow-2xl border border-cyan-100 max-h-[92vh] overflow-auto">
+          <div className="w-full max-w-6xl rounded-lg bg-white p-4 shadow-xl border border-cyan-100 max-h-[92vh] overflow-auto">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Document Preview</h3>
@@ -5125,7 +5082,7 @@ export default function LoanApprovalsPage() {
               </button>
             </div>
 
-            <div className="rounded-xl border border-cyan-100 bg-slate-50 p-3 min-h-[360px] flex items-center justify-center">
+            <div className="rounded-lg border border-cyan-100 bg-slate-50 p-3 min-h-[360px] flex items-center justify-center">
               {documentViewerLoading ? (
                 <div className="text-center text-sm text-slate-700">Loading document preview...</div>
               ) : documentViewer.type === 'image' ? (
@@ -5147,7 +5104,7 @@ export default function LoanApprovalsPage() {
 
       {requestApprovalModal.open && requestApprovalModal.loan && (
         <div className="fixed inset-0 z-[72] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-xl rounded-2xl bg-white p-5 shadow-2xl border border-indigo-100">
+          <div className="w-full max-w-xl rounded-lg bg-white p-5 shadow-xl border border-indigo-100">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Request Another Approval</h3>
@@ -5209,7 +5166,7 @@ export default function LoanApprovalsPage() {
               <button
                 type="button"
                 onClick={submitRequestApproval}
-                className="rounded-lg bg-gradient-to-r from-violet-500 to-indigo-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
+                className="rounded-lg bg-violet-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
                 disabled={approvalRequestingId === requestApprovalModal.loan.id || approvalCandidatesLoading}
               >
                 {approvalRequestingId === requestApprovalModal.loan.id ? 'Submitting...' : 'Send Approval Request'}
@@ -5221,7 +5178,7 @@ export default function LoanApprovalsPage() {
 
       {markCalledModal.open && markCalledModal.loan && (
         <div className="fixed inset-0 z-[73] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-4xl rounded-2xl bg-white p-5 shadow-2xl border border-emerald-100 max-h-[92vh] overflow-auto">
+          <div className="w-full max-w-4xl rounded-lg bg-white p-5 shadow-xl border border-emerald-100 max-h-[92vh] overflow-auto">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Call Confirmation - Step 2</h3>
@@ -5466,7 +5423,7 @@ export default function LoanApprovalsPage() {
               <button
                 type="button"
                 onClick={submitMarkAsCalled}
-                className="rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
+                className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
                 disabled={markCalledSubmittingId === markCalledModal.loan.id}
               >
                 {markCalledSubmittingId === markCalledModal.loan.id ? 'Saving...' : 'Save & Move Next Step'}
@@ -5478,7 +5435,7 @@ export default function LoanApprovalsPage() {
 
       {sendBackModal.open && sendBackModal.loan && (
         <div className="fixed inset-0 z-[73] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl border border-rose-100 max-h-[92vh] overflow-auto">
+          <div className="w-full max-w-2xl rounded-lg bg-white p-5 shadow-xl border border-rose-100 max-h-[92vh] overflow-auto">
             {(() => {
               const currentSendBackStep = resolveWorkflowStep(sendBackModal.loan);
               const backStepOptions = getBackStepOptions(currentSendBackStep);
@@ -5585,7 +5542,7 @@ export default function LoanApprovalsPage() {
               <button
                 type="button"
                 onClick={submitSendBack}
-                className="rounded-lg bg-gradient-to-r from-rose-500 to-pink-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
+                className="rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
                 disabled={sendBackSubmittingId === sendBackModal.loan.id}
               >
                 {sendBackSubmittingId === sendBackModal.loan.id ? 'Sending...' : 'Send Back With Note'}
@@ -5738,7 +5695,7 @@ export default function LoanApprovalsPage() {
 
       {editLoanModal.open && editLoanModal.loan && (
         <div className="fixed inset-0 z-[74] flex items-center justify-center bg-slate-900/55 px-4 py-8">
-          <div className="w-full max-w-5xl rounded-2xl border border-cyan-100 bg-white p-5 shadow-2xl max-h-[92vh] overflow-auto">
+          <div className="w-full max-w-5xl rounded-lg border border-cyan-100 bg-white p-5 shadow-xl max-h-[92vh] overflow-auto">
             {(() => {
               const currentLoan = editLoanModal.loan;
               const customerDocuments = customerDocumentsByLoanId[currentLoan.id] || [];
@@ -6125,7 +6082,7 @@ export default function LoanApprovalsPage() {
                       <button
                         type="button"
                         onClick={nextEditLoanStep}
-                        className="rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-sm font-semibold text-white"
+                        className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
                         disabled={editLoanModal.saving}
                       >
                         Continue
@@ -6134,7 +6091,7 @@ export default function LoanApprovalsPage() {
                       <button
                         type="button"
                         onClick={submitEditLoanDetails}
-                        className="rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-70"
+                        className="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-70"
                         disabled={editLoanModal.saving}
                       >
                         {editLoanModal.saving ? 'Saving...' : 'Save Changes'}
@@ -6158,13 +6115,13 @@ export default function LoanApprovalsPage() {
 
       {modal.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-orange-100">
+          <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl border border-orange-100">
             <h3 className="text-lg font-bold text-slate-900">{modal.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{modal.message}</p>
             <div className="mt-5 flex justify-end">
               <button
                 onClick={closeModal}
-                className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-semibold"
+                className="px-4 py-2 rounded-lg bg-amber-500 text-white text-sm font-semibold"
               >
                 OK
               </button>

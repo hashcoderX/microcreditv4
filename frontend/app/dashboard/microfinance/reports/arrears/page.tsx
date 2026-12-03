@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { useEffect, useMemo, useState } from 'react';
@@ -472,60 +473,54 @@ export default function ArrearsReportPage() {
 
   if (!token || loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <div className="bg-white/82 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(14,116,144,0.45)] p-6 md:p-7">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-6 md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700 border border-cyan-100">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Reports Desk
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">Arrears Report</h1>
+              <h1 className="text-slate-900 mt-3 text-xl font-semibold">Arrears Report</h1>
               <p className="text-sm text-slate-600 mt-1">Track overdue and arrears-heavy loan accounts with outstanding exposure details.</p>
             </div>
             <button
               onClick={() => router.back()}
-              className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
+              className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
             >
               Back
             </button>
           </div>
 
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3">
-            <div className="card-shine rounded-xl bg-white/90 border border-white shadow-sm p-3.5 sm:p-4 min-w-0">
+            <div className="rounded-lg bg-white border border-slate-200 shadow-sm p-3.5 sm:p-4 min-w-0">
               <p className="text-xs uppercase tracking-wide text-slate-500">Accounts</p>
               <p className="text-[12px] font-extrabold text-slate-900 mt-1 leading-tight break-words">{summary.accountCount}</p>
             </div>
-            <div className="card-shine rounded-xl bg-white/90 border border-white shadow-sm p-3.5 sm:p-4 min-w-0">
+            <div className="rounded-lg bg-white border border-slate-200 shadow-sm p-3.5 sm:p-4 min-w-0">
               <p className="text-xs uppercase tracking-wide text-slate-500">Overdue / Arrears</p>
               <p className="text-[12px] font-extrabold text-amber-700 mt-1 leading-tight break-words">{summary.overdueCount} / {summary.arrearsCount}</p>
             </div>
-            <div className="card-shine rounded-xl bg-white/90 border border-white shadow-sm p-3.5 sm:p-4 min-w-0">
+            <div className="rounded-lg bg-white border border-slate-200 shadow-sm p-3.5 sm:p-4 min-w-0">
               <p className="text-xs uppercase tracking-wide text-slate-500">Outstanding Amount</p>
               <p className="text-[12px] font-extrabold text-rose-700 mt-1 leading-tight break-words">
                 {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summary.pending)}
               </p>
             </div>
-            <div className="card-shine rounded-xl bg-white/90 border border-white shadow-sm p-3.5 sm:p-4 min-w-0">
+            <div className="rounded-lg bg-white border border-slate-200 shadow-sm p-3.5 sm:p-4 min-w-0">
               <p className="text-xs uppercase tracking-wide text-slate-500">Arrears Amount</p>
               <p className="text-[12px] font-extrabold text-orange-700 mt-1 leading-tight break-words">
                 {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summary.arrears)}
               </p>
             </div>
-            <div className="card-shine rounded-xl bg-white/90 border border-white shadow-sm p-3.5 sm:p-4 min-w-0">
+            <div className="rounded-lg bg-white border border-slate-200 shadow-sm p-3.5 sm:p-4 min-w-0">
               <p className="text-xs uppercase tracking-wide text-slate-500">Paid Amount</p>
               <p className="text-[12px] font-extrabold text-emerald-700 mt-1 leading-tight break-words">
                 {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summary.paid)}
@@ -534,21 +529,21 @@ export default function ArrearsReportPage() {
           </div>
         </div>
 
-        <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-4 md:p-5">
+        <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-4 md:p-5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900">Arrears Accounts</h2>
             <div className="flex items-end gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
+                className="px-3 py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
               >
                 Download CSV
               </button>
               <button
                 type="button"
                 onClick={handleDownloadPdf}
-                className="px-3 py-2 rounded-xl bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
+                className="px-3 py-2 rounded-lg bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
               >
                 Download PDF
               </button>
@@ -557,7 +552,7 @@ export default function ArrearsReportPage() {
                 <select
                   value={officerFilter}
                   onChange={(e) => setOfficerFilter(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 >
                   <option value="all">All Officers</option>
                   {officerOptions.map((officer) => (
@@ -572,7 +567,7 @@ export default function ArrearsReportPage() {
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as 'all' | 'overdue' | 'arrears')}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 >
                   <option value="all">All</option>
                   <option value="overdue">Overdue</option>
@@ -585,7 +580,7 @@ export default function ArrearsReportPage() {
                   setOfficerFilter('all');
                   setStatusFilter('all');
                 }}
-                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
+                className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
               >
                 Reset
               </button>
@@ -593,7 +588,7 @@ export default function ArrearsReportPage() {
           </div>
 
           <div className="mt-4 grid grid-cols-1 xl:grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-cyan-100 bg-white/90 p-4">
+            <div className="rounded-lg border border-cyan-100 bg-white p-4">
               <h3 className="text-sm font-bold text-slate-900">Risk Distribution by Loan Count</h3>
               <p className="mt-1 text-xs text-slate-500">Pie chart based on number of loans in each risk-rate tier.</p>
               <div className="mt-4 flex items-center gap-4 flex-wrap">
@@ -615,7 +610,7 @@ export default function ArrearsReportPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-cyan-100 bg-white/90 p-4">
+            <div className="rounded-lg border border-cyan-100 bg-white p-4">
               <h3 className="text-sm font-bold text-slate-900">Risk Exposure by Arrears Amount</h3>
               <p className="mt-1 text-xs text-slate-500">Pie chart based on arrears value allocated into risk-rate tiers.</p>
               <div className="mt-4 flex items-center gap-4 flex-wrap">
@@ -639,12 +634,12 @@ export default function ArrearsReportPage() {
           </div>
 
           {filteredRows.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               No arrears data found for selected filters.
             </div>
           ) : (
             <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-cyan-100 bg-cyan-50/50 px-3 py-2">
+              <div className="flex items-center justify-between gap-3 flex-wrap rounded-lg border border-cyan-100 bg-cyan-50/50 px-3 py-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-cyan-900">
                   Showing {visibleRange.from}-{visibleRange.to} of {filteredRows.length} accounts
                 </p>
@@ -666,7 +661,7 @@ export default function ArrearsReportPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-cyan-100">
+              <div className="overflow-x-auto rounded-lg border border-cyan-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 <thead className="bg-cyan-50/70 text-slate-700">
                   <tr>
@@ -706,12 +701,12 @@ export default function ArrearsReportPage() {
                       </td>
                       <td className="px-3 py-2">
                         <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${
-                          row.status === 'Arrears'
-                            ? 'border-orange-200 bg-orange-50 text-orange-800'
-                            : row.status === 'Overdue'
-                            ? 'border-amber-200 bg-amber-50 text-amber-800'
-                            : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                        }`}>
+ row.status === 'Arrears'
+ ? 'border-orange-200 bg-orange-50 text-orange-800'
+ : row.status === 'Overdue'
+ ? 'border-amber-200 bg-amber-50 text-amber-800'
+ : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+ }`}>
                           {row.status}
                         </span>
                       </td>

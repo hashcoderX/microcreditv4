@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -2480,24 +2481,18 @@ export default function CompanySettingsPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-cyan-50/60 to-indigo-50 p-4 sm:p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <div className="absolute -top-20 left-0 h-80 w-80 rounded-full bg-cyan-300/40 blur-3xl" />
-        <div className="absolute top-10 right-0 h-96 w-96 rounded-full bg-indigo-300/30 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300/25 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
         {/* Hero */}
-        <div className="overflow-hidden rounded-3xl border border-white/70 bg-white/85 shadow-xl backdrop-blur-xl">
-          <div className="bg-gradient-to-r from-slate-700 via-cyan-700 to-indigo-700 px-6 py-6 sm:px-8">
+        <div className="overflow-hidden rounded-xl border border-white/70 bg-white shadow-md">
+          <div className="bg-slate-700 px-6 py-6 sm:px-8">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-4">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 ring-1 ring-white/30">
@@ -2546,27 +2541,27 @@ export default function CompanySettingsPage() {
         {/* KPI row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[
-            { label: 'Companies', value: companies.length, sub: selectedCompany?.name || 'No company', icon: Building2, accent: 'from-cyan-500 to-blue-600' },
-            { label: 'Templates', value: templates.length, sub: `${activeTemplates} active`, icon: FileText, accent: 'from-indigo-500 to-violet-600' },
-            { label: 'Holidays', value: holidays.length, sub: `${activeHolidays} active`, icon: CalendarDays, accent: 'from-emerald-500 to-teal-600' },
+            { label: 'Companies', value: companies.length, sub: selectedCompany?.name || 'No company', icon: Building2, accent: 'bg-cyan-500' },
+            { label: 'Templates', value: templates.length, sub: `${activeTemplates} active`, icon: FileText, accent: 'bg-indigo-500' },
+            { label: 'Holidays', value: holidays.length, sub: `${activeHolidays} active`, icon: CalendarDays, accent: 'bg-emerald-500' },
             {
               label: 'System',
               value: systemStatusLoading ? '…' : systemOnline ? 'Online' : 'Offline',
               sub: systemOnline ? 'All users can sign in' : 'Admins only',
               icon: Power,
-              accent: systemOnline ? 'from-emerald-500 to-green-600' : 'from-rose-500 to-red-600',
+              accent: systemOnline ? 'bg-emerald-500' : 'bg-rose-500',
             },
           ].map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.label} className="rounded-2xl border border-white/80 bg-white/90 p-4 shadow-sm">
+              <div key={item.label} className="rounded-2xl border border-white/80 bg-white p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{item.label}</p>
                     <p className="mt-1 text-xl font-extrabold text-slate-900 truncate">{item.value}</p>
                     <p className="mt-0.5 text-[11px] text-slate-500 truncate">{item.sub}</p>
                   </div>
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${item.accent} text-white shadow-sm`}>
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl r ${item.accent} text-white shadow-sm`}>
                     <Icon className="h-4 w-4" />
                   </div>
                 </div>
@@ -2576,7 +2571,7 @@ export default function CompanySettingsPage() {
         </div>
 
         {/* Section tabs */}
-        <div className="rounded-3xl border border-white/80 bg-white/90 shadow-lg overflow-hidden">
+        <div className="rounded-xl border border-white/80 bg-white shadow-lg overflow-hidden">
           <div className="border-b border-slate-100 px-4 sm:px-6 py-4">
             <div className="flex flex-wrap gap-2">
               {SECTION_TABS.map((tab) => {
@@ -2589,7 +2584,7 @@ export default function CompanySettingsPage() {
                     onClick={() => setActiveSection(tab.key)}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
                       active
-                        ? 'bg-gradient-to-r from-slate-700 to-cyan-700 text-white shadow-md'
+                        ? 'bg-slate-700 text-white shadow-md'
                         : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
@@ -2604,14 +2599,14 @@ export default function CompanySettingsPage() {
           <div className="p-4 sm:p-6">
             {loading ? (
               <div className="py-16 flex flex-col items-center justify-center gap-3">
-                <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-600" />
+                <InlineSkeleton />
                 <p className="text-sm font-medium text-slate-600">Loading settings…</p>
               </div>
             ) : (
               <>
                 {activeSection === 'profile' && (
                   <form onSubmit={handleSave} className="space-y-5">
-                    <div className="rounded-2xl border border-cyan-100 bg-gradient-to-r from-cyan-50/80 to-indigo-50/50 px-4 py-3">
+                    <div className="rounded-2xl border border-cyan-100 bg-cyan-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Company profile</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Details shown on receipts, agreements, and reports across all modules.
@@ -2666,7 +2661,7 @@ export default function CompanySettingsPage() {
                                 type="button"
                                 onClick={handleLogoUpload}
                                 disabled={!selectedCompany || !logoFile || uploadingLogo}
-                                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+                                className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
                               >
                                 <Upload className="h-3.5 w-3.5" />
                                 {uploadingLogo ? 'Uploading…' : 'Upload logo'}
@@ -2786,7 +2781,7 @@ export default function CompanySettingsPage() {
                       <button
                         type="submit"
                         disabled={saving}
-                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
+                        className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
                       >
                         <Save className="h-4 w-4" />
                         {saving ? 'Saving…' : selectedCompany ? 'Update company' : 'Create company'}
@@ -2819,7 +2814,7 @@ export default function CompanySettingsPage() {
 
                 {activeSection === 'templates' && (
                   <div className="space-y-5">
-                    <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 to-cyan-50/50 px-4 py-3">
+                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Documentation templates</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Upload .docx templates. On loan approval, the system fills placeholders automatically.
@@ -2860,7 +2855,7 @@ export default function CompanySettingsPage() {
                         <button
                           type="submit"
                           disabled={uploadingTemplate}
-                          className="inline-flex w-full lg:w-auto items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                          className="inline-flex w-full lg:w-auto items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                         >
                           <Upload className="h-4 w-4" />
                           {uploadingTemplate ? 'Uploading…' : 'Upload template'}
@@ -2943,7 +2938,7 @@ export default function CompanySettingsPage() {
 
                 {activeSection === 'holidays' && (
                   <div className="space-y-5">
-                    <div className="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-cyan-50/50 px-4 py-3">
+                    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Global holiday management</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Holidays apply across Microfinance, Finance, and Mortgage loan scheduling.
@@ -2998,7 +2993,7 @@ export default function CompanySettingsPage() {
                           <button
                             type="submit"
                             disabled={holidaySaving}
-                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                            className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                           >
                             <Save className="h-4 w-4" />
                             {holidaySaving ? 'Saving…' : holidayForm.id ? 'Update holiday' : 'Mark holiday'}
@@ -3019,7 +3014,7 @@ export default function CompanySettingsPage() {
                           {holidays.map((item) => (
                             <div
                               key={item.id}
-                              className="rounded-xl border border-cyan-100 bg-gradient-to-r from-white to-cyan-50/30 p-3 flex items-center justify-between gap-3"
+                              className="rounded-xl border border-cyan-100 bg-white p-3 flex items-center justify-between gap-3"
                             >
                               <div className="min-w-0">
                                 <p className="text-sm font-semibold text-slate-900 truncate">{item.name}</p>
@@ -3063,7 +3058,7 @@ export default function CompanySettingsPage() {
 
                 {activeSection === 'penalty' && (
                   <div className="space-y-5">
-                    <div className="rounded-2xl border border-amber-100 bg-gradient-to-r from-amber-50/80 to-orange-50/50 px-4 py-3">
+                    <div className="rounded-2xl border border-amber-100 bg-amber-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Panelty settings</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Configure penalty rules by product type. Values are stored in the database and used by system calculations.
@@ -3183,7 +3178,7 @@ export default function CompanySettingsPage() {
                         <div className="flex gap-2 pt-1">
                           <button
                             type="submit"
-                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 px-4 py-2.5 text-sm font-bold text-white"
+                            className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white"
                           >
                             <Save className="h-4 w-4" />
                             {editingPenaltyId ? 'Update rule' : 'Add rule'}
@@ -3205,7 +3200,7 @@ export default function CompanySettingsPage() {
                             type="button"
                             onClick={handleSavePenaltySettings}
                             disabled={penaltySaving || penaltyLoading}
-                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-slate-700 to-slate-900 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+                            className="inline-flex items-center gap-2 rounded-xl bg-slate-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
                           >
                             <Save className="h-3.5 w-3.5" />
                             {penaltySaving ? 'Saving…' : 'Save Panelty Settings'}
@@ -3338,7 +3333,7 @@ export default function CompanySettingsPage() {
                           type="button"
                           onClick={handleBulkPenaltySchemeUpdate}
                           disabled={bulkPenaltyApplying || !bulkPenaltyScheme}
-                          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-sky-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                          className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                         >
                           <Save className="h-4 w-4" />
                           {bulkPenaltyApplying ? 'Updating…' : 'Update all existing loans'}
@@ -3366,10 +3361,10 @@ export default function CompanySettingsPage() {
                             <div
                               className={`h-full rounded-full transition-all duration-200 ${
                                 bulkPenaltyProgressState === 'error'
-                                  ? 'bg-gradient-to-r from-rose-500 to-red-600'
+                                  ? 'bg-rose-500'
                                   : bulkPenaltyProgressState === 'success'
-                                    ? 'bg-gradient-to-r from-emerald-500 to-green-600'
-                                    : 'bg-gradient-to-r from-cyan-500 to-sky-600'
+                                    ? 'bg-emerald-500'
+                                    : 'bg-cyan-500'
                               }`}
                               style={{ width: `${Math.max(0, Math.min(100, bulkPenaltyProgress))}%` }}
                             />
@@ -3382,7 +3377,7 @@ export default function CompanySettingsPage() {
 
                 {activeSection === 'transfer_loans' && (
                   <div className="space-y-5">
-                    <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 to-cyan-50/50 px-4 py-3">
+                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Transfer loans</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Re-assign loans from a resigning credit officer to a new officer in one operation.
@@ -3446,7 +3441,7 @@ export default function CompanySettingsPage() {
                           type="button"
                           onClick={handleApplyLoanTransfer}
                           disabled={loanTransferApplying || !loanTransferFromEmployeeId || !loanTransferToEmployeeId}
-                          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                         >
                           <RefreshCw className="h-4 w-4" />
                           {loanTransferApplying ? 'Transferring…' : 'Transfer now'}
@@ -3473,10 +3468,10 @@ export default function CompanySettingsPage() {
                             <div
                               className={`h-full rounded-full transition-all duration-200 ${
                                 loanTransferProgressState === 'error'
-                                  ? 'bg-gradient-to-r from-rose-500 to-red-600'
+                                  ? 'bg-rose-500'
                                   : loanTransferProgressState === 'success'
-                                    ? 'bg-gradient-to-r from-emerald-500 to-green-600'
-                                    : 'bg-gradient-to-r from-indigo-500 to-cyan-600'
+                                    ? 'bg-emerald-500'
+                                    : 'bg-indigo-500'
                               }`}
                               style={{ width: `${Math.max(0, Math.min(100, loanTransferProgress))}%` }}
                             />
@@ -3522,7 +3517,7 @@ export default function CompanySettingsPage() {
 
                 {activeSection === 'system' && (
                   <div className="space-y-5">
-                    <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 to-indigo-50/40 px-4 py-3">
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">System administration</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Control online access, download backups, or reset the entire system. Use with caution.
@@ -3582,8 +3577,8 @@ export default function CompanySettingsPage() {
                           disabled={systemStatusLoading || updatingSystemStatus}
                           className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60 ${
                             systemOnline
-                              ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:opacity-95'
-                              : 'bg-gradient-to-r from-emerald-600 to-green-700 hover:opacity-95'
+                              ? 'bg-amber-500 hover:opacity-95'
+                              : 'bg-emerald-600 hover:opacity-95'
                           }`}
                         >
                           <Power className="h-4 w-4" />
@@ -3628,7 +3623,7 @@ export default function CompanySettingsPage() {
                             type="button"
                             onClick={handleSaveCustomerProfileCompletionSetting}
                             disabled={profileCompletionLoading || profileCompletionSaving}
-                            className="inline-flex h-[42px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 text-sm font-bold text-white disabled:opacity-60"
+                            className="inline-flex h-[42px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-bold text-white disabled:opacity-60"
                           >
                             <Save className="h-4 w-4" />
                             {profileCompletionSaving ? 'Saving…' : 'Save'}
@@ -3664,7 +3659,7 @@ export default function CompanySettingsPage() {
                             type="button"
                             onClick={handleCreateStorageLink}
                             disabled={storageLinkCreating}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                           >
                             <RefreshCw className="h-4 w-4" />
                             {storageLinkCreating ? 'Linking…' : 'Create/Refresh Storage Link'}
@@ -3696,7 +3691,7 @@ export default function CompanySettingsPage() {
                           type="button"
                           onClick={handleOptimizeSystem}
                           disabled={optimizingSystem}
-                          className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                          className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                         >
                           <RefreshCw className="h-4 w-4" />
                           {optimizingSystem ? 'Optimizing…' : 'Run cleanup and optimize'}
@@ -3742,7 +3737,7 @@ export default function CompanySettingsPage() {
                             type="button"
                             onClick={handleGetBackup}
                             disabled={backingUp || !selectedCompanyId}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                           >
                             <Download className="h-4 w-4" />
                             {backingUp ? 'Preparing backup…' : 'Company backup (.zip)'}
@@ -3751,7 +3746,7 @@ export default function CompanySettingsPage() {
                             type="button"
                             onClick={handleGetDatabaseBackup}
                             disabled={backingUpDatabase || !selectedCompanyId}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-slate-700 to-slate-900 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                           >
                             <Database className="h-4 w-4" />
                             {backingUpDatabase ? 'Preparing fast DB backup…' : 'Fast database backup (.sql)'}
@@ -3770,7 +3765,7 @@ export default function CompanySettingsPage() {
                               </div>
                               <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
                                 <div
-                                  className="h-full rounded-full bg-gradient-to-r from-slate-700 to-emerald-500 transition-all duration-300"
+                                  className="h-full rounded-full bg-slate-700 transition"
                                   style={{ width: `${dbBackupProgressPercent}%` }}
                                 />
                               </div>
@@ -3787,7 +3782,7 @@ export default function CompanySettingsPage() {
                         </div>
                       </div>
                     </div>
-                    <div className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 to-red-50/50 p-5">
+                    <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5">
                       <div className="flex items-start gap-3">
                         <AlertTriangle className="h-5 w-5 text-rose-700 shrink-0 mt-0.5" />
                         <div className="flex-1">
@@ -3799,7 +3794,7 @@ export default function CompanySettingsPage() {
                             type="button"
                             onClick={() => setShowResetConfirmModal(true)}
                             disabled={resettingSystem}
-                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                           >
                             <Trash2 className="h-4 w-4" />
                             {resettingSystem ? 'Resetting…' : 'Reset system'}
@@ -3808,7 +3803,7 @@ export default function CompanySettingsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-red-300 bg-gradient-to-br from-red-100 via-rose-100 to-red-50 p-5">
+                    <div className="rounded-2xl border border-red-300 bg-red-100 p-5">
                       <div className="flex items-start gap-3">
                         <AlertTriangle className="h-5 w-5 text-red-800 shrink-0 mt-0.5" />
                         <div className="flex-1">
@@ -3821,7 +3816,7 @@ export default function CompanySettingsPage() {
                             type="button"
                             onClick={() => setShowFullResetConfirmModal(true)}
                             disabled={fullResettingSystem}
-                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-700 to-rose-800 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                           >
                             <Trash2 className="h-4 w-4" />
                             {fullResettingSystem ? 'Running full reset…' : 'Full reset now'}
@@ -3834,7 +3829,7 @@ export default function CompanySettingsPage() {
 
                 {activeSection === 'sms' && (
                   <div className="space-y-5">
-                    <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 to-cyan-50/50 px-4 py-3">
+                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">SMS gateway integration</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Configure your SMS provider and send automatic SMS for every collection transaction.
@@ -4132,7 +4127,7 @@ export default function CompanySettingsPage() {
                               type="button"
                               onClick={handleSaveSmsGateway}
                               disabled={smsConfigSaving}
-                              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                             >
                               <Save className="h-4 w-4" />
                               {smsConfigSaving ? 'Saving…' : 'Save SMS settings'}
@@ -4178,7 +4173,7 @@ export default function CompanySettingsPage() {
 
                 {activeSection === 'whatsapp' && (
                   <div className="space-y-5">
-                    <div className="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-cyan-50/50 px-4 py-3">
+                    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">WhatsApp gateway integration</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Configure your WhatsApp provider and send automatic WhatsApp messages for every collection transaction.
@@ -4344,7 +4339,7 @@ export default function CompanySettingsPage() {
                               type="button"
                               onClick={handleSaveWhatsappGateway}
                               disabled={whatsappConfigSaving}
-                              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                             >
                               <Save className="h-4 w-4" />
                               {whatsappConfigSaving ? 'Saving…' : 'Save WhatsApp settings'}
@@ -4391,13 +4386,13 @@ export default function CompanySettingsPage() {
       {restoreWidgetsModal.open && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-black/35 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/35"
             onClick={() => {
               if (restoreWidgetsModal.verifying) return;
               setRestoreWidgetsModal((prev) => ({ ...prev, open: false }));
             }}
           />
-          <div className="relative w-full max-w-md rounded-2xl border border-rose-200 bg-white px-6 py-5 shadow-xl">
+          <div className="relative w-full max-w-md rounded-2xl border border-rose-200 bg-white px-6 py-5 shadow-md">
             <h3 className="text-lg font-bold text-slate-900">Admin approval required</h3>
             <p className="mt-1 text-sm text-slate-600">
               Enter admin credentials to restore hidden dashboard widgets.
@@ -4453,13 +4448,13 @@ export default function CompanySettingsPage() {
       {fixWidgetsModal.open && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-black/35 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/35"
             onClick={() => {
               if (fixWidgetsModal.verifying) return;
               setFixWidgetsModal((prev) => ({ ...prev, open: false }));
             }}
           />
-          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-xl">
+          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">
             <h3 className="text-lg font-bold text-slate-900">Admin approval required</h3>
             <p className="mt-1 text-sm text-slate-600">
               Enter admin credentials to {fixWidgetsModal.action === 'fix' ? 'fix' : 'unfix'} widgets.
@@ -4513,9 +4508,9 @@ export default function CompanySettingsPage() {
       )}
 
       {showResetConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-xl rounded-3xl border border-rose-200 bg-white shadow-2xl overflow-hidden">
-            <div className="bg-gradient-to-r from-rose-600 to-red-700 px-6 py-4 flex items-start justify-between gap-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-xl rounded-xl border border-rose-200 bg-white shadow-2xl overflow-hidden">
+            <div className="bg-rose-600 px-6 py-4 flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="h-6 w-6 text-white shrink-0 mt-0.5" />
                 <div>
@@ -4580,7 +4575,7 @@ export default function CompanySettingsPage() {
                     resetConfirmText.trim().toUpperCase() !== 'RESET' ||
                     resetPassword.trim() === ''
                   }
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 text-white text-sm font-bold disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-bold disabled:opacity-60"
                 >
                   <Trash2 className="h-4 w-4" />
                   {resettingSystem ? 'Resetting…' : 'Confirm reset'}
@@ -4592,9 +4587,9 @@ export default function CompanySettingsPage() {
       )}
 
       {showFullResetConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-xl rounded-3xl border border-red-300 bg-white shadow-2xl overflow-hidden">
-            <div className="bg-gradient-to-r from-red-700 to-rose-800 px-6 py-4 flex items-start justify-between gap-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4">
+          <div className="w-full max-w-xl rounded-xl border border-red-300 bg-white shadow-2xl overflow-hidden">
+            <div className="bg-red-700 px-6 py-4 flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="h-6 w-6 text-white shrink-0 mt-0.5" />
                 <div>
@@ -4659,7 +4654,7 @@ export default function CompanySettingsPage() {
                     fullResetConfirmText.trim().toUpperCase() !== 'FULL RESET' ||
                     fullResetPassword.trim() === ''
                   }
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-red-700 to-rose-800 text-white text-sm font-bold disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-700 text-white text-sm font-bold disabled:opacity-60"
                 >
                   <Trash2 className="h-4 w-4" />
                   {fullResettingSystem ? 'Running full reset…' : 'Confirm full reset'}
@@ -4671,9 +4666,9 @@ export default function CompanySettingsPage() {
       )}
 
       {showResetCredentialsModal && resetCredentials && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-xl rounded-3xl border border-emerald-200 bg-white shadow-2xl overflow-hidden">
-            <div className="bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-xl rounded-xl border border-emerald-200 bg-white shadow-2xl overflow-hidden">
+            <div className="bg-emerald-600 px-6 py-4">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-6 w-6 text-white" />
                 <h3 className="text-xl font-extrabold text-white">New Super Admin credentials</h3>
@@ -4727,7 +4722,7 @@ export default function CompanySettingsPage() {
                     setShowResetCredentialsModal(false);
                     router.push('/');
                   }}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-bold"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold"
                 >
                   Go to login
                 </button>
@@ -4738,9 +4733,9 @@ export default function CompanySettingsPage() {
       )}
 
       {deleteTemplateModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-xl rounded-3xl border border-rose-200 bg-white shadow-2xl overflow-hidden">
-            <div className="bg-gradient-to-r from-rose-500 to-red-600 px-6 py-4 flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-xl rounded-xl border border-rose-200 bg-white shadow-2xl overflow-hidden">
+            <div className="bg-rose-500 px-6 py-4 flex items-center gap-2">
               <Trash2 className="h-5 w-5 text-white" />
               <h3 className="text-xl font-extrabold text-white">Delete template</h3>
             </div>
@@ -4766,7 +4761,7 @@ export default function CompanySettingsPage() {
                     }
                   }}
                   disabled={deletingTemplateId !== null}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 text-white text-sm font-bold disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-bold disabled:opacity-60"
                 >
                   <Trash2 className="h-4 w-4" />
                   {deletingTemplateId !== null ? 'Deleting…' : 'Delete'}
@@ -4778,13 +4773,13 @@ export default function CompanySettingsPage() {
       )}
 
       {showNoticeModal && notice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl border border-white/70 bg-white shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-lg rounded-xl border border-white/70 bg-white shadow-2xl overflow-hidden">
             <div
               className={`px-6 py-4 flex items-start justify-between gap-3 ${
                 notice.type === 'success'
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600'
-                  : 'bg-gradient-to-r from-rose-600 to-red-700'
+                  ? 'bg-emerald-600'
+                  : 'bg-rose-600'
               }`}
             >
               <div className="flex items-start gap-3">
@@ -4827,8 +4822,8 @@ export default function CompanySettingsPage() {
                   }}
                   className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white ${
                     notice.type === 'success'
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600'
-                      : 'bg-gradient-to-r from-rose-600 to-red-700'
+                      ? 'bg-emerald-600'
+                      : 'bg-rose-600'
                   }`}
                 >
                   OK

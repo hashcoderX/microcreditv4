@@ -1,11 +1,14 @@
 'use client';
 
+import HrmPageHeader, { hrmPrimaryButton, hrmSecondaryButton } from '@/app/components/hrm/HrmPageHeader';
+import { AlertTriangle, Building2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { InlineSkeleton } from '@/app/components/PageSkeleton';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
-import { AlertTriangle, ArrowLeft, Building2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+
 
 interface Department {
   id: number;
@@ -535,129 +538,54 @@ export default function Departments() {
 
   if (!token) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+      <div className="min-h-screen bg-slate-50 p-6">
+        <InlineSkeleton />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 relative overflow-hidden">
-      <div className="absolute inset-0 opacity-20 pointer-events-none">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl" />
-        <div className="absolute top-40 right-20 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
+      
 
       {widgetNotice && (
         <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
         </div>
       )}
 
-      {!hiddenWidgetKeys.includes(`${widgetPrefix}top_nav`) && (
-      <nav className="relative z-10 bg-white/85 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <WidgetCloseGate>
-          <button
-            type="button"
-            onClick={() => hideWidget(`${widgetPrefix}top_nav`)}
-            className="absolute top-3 right-3 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-20"
-            aria-label="Hide departments top navigation widget"
-            title="Hide widget"
-          >
-            ×
-          </button>
-        </WidgetCloseGate>
-        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => router.push('/dashboard/hrm')}
-            className="inline-flex items-center gap-2 text-gray-700 hover:text-blue-600 transition-colors text-sm font-medium"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to HRM
-          </button>
-          <div className="inline-flex items-center gap-2 text-gray-900 font-semibold">
-            <Building2 className="h-5 w-5 text-blue-600" />
-            Department Management
-          </div>
-        </div>
-      </nav>
-      )}
-
-      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-        {!hiddenWidgetKeys.includes(`${widgetPrefix}hero`) && (
-        <div className="rounded-3xl border border-white/80 bg-white/90 shadow-xl overflow-hidden relative">
-          <WidgetCloseGate>
-            <button
-              type="button"
-              onClick={() => hideWidget(`${widgetPrefix}hero`)}
-              className="absolute top-3 right-3 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-20"
-              aria-label="Hide departments hero widget"
-              title="Hide widget"
-            >
-              ×
-            </button>
-          </WidgetCloseGate>
-          <div className="bg-gradient-to-r from-blue-600 via-cyan-600 to-teal-600 px-6 py-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-100">Human resources</p>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">Departments</h1>
-              <p className="text-sm text-blue-50 mt-1">Organize teams and structure before assigning employees.</p>
-            </div>
-            <div className="flex items-center gap-3">
-              {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_total`) && (
-              <div className="rounded-2xl bg-white/15 px-4 py-3 text-center min-w-[100px] relative">
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => hideWidget(`${widgetPrefix}stat_total`)}
-                    className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-white/60 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                    aria-label="Hide departments total stat widget"
-                    title="Hide widget"
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-                <p className="text-2xl font-extrabold text-white">{departments.length}</p>
-                <p className="text-[10px] uppercase tracking-wide text-blue-100">Total</p>
-              </div>
-              )}
-              {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_add_department`) && (
-              <button
-                type="button"
-                onClick={openCreateForm}
-                disabled={!canManageDepartments}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-60 disabled:cursor-not-allowed transition"
-              >
-                <Plus className="h-4 w-4" />
-                Add department
-              </button>
-              )}
-              {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_add_default_departments`) && (
-              <button
-                type="button"
-                onClick={openDefaultDepartmentsModal}
-                disabled={!canManageDepartments}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/60 bg-blue-900/30 px-4 py-3 text-sm font-bold text-white hover:bg-blue-900/45 disabled:opacity-60 disabled:cursor-not-allowed transition"
-              >
-                <Building2 className="h-4 w-4" />
+      <HrmPageHeader
+        title="Departments"
+        subtitle="Set up teams before assigning employees"
+        actions={
+          <>
+            {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_add_default_departments`) && (
+              <button type="button" onClick={openDefaultDepartmentsModal} disabled={!canManageDepartments} className={hrmSecondaryButton}>
+                <Building2 className="h-4 w-4" aria-hidden="true" />
                 Default departments
               </button>
-              )}
-            </div>
-          </div>
-        </div>
-        )}
+            )}
+            {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_add_department`) && (
+              <button type="button" onClick={openCreateForm} disabled={!canManageDepartments} className={hrmPrimaryButton}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add department
+              </button>
+            )}
+          </>
+        }
+      />
+
+      <main className="w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6">
 
         {showDefaultDepartmentsModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={closeDefaultDepartmentsModal} />
-            <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-2xl">
-              <div className="shrink-0 bg-gradient-to-r from-blue-600 via-cyan-600 to-teal-600 px-6 py-5">
+            <div className="absolute inset-0 bg-black/50" onClick={closeDefaultDepartmentsModal} />
+            <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-blue-100 bg-white shadow-xl">
+              <div className="shrink-0 border-b border-slate-200 bg-white px-6 py-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-xl font-bold text-white">Create default departments</h3>
-                    <p className="mt-1 text-sm text-blue-50">
+                    <h3 className="text-base font-semibold text-slate-900">Create default departments</h3>
+                    <p className="mt-1 text-sm text-slate-500">
                       Review and confirm to create missing default departments in the database.
                     </p>
                   </div>
@@ -665,7 +593,7 @@ export default function Departments() {
                     type="button"
                     onClick={closeDefaultDepartmentsModal}
                     disabled={defaultDepartmentsSaving}
-                    className="h-10 w-10 rounded-xl bg-white/20 text-white hover:bg-white/30 disabled:opacity-60"
+                    className="h-10 w-10 rounded-lg bg-slate-100 text-slate-900 hover:bg-slate-200 disabled:opacity-60"
                   >
                     ✕
                   </button>
@@ -673,7 +601,7 @@ export default function Departments() {
               </div>
 
               <div className="flex-1 overflow-y-auto p-6">
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
                   <h4 className="text-sm font-extrabold text-slate-900">Default department list</h4>
                   <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     {DEFAULT_DEPARTMENTS.map((departmentName, index) => (
@@ -684,7 +612,7 @@ export default function Departments() {
                   </div>
                 </div>
 
-                <label className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900">
+                <label className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900">
                   <input
                     type="checkbox"
                     checked={defaultDepartmentsAgreed}
@@ -702,7 +630,7 @@ export default function Departments() {
                     type="button"
                     onClick={closeDefaultDepartmentsModal}
                     disabled={defaultDepartmentsSaving}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                   >
                     Cancel
                   </button>
@@ -710,7 +638,7 @@ export default function Departments() {
                     type="button"
                     onClick={() => void createDefaultDepartments()}
                     disabled={defaultDepartmentsSaving || !defaultDepartmentsAgreed}
-                    className="rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+                    className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
                   >
                     {defaultDepartmentsSaving ? 'Saving…' : 'Confirm & save departments'}
                   </button>
@@ -721,7 +649,7 @@ export default function Departments() {
         )}
 
         {!canManageDepartments && companyProfileState !== 'loading' && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
               <div>
@@ -732,7 +660,7 @@ export default function Departments() {
             <button
               type="button"
               onClick={() => router.push('/dashboard/company-settings')}
-              className="shrink-0 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 transition"
+              className="shrink-0 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 transition"
             >
               Open Company Settings
             </button>
@@ -740,26 +668,26 @@ export default function Departments() {
         )}
 
         {apiError && (
-          <div className="rounded-2xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">{apiError}</div>
+          <div className="rounded-lg border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">{apiError}</div>
         )}
 
         {showForm && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
-              <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6">
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
+              <div className="border-b border-slate-200 bg-white px-6 py-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-xl font-bold text-white">
+                    <h3 className="text-base font-semibold text-slate-900">
                       {editingDepartment ? 'Edit department' : 'Add department'}
                     </h3>
-                    <p className="text-white/85 text-sm mt-1">
+                    <p className="text-slate-500 text-sm mt-1">
                       {editingDepartment ? 'Update department details' : 'Create a department for your company'}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowForm(false)}
-                    className="w-10 h-10 bg-white/20 rounded-xl text-white hover:bg-white/30"
+                    className="w-10 h-10 bg-slate-100 rounded-lg text-slate-900 hover:bg-slate-200"
                   >
                     ✕
                   </button>
@@ -790,14 +718,14 @@ export default function Departments() {
                     <button
                       type="button"
                       onClick={() => setShowForm(false)}
-                      className="px-5 py-2.5 text-gray-700 border border-gray-200 rounded-xl hover:bg-gray-50 font-medium"
+                      className="px-5 py-2.5 text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50 font-medium"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={loading}
-                      className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white font-semibold disabled:opacity-50"
+                      className="px-5 py-2.5 rounded-lg bg-cyan-700 text-white font-semibold disabled:opacity-50"
                     >
                       {loading ? 'Saving…' : editingDepartment ? 'Update' : 'Create'}
                     </button>
@@ -811,7 +739,7 @@ export default function Departments() {
         {confirmOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
             <div className="absolute inset-0 bg-black/40" onClick={closeConfirm} />
-            <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-gray-200 p-5">
+            <div className="relative w-full max-w-md rounded-lg bg-white shadow-xl border border-gray-200 p-5">
               <h3 className="text-lg font-semibold text-gray-900">Confirm delete</h3>
               <p className="mt-2 text-sm text-gray-700">Are you sure you want to delete this department?</p>
               <div className="mt-5 flex justify-end gap-2">
@@ -829,7 +757,7 @@ export default function Departments() {
         {noticeOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
             <div className="absolute inset-0 bg-black/30" onClick={closeNotice} />
-            <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-gray-200 p-5">
+            <div className="relative w-full max-w-md rounded-lg bg-white shadow-xl border border-gray-200 p-5">
               <h3 className="text-lg font-semibold text-gray-900">{noticeTitle}</h3>
               <p className="mt-2 text-sm text-gray-700 leading-relaxed">{noticeMessage}</p>
               <div className="mt-5 flex justify-end gap-2">
@@ -843,7 +771,7 @@ export default function Departments() {
                       Company Settings
                     </button>
                   )}
-                <button type="button" onClick={closeNotice} className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+                <button type="button" onClick={closeNotice} className="px-4 py-2 rounded-lg bg-cyan-700 text-white hover:bg-cyan-800">
                   OK
                 </button>
               </div>
@@ -852,19 +780,19 @@ export default function Departments() {
         )}
 
         {!hiddenWidgetKeys.includes(`${widgetPrefix}department_list`) && (
-        <div className="bg-white/90 backdrop-blur-lg rounded-2xl shadow-xl border border-white/20 overflow-hidden relative">
+        <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => hideWidget(`${widgetPrefix}department_list`)}
-              className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+              className="absolute top-3 right-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide department list widget"
               title="Hide widget"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-cyan-50 flex items-center justify-between gap-3 flex-wrap">
+          <div className="px-6 py-4 border-b border-gray-200 bg-blue-50 flex items-center justify-between gap-3 flex-wrap">
             <h3 className="text-lg font-semibold text-gray-900">Department list</h3>
             {!hiddenWidgetKeys.includes(`${widgetPrefix}search`) && (
               <div className="relative w-full sm:w-80">
@@ -942,7 +870,7 @@ export default function Departments() {
                         <button
                           type="button"
                           onClick={() => handleEdit(department)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 transition hover:border-blue-300 hover:bg-blue-100"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 transition hover:border-blue-300 hover:bg-blue-100"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           Edit
@@ -950,7 +878,7 @@ export default function Departments() {
                         <button
                           type="button"
                           onClick={() => handleDelete(department.id)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 transition hover:border-rose-300 hover:bg-rose-100"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 transition hover:border-rose-300 hover:bg-rose-100"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           Delete

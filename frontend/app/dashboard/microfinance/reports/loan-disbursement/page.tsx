@@ -612,15 +612,15 @@ export default function MicrofinanceLoanDisbursementReportPage() {
   const showTableSection = !hiddenWidgetKeys.has(`${widgetPrefix}table_section`);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-cyan-50 to-emerald-100 p-5 md:p-7">
+    <div className="min-h-screen bg-slate-50 p-5 md:p-7">
       <div className="mx-auto max-w-none space-y-6">
-        <div className="rounded-3xl border border-cyan-100 bg-white/85 p-5 shadow-[0_20px_50px_-30px_rgba(14,116,144,0.35)] backdrop-blur-xl">
+        <div className="rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <p className="inline-flex rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cyan-700">
                 Report Center
               </p>
-              <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-slate-900">Micro Finance Loan Disbursement Report</h1>
+              <h1 className="mt-2 text-slate-900 text-xl font-semibold">Micro Finance Loan Disbursement Report</h1>
               <p className="mt-1 text-sm text-slate-600">
                 Track disbursed loans, active borrowing customers, completed loans, and portfolio-level disbursement data.
               </p>
@@ -628,7 +628,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
             <button
               type="button"
               onClick={() => router.back()}
-              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+              className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800"
             >
               Back
             </button>
@@ -636,12 +636,12 @@ export default function MicrofinanceLoanDisbursementReportPage() {
         </div>
 
         {showFilterSection && (
-          <div className="relative rounded-3xl border border-cyan-100 bg-white/85 p-5 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(8,145,178,0.35)]">
+          <div className="relative rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}filters_section`)}
-                className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-cyan-50 hover:text-cyan-700"
+                className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-600 shadow-sm transition hover:bg-cyan-50 hover:text-cyan-700"
                 aria-label="Hide filters widget"
               >
                 ×
@@ -655,7 +655,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
                   placeholder="Loan code, customer, officer, center"
-                  className="mt-1 w-full rounded-xl border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                 />
               </div>
               <div>
@@ -663,7 +663,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                 <select
                   value={officerFilter}
                   onChange={(e) => setOfficerFilter(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                 >
                   <option value="all">All Officers</option>
                   {officerOptions.map((officer) => (
@@ -678,7 +678,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as LoanStatusFilter)}
-                  className="mt-1 w-full rounded-xl border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                 >
                   <option value="all">All Status</option>
                   <option value="active_loan">Active Loan</option>
@@ -694,7 +694,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                 />
               </div>
               <div>
@@ -703,7 +703,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
                 />
               </div>
             </div>
@@ -718,7 +718,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                   setFromDate('');
                   setToDate('');
                 }}
-                className="rounded-xl border border-cyan-100 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-cyan-50"
+                className="rounded-lg border border-cyan-100 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-cyan-50"
               >
                 Reset Filters
               </button>
@@ -726,12 +726,12 @@ export default function MicrofinanceLoanDisbursementReportPage() {
 
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {visibleSummaryCards.map((card) => (
-                <div key={card.key} className={`relative rounded-xl border p-3 ${card.boxClass}`}>
+                <div key={card.key} className={`relative rounded-lg border p-3 ${card.boxClass}`}>
                   <WidgetCloseGate>
                     <button
                       type="button"
                       onClick={() => void hideWidget(card.key)}
-                      className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-cyan-50 hover:text-cyan-700"
+                      className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm transition hover:bg-cyan-50 hover:text-cyan-700"
                       aria-label={`Hide ${card.label} summary card`}
                     >
                       ×
@@ -743,7 +743,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
               ))}
             </div>
             {visibleSummaryCards.length === 0 && (
-              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                 All summary widgets are hidden. Restore from dashboard with admin approval.
               </div>
             )}
@@ -751,12 +751,12 @@ export default function MicrofinanceLoanDisbursementReportPage() {
         )}
 
         {showTableSection && (
-          <div className="relative rounded-3xl border border-cyan-100 bg-white/90 p-4 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(8,145,178,0.35)]">
+          <div className="relative rounded-lg border border-cyan-100 bg-white p-4 shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}table_section`)}
-                className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-cyan-50 hover:text-cyan-700"
+                className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-600 shadow-sm transition hover:bg-cyan-50 hover:text-cyan-700"
                 aria-label="Hide table widget"
               >
                 ×
@@ -805,7 +805,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                   </button>
                 </div>
 
-                <div className="overflow-x-auto rounded-2xl border border-cyan-100">
+                <div className="overflow-x-auto rounded-lg border border-cyan-100">
                   <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                     <thead className="bg-cyan-50 text-slate-700">
                       <tr>
@@ -883,7 +883,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
         )}
 
         {!showFilterSection && !showTableSection && visibleSummaryCards.length === 0 && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All widgets on this page are hidden. Use "Restore Hidden Widgets" on dashboard to show them again.
           </div>
         )}
@@ -891,8 +891,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
 
       {widgetNotice.open && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
-          <div className="relative w-full max-w-sm rounded-2xl border border-cyan-100 bg-white p-5 shadow-xl">
+          <div className="absolute inset-0 bg-black/35" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
+          <div className="relative w-full max-w-sm rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
             <h3 className="text-base font-bold text-slate-900">{widgetNotice.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{widgetNotice.message}</p>
             <div className="mt-4 flex justify-end">

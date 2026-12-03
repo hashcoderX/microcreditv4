@@ -133,3 +133,23 @@ body {
     animation: none !important;
   }
 }
+
+/* Dashboard: gentle one-time entrance for cards (stagger with style={{ animationDelay }}). */
+.dash-fade-in {
+  animation: chart-fade-rise 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-fade-in {
+    animation: none !important;
+  }
+}
+
+/* Dashboard cards: shared credit background (light teal waves on the right, text area stays white). */
+.dash-card-bg {
+  background-color: #ffffff;
+  background-image: url('/images/credit-background-clean.svg');
+  background-size: cover;
+  background-position: right bottom;
+  background-repeat: no-repeat;
+}

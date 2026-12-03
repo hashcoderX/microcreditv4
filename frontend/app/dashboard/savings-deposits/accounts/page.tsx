@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -92,10 +93,10 @@ const ACCOUNT_ICONS: Record<SavingsAccountType, typeof PiggyBank> = {
 };
 
 const ACCOUNT_ACCENT: Record<SavingsAccountType, string> = {
-  savings: 'from-amber-500 to-orange-500',
-  current: 'from-sky-500 to-cyan-500',
-  fixed_deposit: 'from-violet-500 to-purple-500',
-  investment: 'from-emerald-500 to-teal-500',
+  savings: 'bg-amber-500',
+  current: 'bg-sky-500',
+  fixed_deposit: 'bg-violet-500',
+  investment: 'bg-emerald-500',
 };
 
 const inputClass =
@@ -833,23 +834,21 @@ export default function SavingsOpenAccountPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50/80 to-yellow-50 p-4 sm:p-6">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
       <div className="max-w-none mx-auto space-y-5">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
+        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white p-3 shadow-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
+                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-cyan-700">
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
+                <h1 className="max-w-[220px] truncate text-base font-bold text-slate-900 sm:max-w-none sm:text-xl">
                   <CompanyNameText />
                 </h1>
               </div>
@@ -882,7 +881,7 @@ export default function SavingsOpenAccountPage() {
                 </span>
               </button>
 
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
+              <div className="hidden items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left sm:flex">
                 <div className="leading-tight">
                   <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
                   <p className="truncate text-[11px] text-slate-500">{roleName}</p>
@@ -892,7 +891,7 @@ export default function SavingsOpenAccountPage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
+                className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
               >
                 Logout
               </button>
@@ -912,21 +911,21 @@ export default function SavingsOpenAccountPage() {
         ) : null}
         {/* Hero */}
         {showHeroWidget ? (
-        <div className="rounded-3xl border border-white/80 bg-white/95 shadow-xl overflow-hidden relative">
+        <div className="rounded-xl border border-white/80 bg-white shadow-md overflow-hidden relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}hero`)}
-              className="absolute right-3 top-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm hover:bg-rose-50 hover:text-rose-700"
               aria-label="Hide hero widget"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-500 px-6 py-6">
+          <div className="bg-amber-600 px-6 py-6">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="flex items-start gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20">
                   <Landmark className="h-7 w-7 text-white" />
                 </div>
                 <div>
@@ -989,7 +988,7 @@ export default function SavingsOpenAccountPage() {
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-5 items-start">
           {/* Main form */}
           {showMainFormWidget ? (
-          <div className="rounded-3xl border border-orange-100 bg-white/95 shadow-lg overflow-hidden relative">
+          <div className="rounded-xl border border-orange-100 bg-white shadow-lg overflow-hidden relative">
             <WidgetCloseGate>
               <button
                 type="button"
@@ -1001,7 +1000,7 @@ export default function SavingsOpenAccountPage() {
               </button>
             </WidgetCloseGate>
             {/* Stepper */}
-            <div className="flex border-b border-orange-100 bg-gradient-to-r from-orange-50/80 to-amber-50/50">
+            <div className="flex border-b border-orange-100 bg-orange-50/80">
               {STEPS.map((step) => {
                 const done = activeStep > step.id;
                 const current = activeStep === step.id;
@@ -1016,7 +1015,7 @@ export default function SavingsOpenAccountPage() {
                     }}
                     className={`flex-1 px-3 py-4 text-center transition border-b-2 ${
                       current
-                        ? 'border-orange-500 bg-white/60'
+                        ? 'border-orange-500 bg-white'
                         : done
                           ? 'border-transparent text-orange-700'
                           : 'border-transparent text-slate-400'
@@ -1108,7 +1107,7 @@ export default function SavingsOpenAccountPage() {
                   </div>
 
                   {resolvedCustomer && (
-                    <div className="rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 flex items-start justify-between gap-3">
+                    <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-4 flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
                         <div className="h-11 w-11 rounded-xl bg-emerald-500 flex items-center justify-center text-white font-bold text-sm">
                           {(resolvedCustomer.first_name?.[0] || 'C').toUpperCase()}
@@ -1190,7 +1189,7 @@ export default function SavingsOpenAccountPage() {
                             }`}
                           >
                             <div
-                              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${ACCOUNT_ACCENT[type.value]} text-white shadow-sm`}
+                              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl r ${ACCOUNT_ACCENT[type.value]} text-white shadow-sm`}
                             >
                               <Icon className="h-5 w-5" />
                             </div>
@@ -1366,7 +1365,7 @@ export default function SavingsOpenAccountPage() {
                       type="button"
                       disabled={openingAccount}
                       onClick={openAccount}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-orange-200/50 hover:from-amber-700 hover:to-orange-700 disabled:opacity-60 transition"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-6 py-3 text-sm font-bold text-white shadow-lg hover:bg-amber-700 disabled:opacity-60 transition"
                     >
                       <PiggyBank className="h-5 w-5" />
                       {openingAccount ? 'Opening account…' : 'Open account now'}
@@ -1391,7 +1390,7 @@ export default function SavingsOpenAccountPage() {
                 ×
               </button>
             </WidgetCloseGate>
-            <div className="rounded-3xl border border-orange-100 bg-white/95 p-5 shadow-lg">
+            <div className="rounded-xl border border-orange-100 bg-white p-5 shadow-lg">
               <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Live summary</h3>
               <div className="mt-4 space-y-3">
                 <div className="rounded-xl bg-slate-50 p-3">
@@ -1408,7 +1407,7 @@ export default function SavingsOpenAccountPage() {
                   <p className="text-sm font-semibold text-slate-900 mt-1">{selectedAccountMeta?.label || '—'}</p>
                   <p className="text-xs text-slate-600 mt-0.5">{formatInterestTypeLabel(interestType)}</p>
                 </div>
-                <div className="rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 border border-orange-100 p-3">
+                <div className="rounded-xl bg-orange-50 border border-orange-100 p-3">
                   <p className="text-[10px] font-bold uppercase text-orange-700">Opening deposit</p>
                   <p className="text-xl font-extrabold text-orange-900 mt-1 tabular-nums">LKR {amount(openingDeposit)}</p>
                   <p className="text-xs text-slate-600 mt-1">@ {interestRate}% p.a.</p>
@@ -1459,7 +1458,7 @@ export default function SavingsOpenAccountPage() {
 
         {/* Accounts list */}
         {showAccountsListWidget ? (
-        <div className="rounded-3xl border border-orange-100 bg-white/95 shadow-lg overflow-hidden relative">
+        <div className="rounded-xl border border-orange-100 bg-white shadow-lg overflow-hidden relative">
           <WidgetCloseGate>
             <button
               type="button"
@@ -1470,7 +1469,7 @@ export default function SavingsOpenAccountPage() {
               ×
             </button>
           </WidgetCloseGate>
-          <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-orange-100 bg-gradient-to-r from-orange-50/80 to-transparent">
+          <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-orange-100 bg-orange-50/80">
             <div className="flex items-center gap-2">
               <CircleDollarSign className="h-5 w-5 text-orange-700" />
               <h2 className="text-lg font-bold text-slate-900">Accounts</h2>
@@ -1661,7 +1660,7 @@ export default function SavingsOpenAccountPage() {
             onClick={() => setDetailsRow(null)}
           >
             <div
-              className="w-full max-w-xl rounded-3xl border border-orange-100 bg-white shadow-2xl"
+              className="w-full max-w-xl rounded-xl border border-orange-100 bg-white shadow-2xl"
               onClick={(event) => event.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-orange-100 px-5 py-4">

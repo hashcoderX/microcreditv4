@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import { InlineSkeleton } from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl, resolveStorageAssetUrl } from '@/lib/api';
@@ -1830,93 +1832,43 @@ export default function MicrofinanceCustomersPage() {
 
   if (!token || loading || loadingWidgets) {
     return (
-      <div className="min-h-screen bg-[radial-gradient(circle_at_15%_20%,rgba(56,189,248,0.25),transparent_36%),radial-gradient(circle_at_85%_0%,rgba(251,191,36,0.22),transparent_34%),linear-gradient(145deg,#ecfeff_0%,#eff6ff_42%,#fff7ed_100%)] flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="h-14 w-14 animate-spin rounded-full border-4 border-amber-200 border-t-amber-500"></div>
       </div>
     );
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_10%_15%,rgba(34,211,238,0.22),transparent_36%),radial-gradient(circle_at_88%_12%,rgba(251,191,36,0.22),transparent_34%),radial-gradient(circle_at_70%_90%,rgba(45,212,191,0.14),transparent_34%),linear-gradient(155deg,#ecfeff_0%,#f0f9ff_45%,#fff7ed_100%)] p-4 sm:p-6">
-      <div className="pointer-events-none absolute inset-0 opacity-60">
-        <div className="absolute -left-10 top-16 h-56 w-56 rounded-full bg-cyan-300/40 blur-3xl"></div>
-        <div className="absolute right-0 top-8 h-72 w-72 rounded-full bg-amber-300/35 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-teal-300/30 blur-3xl"></div>
-      </div>
+    <div className="relative min-h-screen overflow-hidden bg-slate-50 p-4 sm:p-6">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                  <span className="text-sm font-bold text-white">DOF</span>
-                </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
+        <ModuleTopBar
+          title="Customers"
+          onBack={() => router.push('/dashboard/microfinance')}
+          backLabel="Back to Microfinance"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/microfinance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Microfinance
-              </button>
-
-              <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <Bell className="h-4 w-4 text-amber-700" />
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                <div className="leading-tight">
-                  <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
-
-        <div className="rounded-3xl border border-white/60 bg-white/75 p-5 shadow-[0_28px_70px_-36px_rgba(2,132,199,0.45)] backdrop-blur-xl sm:p-6">
+        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-700">
+              <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 <Users className="h-3.5 w-3.5" />
                 Customer Portfolio
               </div>
-              <h1 className="mt-3 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Microfinance Customers</h1>
+              <h1 className="mt-3 text-slate-900 text-xl font-semibold">Microfinance Customers</h1>
               <p className="mt-1 text-sm text-slate-600">Explore customer records, complete profiles, and export branch-ready reports in one workspace.</p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={openRegisterModal}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-semibold text-white shadow-md transition hover:from-emerald-600 hover:to-teal-600"
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-600"
               >
                 <UserPlus className="h-4 w-4" />
                 Register Customer
@@ -1924,13 +1876,13 @@ export default function MicrofinanceCustomersPage() {
               <button
                 type="button"
                 onClick={() => void loadCustomers()}
-                className="rounded-xl border border-cyan-200 bg-white px-4 py-2 text-sm font-semibold text-cyan-700 shadow-sm transition hover:border-cyan-300 hover:bg-cyan-50"
+                className="rounded-lg border border-cyan-200 bg-white px-4 py-2 text-sm font-semibold text-cyan-700 shadow-sm transition hover:border-cyan-300 hover:bg-cyan-50"
               >
                 Refresh
               </button>
               <button
                 onClick={() => router.push('/dashboard/microfinance')}
-                className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-md transition hover:bg-slate-800"
+                className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-800"
               >
                 Back
               </button>
@@ -1940,13 +1892,13 @@ export default function MicrofinanceCustomersPage() {
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {visibleSummaryCards.map((card) => (
-            <div key={card.key} className={`relative overflow-hidden rounded-2xl border ${card.borderClass} bg-white/85 p-4 shadow-[0_14px_35px_-28px_rgba(15,23,42,0.6)] backdrop-blur-md`}>
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-orange-400 to-cyan-400"></div>
+            <div key={card.key} className={`relative overflow-hidden rounded-lg border ${card.borderClass} bg-white p-4 shadow-sm`}>
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-amber-400"></div>
               <WidgetCloseGate>
 <button
                 type="button"
                 onClick={() => void hideWidget(card.key)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label={`Hide ${card.label} card`}
               >
                 ×
@@ -1958,18 +1910,18 @@ export default function MicrofinanceCustomersPage() {
           ))}
         </div>
         {visibleSummaryCards.length === 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All customer summary cards are hidden. Restore from dashboard with admin approval.
           </div>
         )}
 
         {showFiltersPanel && (
-          <div className="relative grid grid-cols-1 gap-3 rounded-3xl border border-amber-100/80 bg-white/88 p-5 text-black shadow-[0_20px_50px_-34px_rgba(245,158,11,0.55)] backdrop-blur-md md:grid-cols-3 lg:grid-cols-5">
+          <div className="relative grid grid-cols-1 gap-3 rounded-lg border border-amber-100/80 bg-white p-5 text-black shadow-sm md:grid-cols-3 lg:grid-cols-5">
             <WidgetCloseGate>
 <button
               type="button"
               onClick={() => void hideWidget('mf_customers_widget_filters_panel')}
-              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide filter controls widget"
             >
               ×
@@ -1978,7 +1930,7 @@ export default function MicrofinanceCustomersPage() {
             <div className="relative lg:col-span-2">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-500" />
               <input
-                className="w-full rounded-xl border border-amber-100 bg-white px-9 py-2.5 text-sm outline-none transition focus:border-amber-300 focus:ring-4 focus:ring-amber-100"
+                className="w-full rounded-lg border border-amber-100 bg-white px-9 py-2.5 text-sm outline-none transition focus:border-amber-300 focus:ring-4 focus:ring-amber-100"
                 placeholder="Search by name, NIC, code, phone"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -1986,7 +1938,7 @@ export default function MicrofinanceCustomersPage() {
             </div>
             <div className="relative">
               <SlidersHorizontal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-600" />
-              <select className="w-full appearance-none rounded-xl border border-amber-100 bg-white px-9 py-2.5 text-sm outline-none transition focus:border-cyan-300 focus:ring-4 focus:ring-cyan-100" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <select className="w-full appearance-none rounded-lg border border-amber-100 bg-white px-9 py-2.5 text-sm outline-none transition focus:border-cyan-300 focus:ring-4 focus:ring-cyan-100" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="all">All Status</option>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
@@ -2010,18 +1962,18 @@ export default function MicrofinanceCustomersPage() {
           </div>
         )}
         {!showFiltersPanel && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             Filter controls are hidden. Restore from dashboard with admin approval.
           </div>
         )}
 
         {showExportButtons && (
-          <div className="relative flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-white/60 bg-white/65 px-4 py-3 shadow-sm backdrop-blur-sm">
+          <div className="relative flex flex-wrap items-center justify-end gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm">
             <WidgetCloseGate>
 <button
               type="button"
               onClick={() => void hideWidget('mf_customers_widget_export_buttons')}
-              className="absolute -top-3 left-0 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute -top-3 left-0 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide export buttons widget"
             >
               ×
@@ -2031,7 +1983,7 @@ export default function MicrofinanceCustomersPage() {
               type="button"
               onClick={downloadCsv}
               disabled={exportRows.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-white px-3.5 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-50 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-white px-3.5 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-50 disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
               Download CSV
@@ -2040,7 +1992,7 @@ export default function MicrofinanceCustomersPage() {
               type="button"
               onClick={downloadPdf}
               disabled={exportRows.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-2 text-sm font-semibold text-white shadow-md transition hover:from-amber-600 hover:to-orange-600 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600 disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
               Download PDF
@@ -2048,24 +2000,24 @@ export default function MicrofinanceCustomersPage() {
           </div>
         )}
         {!showExportButtons && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             Export buttons are hidden. Restore from dashboard with admin approval.
           </div>
         )}
 
         {filteredCustomers.length === 0 ? (
-          <div className="rounded-3xl border border-white/60 bg-white/80 p-10 text-center shadow-[0_20px_60px_-36px_rgba(15,23,42,0.5)]">
-            <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+          <div className="rounded-lg border border-slate-200 bg-white p-10 text-center shadow-sm">
+            <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
               <Users className="h-7 w-7" />
             </div>
             <p className="mt-4 text-base font-semibold text-slate-700">No customers found for current filters.</p>
             <p className="mt-1 text-sm text-slate-500">Try adjusting search text or status to widen results.</p>
           </div>
         ) : (
-          <div className="rounded-3xl border border-amber-100/80 bg-white/92 shadow-[0_24px_70px_-38px_rgba(30,64,175,0.4)] backdrop-blur-md">
+          <div className="rounded-lg border border-amber-100/80 bg-white shadow-sm">
             <div className="overflow-x-auto overflow-y-visible">
               <table className="min-w-full text-sm text-left text-gray-700">
-                <thead className="bg-gradient-to-r from-amber-500 via-orange-500 to-teal-500 text-white">
+                <thead className="bg-amber-500 text-white">
                   <tr>
                     <th className="px-4 py-3 font-semibold">ID</th>
                     <th className="px-4 py-3 font-semibold">Customer Name</th>
@@ -2111,12 +2063,12 @@ export default function MicrofinanceCustomersPage() {
                         <td className="px-4 py-3">
                           <span
                             className={`inline-flex px-2 py-1 rounded-full text-[11px] font-semibold ${
-                              status === 'active'
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : status === 'inactive'
-                                  ? 'bg-amber-100 text-amber-700'
-                                  : 'bg-slate-100 text-slate-700'
-                            }`}
+ status === 'active'
+ ? 'bg-emerald-100 text-emerald-700'
+ : status === 'inactive'
+ ? 'bg-amber-100 text-amber-700'
+ : 'bg-slate-100 text-slate-700'
+ }`}
                           >
                             {status}
                           </span>
@@ -2165,7 +2117,7 @@ export default function MicrofinanceCustomersPage() {
                           <button
                             type="button"
                             onClick={() => openProfileModal(customer.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:from-amber-600 hover:to-orange-600"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-600"
                           >
                             <UserRoundPen className="h-3.5 w-3.5" />
                             Complete Profile
@@ -2186,7 +2138,7 @@ export default function MicrofinanceCustomersPage() {
 <button
               type="button"
               onClick={() => void hideWidget('mf_customers_widget_pagination_controls')}
-              className="absolute left-0 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute left-0 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide pagination controls widget"
             >
               ×
@@ -2195,35 +2147,35 @@ export default function MicrofinanceCustomersPage() {
             <button
               onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
               disabled={safePage === 1}
-              className="rounded-xl border border-amber-100 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-amber-50 disabled:opacity-50"
+              className="rounded-lg border border-amber-100 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-amber-50 disabled:opacity-50"
             >
               Prev
             </button>
 
-            <span className="rounded-xl border border-amber-100 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm">
+            <span className="rounded-lg border border-amber-100 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm">
               Page {safePage} of {totalPages}
             </span>
 
             <button
               onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
               disabled={safePage === totalPages}
-              className="rounded-xl border border-amber-100 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-amber-50 disabled:opacity-50"
+              className="rounded-lg border border-amber-100 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-amber-50 disabled:opacity-50"
             >
               Next
             </button>
           </div>
         )}
         {filteredCustomers.length > 0 && !showPaginationControls && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             Pagination controls are hidden. Restore from dashboard with admin approval.
           </div>
         )}
 
         {profileModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm px-4 py-6 overflow-y-auto">
-            <div className="w-full max-w-7xl mx-auto rounded-3xl bg-white shadow-[0_28px_85px_-36px_rgba(5,150,105,0.55)] border border-emerald-200 overflow-hidden">
-              <div className="relative bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 px-6 py-5 text-white">
-                <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/20 blur-2xl"></div>
+          <div className="fixed inset-0 z-50 bg-slate-900/60 px-4 py-6 overflow-y-auto">
+            <div className="w-full max-w-7xl mx-auto rounded-lg bg-white shadow-sm border border-emerald-200 overflow-hidden">
+              <div className="relative bg-emerald-500 px-6 py-5 text-white">
+                
                 <div className="absolute left-16 -bottom-10 h-24 w-24 rounded-full bg-white/10 blur-xl"></div>
                 <div className="relative flex items-start justify-between gap-3">
                   <div>
@@ -2241,51 +2193,51 @@ export default function MicrofinanceCustomersPage() {
                 </div>
               </div>
 
-              <div className="p-5 md:p-6 max-h-[72vh] overflow-y-auto bg-gradient-to-b from-emerald-50/30 to-white">
+              <div className="p-5 md:p-6 max-h-[72vh] overflow-y-auto bg-emerald-50/30">
 
               {profileLoading ? (
                 <div className="py-12 flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-amber-600"></div>
+                  <InlineSkeleton />
                 </div>
               ) : (
                 <>
                   {profileError && (
-                    <div className="mt-1 mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                    <div className="mt-1 mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                       {profileError}
                     </div>
                   )}
 
                   <div className="space-y-4 text-black">
-                    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/30 p-4">
+                    <div className="rounded-lg border border-emerald-100 bg-emerald-50/30 p-4">
                       <h4 className="text-sm font-bold uppercase tracking-wide text-emerald-700">Basic Information</h4>
                       <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">First Name</label>
-                          <input className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.first_name} onChange={(e) => setProfileForm((p) => ({ ...p, first_name: e.target.value }))} />
+                          <input className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.first_name} onChange={(e) => setProfileForm((p) => ({ ...p, first_name: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Last Name</label>
-                          <input className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.last_name} onChange={(e) => setProfileForm((p) => ({ ...p, last_name: e.target.value }))} />
+                          <input className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.last_name} onChange={(e) => setProfileForm((p) => ({ ...p, last_name: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Customer Phone</label>
-                          <input className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.phone} onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))} />
+                          <input className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.phone} onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">NIC / Passport</label>
-                          <input className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.nic_passport} onChange={(e) => setProfileForm((p) => ({ ...p, nic_passport: e.target.value }))} />
+                          <input className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.nic_passport} onChange={(e) => setProfileForm((p) => ({ ...p, nic_passport: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Email</label>
-                          <input className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.email} onChange={(e) => setProfileForm((p) => ({ ...p, email: e.target.value }))} />
+                          <input className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.email} onChange={(e) => setProfileForm((p) => ({ ...p, email: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Date of Birth</label>
-                          <input type="date" className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.date_of_birth} onChange={(e) => setProfileForm((p) => ({ ...p, date_of_birth: e.target.value }))} />
+                          <input type="date" className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.date_of_birth} onChange={(e) => setProfileForm((p) => ({ ...p, date_of_birth: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Gender</label>
-                          <select className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.gender} onChange={(e) => setProfileForm((p) => ({ ...p, gender: e.target.value }))}>
+                          <select className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.gender} onChange={(e) => setProfileForm((p) => ({ ...p, gender: e.target.value }))}>
                             <option value="male">Male</option>
                             <option value="female">Female</option>
                             <option value="other">Other</option>
@@ -2293,7 +2245,7 @@ export default function MicrofinanceCustomersPage() {
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Marital Status</label>
-                          <select className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.marital_status} onChange={(e) => setProfileForm((p) => ({ ...p, marital_status: e.target.value }))}>
+                          <select className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.marital_status} onChange={(e) => setProfileForm((p) => ({ ...p, marital_status: e.target.value }))}>
                             <option value="">Select</option>
                             <option value="single">Single</option>
                             <option value="married">Married</option>
@@ -2303,11 +2255,11 @@ export default function MicrofinanceCustomersPage() {
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Nationality</label>
-                          <input className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.nationality} onChange={(e) => setProfileForm((p) => ({ ...p, nationality: e.target.value }))} />
+                          <input className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.nationality} onChange={(e) => setProfileForm((p) => ({ ...p, nationality: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Status</label>
-                          <select className="mt-1 w-full px-3 py-2 rounded-xl border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.status} onChange={(e) => setProfileForm((p) => ({ ...p, status: e.target.value }))}>
+                          <select className="mt-1 w-full px-3 py-2 rounded-lg border border-emerald-100 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200" value={profileForm.status} onChange={(e) => setProfileForm((p) => ({ ...p, status: e.target.value }))}>
                             <option value="active">Active</option>
                             <option value="inactive">Inactive</option>
                             <option value="blacklisted">Blacklisted</option>
@@ -2316,26 +2268,26 @@ export default function MicrofinanceCustomersPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <h4 className="text-sm font-bold uppercase tracking-wide text-cyan-700">Address Information</h4>
                       <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="md:col-span-2">
                           <label className="text-xs font-semibold uppercase text-slate-600">Permanent Address</label>
-                          <textarea className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-cyan-50/30 focus:outline-none focus:ring-2 focus:ring-cyan-200" rows={2} value={profileForm.permanent_address} onChange={(e) => setProfileForm((p) => ({ ...p, permanent_address: e.target.value }))}></textarea>
+                          <textarea className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-cyan-50/30 focus:outline-none focus:ring-2 focus:ring-cyan-200" rows={2} value={profileForm.permanent_address} onChange={(e) => setProfileForm((p) => ({ ...p, permanent_address: e.target.value }))}></textarea>
                         </div>
                         <div className="md:col-span-2">
                           <label className="text-xs font-semibold uppercase text-slate-600">Current Address</label>
-                          <textarea className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-cyan-50/30 focus:outline-none focus:ring-2 focus:ring-cyan-200" rows={2} value={profileForm.current_address} onChange={(e) => setProfileForm((p) => ({ ...p, current_address: e.target.value }))}></textarea>
+                          <textarea className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-cyan-50/30 focus:outline-none focus:ring-2 focus:ring-cyan-200" rows={2} value={profileForm.current_address} onChange={(e) => setProfileForm((p) => ({ ...p, current_address: e.target.value }))}></textarea>
                         </div>
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-indigo-100 bg-white p-4">
+                    <div className="rounded-lg border border-indigo-100 bg-white p-4">
                       <h4 className="text-sm font-bold uppercase tracking-wide text-indigo-700">Employment & Finance</h4>
                       <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Employment Type</label>
-                          <select className="mt-1 w-full px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.employment_type} onChange={(e) => setProfileForm((p) => ({ ...p, employment_type: e.target.value }))}>
+                          <select className="mt-1 w-full px-3 py-2 rounded-lg border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.employment_type} onChange={(e) => setProfileForm((p) => ({ ...p, employment_type: e.target.value }))}>
                             <option value="">Select</option>
                             {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
                               <option key={option} value={option}>{option}</option>
@@ -2344,29 +2296,29 @@ export default function MicrofinanceCustomersPage() {
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Employer Name</label>
-                          <input className="mt-1 w-full px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.employer_name} onChange={(e) => setProfileForm((p) => ({ ...p, employer_name: e.target.value }))} />
+                          <input className="mt-1 w-full px-3 py-2 rounded-lg border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.employer_name} onChange={(e) => setProfileForm((p) => ({ ...p, employer_name: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Job Title</label>
-                          <input className="mt-1 w-full px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.job_title} onChange={(e) => setProfileForm((p) => ({ ...p, job_title: e.target.value }))} />
+                          <input className="mt-1 w-full px-3 py-2 rounded-lg border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.job_title} onChange={(e) => setProfileForm((p) => ({ ...p, job_title: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Monthly Income</label>
-                          <input type="number" min="0" step="0.01" className="mt-1 w-full px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.monthly_income} onChange={(e) => setProfileForm((p) => ({ ...p, monthly_income: e.target.value }))} />
+                          <input type="number" min="0" step="0.01" className="mt-1 w-full px-3 py-2 rounded-lg border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.monthly_income} onChange={(e) => setProfileForm((p) => ({ ...p, monthly_income: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Other Income Sources</label>
-                          <input className="mt-1 w-full px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.other_income_sources} onChange={(e) => setProfileForm((p) => ({ ...p, other_income_sources: e.target.value }))} />
+                          <input className="mt-1 w-full px-3 py-2 rounded-lg border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.other_income_sources} onChange={(e) => setProfileForm((p) => ({ ...p, other_income_sources: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Monthly Loan Obligations</label>
-                          <input type="number" min="0" step="0.01" className="mt-1 w-full px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.monthly_loan_obligations} onChange={(e) => setProfileForm((p) => ({ ...p, monthly_loan_obligations: e.target.value }))} />
+                          <input type="number" min="0" step="0.01" className="mt-1 w-full px-3 py-2 rounded-lg border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.monthly_loan_obligations} onChange={(e) => setProfileForm((p) => ({ ...p, monthly_loan_obligations: e.target.value }))} />
                         </div>
                         <div>
                           <label className="text-xs font-semibold uppercase text-slate-600">Credit Score</label>
-                          <input type="number" min="0" step="1" className="mt-1 w-full px-3 py-2 rounded-xl border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.credit_score} onChange={(e) => setProfileForm((p) => ({ ...p, credit_score: e.target.value }))} />
+                          <input type="number" min="0" step="1" className="mt-1 w-full px-3 py-2 rounded-lg border border-indigo-100 bg-indigo-50/30 focus:outline-none focus:ring-2 focus:ring-indigo-200" value={profileForm.credit_score} onChange={(e) => setProfileForm((p) => ({ ...p, credit_score: e.target.value }))} />
                         </div>
-                        <div className="md:col-span-2 flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/30 px-3 py-2">
+                        <div className="md:col-span-2 flex items-center gap-3 rounded-lg border border-indigo-100 bg-indigo-50/30 px-3 py-2">
                           <input
                             id="existing_loans"
                             type="checkbox"
@@ -2380,11 +2332,11 @@ export default function MicrofinanceCustomersPage() {
                     </div>
                   </div>
 
-                  <div className="sticky bottom-0 mt-5 bg-white/95 backdrop-blur-sm border-t border-emerald-100 pt-4 flex justify-end gap-2">
+                  <div className="sticky bottom-0 mt-5 bg-white border-t border-emerald-100 pt-4 flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={closeProfileModal}
-                      className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200"
+                      className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200"
                     >
                       Cancel
                     </button>
@@ -2392,7 +2344,7 @@ export default function MicrofinanceCustomersPage() {
                       type="button"
                       onClick={handleProfileSave}
                       disabled={profileSaving || profileLoading}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-60 shadow-lg shadow-emerald-300/40"
+                      className="px-5 py-2 rounded-lg bg-emerald-500 text-white text-sm font-semibold disabled:opacity-60 shadow-sm"
                     >
                       {profileSaving ? 'Saving...' : 'Save Profile'}
                     </button>
@@ -2405,10 +2357,10 @@ export default function MicrofinanceCustomersPage() {
         )}
 
         {registerModalOpen && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 px-4 py-6 backdrop-blur-sm">
-            <div className="mx-auto w-full max-w-7xl overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-[0_28px_85px_-36px_rgba(5,150,105,0.55)]">
-              <div className="relative bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 px-6 py-5 text-white">
-                <div className="absolute -right-12 -top-8 h-28 w-28 rounded-full bg-white/20 blur-2xl"></div>
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 px-4 py-6">
+            <div className="mx-auto w-full max-w-7xl overflow-hidden rounded-lg border border-emerald-200 bg-white shadow-sm">
+              <div className="relative bg-emerald-500 px-6 py-5 text-white">
+                
                 <div className="relative flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] uppercase tracking-[0.18em] text-white/85">Customer Onboarding</p>
@@ -2429,18 +2381,18 @@ export default function MicrofinanceCustomersPage() {
                 </div>
               </div>
 
-              <div className="space-y-4 bg-gradient-to-b from-emerald-50/30 to-white p-5 text-black md:p-6">
-                <div className="grid grid-cols-1 gap-2 rounded-2xl border border-emerald-100 bg-white p-2 md:grid-cols-4">
+              <div className="space-y-4 bg-emerald-50/30 p-5 text-black md:p-6">
+                <div className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-100 bg-white p-2 md:grid-cols-4">
                   {REGISTER_STEPS.map((step) => (
                     <button
                       key={step.id}
                       type="button"
                       onClick={() => setRegisterStep(step.id)}
-                      className={`rounded-xl px-3 py-2 text-left transition ${
-                        registerStep === step.id
-                          ? 'bg-emerald-500 text-white shadow'
-                          : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                      }`}
+                      className={`rounded-lg px-3 py-2 text-left transition ${
+ registerStep === step.id
+ ? 'bg-emerald-500 text-white shadow'
+ : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+ }`}
                     >
                       <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Step {step.id}</p>
                       <p className="text-sm font-semibold">{step.title}</p>
@@ -2450,7 +2402,7 @@ export default function MicrofinanceCustomersPage() {
                 </div>
 
                 {registerError && (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
                     {registerError}
                   </div>
                 )}
@@ -2460,22 +2412,22 @@ export default function MicrofinanceCustomersPage() {
                     <div className="md:col-span-2">
                       <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Customer No</label>
                       <div className="mt-1 flex items-center gap-2">
-                        <input className="w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.customer_code} onChange={(e) => setRegisterForm((prev) => ({ ...prev, customer_code: e.target.value }))} placeholder="Auto or manual" />
+                        <input className="w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.customer_code} onChange={(e) => setRegisterForm((prev) => ({ ...prev, customer_code: e.target.value }))} placeholder="Auto or manual" />
                         <button type="button" onClick={generateCustomerCode} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">Generate</button>
                       </div>
                     </div>
 
-                    <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Full Name with Initials *</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.full_name_with_initials} onChange={(e) => setRegisterForm((prev) => ({ ...prev, full_name_with_initials: e.target.value }))} placeholder="K.A. Perera" /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Mobile *</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.phone} onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Second Mobile Number</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.phone_secondary} onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone_secondary: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Office Phone</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.office_phone} onChange={(e) => setRegisterForm((prev) => ({ ...prev, office_phone: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">WhatsApp Number</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.whatsapp_number} onChange={(e) => setRegisterForm((prev) => ({ ...prev, whatsapp_number: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Email</label><input type="email" className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.email} onChange={(e) => setRegisterForm((prev) => ({ ...prev, email: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Emergency Contact</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.emergency_contact} onChange={(e) => setRegisterForm((prev) => ({ ...prev, emergency_contact: e.target.value }))} /></div>
+                    <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Full Name with Initials *</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.full_name_with_initials} onChange={(e) => setRegisterForm((prev) => ({ ...prev, full_name_with_initials: e.target.value }))} placeholder="K.A. Perera" /></div>
+                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Mobile *</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.phone} onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone: e.target.value }))} /></div>
+                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Second Mobile Number</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.phone_secondary} onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone_secondary: e.target.value }))} /></div>
+                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Office Phone</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.office_phone} onChange={(e) => setRegisterForm((prev) => ({ ...prev, office_phone: e.target.value }))} /></div>
+                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">WhatsApp Number</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.whatsapp_number} onChange={(e) => setRegisterForm((prev) => ({ ...prev, whatsapp_number: e.target.value }))} /></div>
+                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Email</label><input type="email" className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.email} onChange={(e) => setRegisterForm((prev) => ({ ...prev, email: e.target.value }))} /></div>
+                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Emergency Contact</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.emergency_contact} onChange={(e) => setRegisterForm((prev) => ({ ...prev, emergency_contact: e.target.value }))} /></div>
                     <div>
                       <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Preferred Communication Method</label>
                       <select
-                        className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200"
+                        className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200"
                         value={registerForm.preferred_communication_method}
                         onChange={(e) => setRegisterForm((prev) => ({ ...prev, preferred_communication_method: e.target.value }))}
                       >
@@ -2486,13 +2438,13 @@ export default function MicrofinanceCustomersPage() {
                         <option value="Email">Email</option>
                       </select>
                     </div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Date of Birth *</label><input type="date" className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.date_of_birth} onChange={(e) => setRegisterForm((prev) => ({ ...prev, date_of_birth: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Gender</label><select className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.gender} onChange={(e) => setRegisterForm((prev) => ({ ...prev, gender: e.target.value }))}><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Marital Status</label><select className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.marital_status} onChange={(e) => setRegisterForm((prev) => ({ ...prev, marital_status: e.target.value }))}><option value="">Select</option><option value="single">Single</option><option value="married">Married</option><option value="divorced">Divorced</option><option value="widowed">Widowed</option></select></div>
+                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Date of Birth *</label><input type="date" className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.date_of_birth} onChange={(e) => setRegisterForm((prev) => ({ ...prev, date_of_birth: e.target.value }))} /></div>
+                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Gender</label><select className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.gender} onChange={(e) => setRegisterForm((prev) => ({ ...prev, gender: e.target.value }))}><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
+                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Marital Status</label><select className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.marital_status} onChange={(e) => setRegisterForm((prev) => ({ ...prev, marital_status: e.target.value }))}><option value="">Select</option><option value="single">Single</option><option value="married">Married</option><option value="divorced">Divorced</option><option value="widowed">Widowed</option></select></div>
                     <div>
                       <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Nationality</label>
                       <select
-                        className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200"
+                        className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200"
                         value={registerForm.nationality}
                         onChange={(e) => setRegisterForm((prev) => ({ ...prev, nationality: e.target.value }))}
                       >
@@ -2505,29 +2457,29 @@ export default function MicrofinanceCustomersPage() {
                       </select>
                     </div>
 
-                    <div className="md:col-span-2 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4">
+                    <div className="md:col-span-2 rounded-lg border border-emerald-100 bg-emerald-50/40 p-4">
                       <h4 className="text-sm font-bold uppercase tracking-wide text-emerald-700">Identity</h4>
                       <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">National ID *</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.nic_passport} onChange={(e) => handleRegisterNicChange(e.target.value)} onBlur={handleRegisterNicBlur} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">National ID *</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.nic_passport} onChange={(e) => handleRegisterNicChange(e.target.value)} onBlur={handleRegisterNicBlur} /></div>
                         {registerForm.old_nic && (
                           <div>
                             <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Old NIC (Preview)</label>
                             <input
-                              className="mt-1 w-full rounded-xl border border-emerald-100 bg-emerald-50/50 px-3 py-2.5 text-sm text-slate-700"
+                              className="mt-1 w-full rounded-lg border border-emerald-100 bg-emerald-50/50 px-3 py-2.5 text-sm text-slate-700"
                               value={registerForm.old_nic}
                               readOnly
                             />
                           </div>
                         )}
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Passport</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.passport_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, passport_no: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Driving License</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.driving_license_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, driving_license_no: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Tax Identification Number</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.tax_identification_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, tax_identification_no: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Passport</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.passport_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, passport_no: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Driving License</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.driving_license_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, driving_license_no: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Tax Identification Number</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.tax_identification_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, tax_identification_no: e.target.value }))} /></div>
                         <div>
                           <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Customer Photograph</label>
                           <input
                             type="file"
                             accept="image/*"
-                            className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700"
+                            className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700"
                             onChange={(e) => setRegisterPhotoFile(e.target.files?.[0] || null)}
                           />
                           {registerPhotoFile && (
@@ -2549,7 +2501,7 @@ export default function MicrofinanceCustomersPage() {
                           <input
                             type="file"
                             accept="image/*,.pdf"
-                            className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700"
+                            className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700"
                             onChange={(e) => updateRegisterDocument('Signature', e.target.files?.[0] || null)}
                           />
                           {registerDocuments.Signature && (
@@ -2569,7 +2521,7 @@ export default function MicrofinanceCustomersPage() {
                             renderExistingDocumentChip(document, 'signature')
                           )}
                         </div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Biometric (Future)</label><input className="mt-1 w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.biometric_reference} onChange={(e) => setRegisterForm((prev) => ({ ...prev, biometric_reference: e.target.value }))} placeholder="Reserved / reference" /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Biometric (Future)</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.biometric_reference} onChange={(e) => setRegisterForm((prev) => ({ ...prev, biometric_reference: e.target.value }))} placeholder="Reserved / reference" /></div>
                       </div>
                     </div>
                   </div>
@@ -2577,38 +2529,38 @@ export default function MicrofinanceCustomersPage() {
 
                 {registerStep === 2 && (
                   <div className="space-y-4">
-                    <div className="rounded-2xl border border-cyan-100 bg-cyan-50/30 p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/30 p-4">
                       <h4 className="text-sm font-bold uppercase tracking-wide text-cyan-700">Residence</h4>
                       <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Permanent Address *</label><textarea rows={2} className="mt-1 w-full rounded-xl border border-cyan-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-200" value={registerForm.permanent_address} onChange={(e) => setRegisterForm((prev) => ({ ...prev, permanent_address: e.target.value }))}></textarea></div>
-                        <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Current Address</label><textarea rows={2} className="mt-1 w-full rounded-xl border border-cyan-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-200" value={registerForm.current_address} onChange={(e) => setRegisterForm((prev) => ({ ...prev, current_address: e.target.value }))}></textarea></div>
+                        <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Permanent Address *</label><textarea rows={2} className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-200" value={registerForm.permanent_address} onChange={(e) => setRegisterForm((prev) => ({ ...prev, permanent_address: e.target.value }))}></textarea></div>
+                        <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Current Address</label><textarea rows={2} className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-200" value={registerForm.current_address} onChange={(e) => setRegisterForm((prev) => ({ ...prev, current_address: e.target.value }))}></textarea></div>
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/30 p-4">
+                    <div className="rounded-lg border border-indigo-100 bg-indigo-50/30 p-4">
                       <h4 className="text-sm font-bold uppercase tracking-wide text-indigo-700">Employment</h4>
                       <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Employer</label><input className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.employer_name} onChange={(e) => setRegisterForm((prev) => ({ ...prev, employer_name: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Employment Type</label><select className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.employment_type} onChange={(e) => setRegisterForm((prev) => ({ ...prev, employment_type: e.target.value }))}><option value="">Select</option>{EMPLOYMENT_TYPE_OPTIONS.map((option) => (<option key={option} value={option}>{option}</option>))}</select></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Designation</label><input className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.designation} onChange={(e) => setRegisterForm((prev) => ({ ...prev, designation: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Industry</label><select className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.industry} onChange={(e) => setRegisterForm((prev) => ({ ...prev, industry: e.target.value }))}><option value="">Select industry</option>{INDUSTRY_GROUPS.map((group) => (<optgroup key={group.category} label={group.category}>{group.items.map((item) => (<option key={`${group.category}-${item}`} value={item}>{item}</option>))}</optgroup>))}</select></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Years of Service</label><input type="number" min="0" step="1" className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.years_of_service} onChange={(e) => setRegisterForm((prev) => ({ ...prev, years_of_service: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Monthly Salary</label><input type="number" min="0" step="0.01" className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.monthly_salary} onChange={(e) => setRegisterForm((prev) => ({ ...prev, monthly_salary: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Other Income</label><input className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.other_income} onChange={(e) => setRegisterForm((prev) => ({ ...prev, other_income: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Salary Bank</label><input className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.salary_bank} onChange={(e) => setRegisterForm((prev) => ({ ...prev, salary_bank: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Salary Date</label><input type="date" className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.salary_date} onChange={(e) => setRegisterForm((prev) => ({ ...prev, salary_date: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Employer</label><input className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.employer_name} onChange={(e) => setRegisterForm((prev) => ({ ...prev, employer_name: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Employment Type</label><select className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.employment_type} onChange={(e) => setRegisterForm((prev) => ({ ...prev, employment_type: e.target.value }))}><option value="">Select</option>{EMPLOYMENT_TYPE_OPTIONS.map((option) => (<option key={option} value={option}>{option}</option>))}</select></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Designation</label><input className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.designation} onChange={(e) => setRegisterForm((prev) => ({ ...prev, designation: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Industry</label><select className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.industry} onChange={(e) => setRegisterForm((prev) => ({ ...prev, industry: e.target.value }))}><option value="">Select industry</option>{INDUSTRY_GROUPS.map((group) => (<optgroup key={group.category} label={group.category}>{group.items.map((item) => (<option key={`${group.category}-${item}`} value={item}>{item}</option>))}</optgroup>))}</select></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Years of Service</label><input type="number" min="0" step="1" className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.years_of_service} onChange={(e) => setRegisterForm((prev) => ({ ...prev, years_of_service: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Monthly Salary</label><input type="number" min="0" step="0.01" className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.monthly_salary} onChange={(e) => setRegisterForm((prev) => ({ ...prev, monthly_salary: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Other Income</label><input className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.other_income} onChange={(e) => setRegisterForm((prev) => ({ ...prev, other_income: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Salary Bank</label><input className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.salary_bank} onChange={(e) => setRegisterForm((prev) => ({ ...prev, salary_bank: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Salary Date</label><input type="date" className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.salary_date} onChange={(e) => setRegisterForm((prev) => ({ ...prev, salary_date: e.target.value }))} /></div>
                         <div className="md:col-span-2">
                           <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Paysheets (Multiple)</label>
                           <input
                             type="file"
                             multiple
                             accept=".pdf,image/*"
-                            className="mt-1 w-full rounded-xl border border-indigo-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700"
+                            className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700"
                             onChange={(e) => setRegisterPaysheetFiles(Array.from(e.target.files || []))}
                           />
                           <p className="mt-1 text-xs text-slate-500">Upload 3, 6, or any required number of paysheets.</p>
                           {registerPaysheetFiles.length > 0 && (
-                            <div className="mt-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-2 text-xs text-indigo-700">
+                            <div className="mt-2 rounded-lg border border-indigo-100 bg-indigo-50/40 p-2 text-xs text-indigo-700">
                               <p className="font-semibold">Selected files: {registerPaysheetFiles.length}</p>
                               <div className="mt-1 flex flex-wrap gap-2">
                                 {registerPaysheetFiles.map((file, index) => (
@@ -2634,25 +2586,25 @@ export default function MicrofinanceCustomersPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-amber-100 bg-amber-50/30 p-4">
+                    <div className="rounded-lg border border-amber-100 bg-amber-50/30 p-4">
                       <h4 className="text-sm font-bold uppercase tracking-wide text-amber-700">Business Information</h4>
                       <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Name</label><input className="mt-1 w-full rounded-xl border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_name} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_name: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Registration No.</label><input className="mt-1 w-full rounded-xl border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_registration_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_registration_no: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Type</label><select className="mt-1 w-full rounded-xl border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_type} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_type: e.target.value }))}><option value="">Select business type</option>{BUSINESS_TYPE_OPTIONS.map((option) => (<option key={option} value={option}>{option}</option>))}</select></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Years in Business</label><input type="number" min="0" step="1" className="mt-1 w-full rounded-xl border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.years_in_business} onChange={(e) => setRegisterForm((prev) => ({ ...prev, years_in_business: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Name</label><input className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_name} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_name: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Registration No.</label><input className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_registration_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_registration_no: e.target.value }))} /></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Type</label><select className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_type} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_type: e.target.value }))}><option value="">Select business type</option>{BUSINESS_TYPE_OPTIONS.map((option) => (<option key={option} value={option}>{option}</option>))}</select></div>
+                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Years in Business</label><input type="number" min="0" step="1" className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.years_in_business} onChange={(e) => setRegisterForm((prev) => ({ ...prev, years_in_business: e.target.value }))} /></div>
                         <div className="md:col-span-2">
                           <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Related Documents (Multiple)</label>
                           <input
                             type="file"
                             multiple
                             accept=".pdf,image/*,.doc,.docx"
-                            className="mt-1 w-full rounded-xl border border-amber-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-amber-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-amber-700"
+                            className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-amber-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-amber-700"
                             onChange={(e) => setRegisterBusinessDocumentFiles(Array.from(e.target.files || []))}
                           />
                           <p className="mt-1 text-xs text-slate-500">Upload all required business documents together.</p>
                           {registerBusinessDocumentFiles.length > 0 && (
-                            <div className="mt-2 rounded-xl border border-amber-100 bg-amber-50/40 p-2 text-xs text-amber-700">
+                            <div className="mt-2 rounded-lg border border-amber-100 bg-amber-50/40 p-2 text-xs text-amber-700">
                               <p className="font-semibold">Selected files: {registerBusinessDocumentFiles.length}</p>
                               <div className="mt-1 flex flex-wrap gap-2">
                                 {registerBusinessDocumentFiles.map((file, index) => (
@@ -2677,7 +2629,7 @@ export default function MicrofinanceCustomersPage() {
                             renderExistingDocumentChip(document, 'business')
                           )}
                         </div>
-                        <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Address</label><textarea rows={2} className="mt-1 w-full rounded-xl border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_address} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_address: e.target.value }))}></textarea></div>
+                        <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Address</label><textarea rows={2} className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_address} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_address: e.target.value }))}></textarea></div>
                       </div>
                     </div>
                   </div>
@@ -2687,7 +2639,7 @@ export default function MicrofinanceCustomersPage() {
                   <button
                     type="button"
                     onClick={closeRegisterModal}
-                    className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+                    className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
                   >
                     Cancel
                   </button>
@@ -2695,7 +2647,7 @@ export default function MicrofinanceCustomersPage() {
                     <button
                       type="button"
                       onClick={goPreviousRegisterStep}
-                      className="rounded-xl border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+                      className="rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
                     >
                       Previous
                     </button>
@@ -2704,7 +2656,7 @@ export default function MicrofinanceCustomersPage() {
                     <button
                       type="button"
                       onClick={goNextRegisterStep}
-                      className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-emerald-300/40"
+                      className="rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-sm"
                     >
                       Next Step
                     </button>
@@ -2713,7 +2665,7 @@ export default function MicrofinanceCustomersPage() {
                       type="button"
                       onClick={handleRegisterCustomer}
                       disabled={registerSaving}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-emerald-300/40 disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-60"
                     >
                       <UserPlus className="h-4 w-4" />
                       {registerSaving
@@ -2732,7 +2684,7 @@ export default function MicrofinanceCustomersPage() {
         )}
 
         {hoveredScoreDetails && (
-          <div className="pointer-events-none fixed right-6 top-24 z-[220] w-80 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-2xl">
+          <div className="pointer-events-none fixed right-6 top-24 z-[220] w-80 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-xl">
             <p className="font-semibold text-slate-900">{hoveredScoreDetails.title}</p>
             {hoveredScoreDetails.missing.length === 0 ? (
               <p className="mt-1 text-emerald-700">All required items are complete.</p>
@@ -2752,10 +2704,10 @@ export default function MicrofinanceCustomersPage() {
         {documentPreview.open && (
           <div className="fixed inset-0 z-[240] flex items-center justify-center p-4">
             <div
-              className="absolute inset-0 bg-black/45 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/45"
               onClick={closeDocumentPreview}
             />
-            <div className="relative w-full max-w-4xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+            <div className="relative w-full max-w-4xl rounded-lg border border-slate-200 bg-white p-4 shadow-xl">
               <div className="mb-3 flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <p className="truncate text-sm font-semibold text-slate-900">{documentPreview.title}</p>
                 <button
@@ -2768,7 +2720,7 @@ export default function MicrofinanceCustomersPage() {
                 </button>
               </div>
 
-              <div className="h-[70vh] overflow-auto rounded-xl border border-slate-100 bg-slate-50 p-2">
+              <div className="h-[70vh] overflow-auto rounded-lg border border-slate-100 bg-slate-50 p-2">
                 {documentPreview.kind === 'image' ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={documentPreview.url} alt={documentPreview.title} className="mx-auto max-h-full w-auto rounded-lg" />
@@ -2799,10 +2751,10 @@ export default function MicrofinanceCustomersPage() {
         {widgetNotice.open && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
             <div
-              className="absolute inset-0 bg-black/35 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/35"
               onClick={() => setWidgetNotice({ open: false, title: '', message: '' })}
             />
-            <div className="relative w-full max-w-sm rounded-2xl border border-amber-100 bg-white p-5 shadow-xl">
+            <div className="relative w-full max-w-sm rounded-lg border border-amber-100 bg-white p-5 shadow-sm">
               <h3 className="text-base font-bold text-slate-900">{widgetNotice.title}</h3>
               <p className="mt-2 text-sm text-slate-600">{widgetNotice.message}</p>
               <div className="mt-4 flex justify-end">

@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -305,7 +306,7 @@ export default function AccountingExpensesPage() {
       label: 'Total Expenses',
       value: formatMoney(totalAmount, currency),
       icon: Wallet,
-      accent: 'from-rose-500 to-red-600',
+      accent: 'bg-rose-500',
       valueClass: 'text-rose-700',
     },
     {
@@ -313,7 +314,7 @@ export default function AccountingExpensesPage() {
       label: 'Records',
       value: String(expenses.length),
       icon: Building2,
-      accent: 'from-violet-500 to-purple-600',
+      accent: 'bg-violet-500',
       valueClass: 'text-black',
     },
     {
@@ -321,7 +322,7 @@ export default function AccountingExpensesPage() {
       label: 'Period',
       value: `${formatDate(fromDate)} – ${formatDate(toDate)}`,
       icon: Wallet,
-      accent: 'from-cyan-500 to-blue-600',
+      accent: 'bg-cyan-500',
       valueClass: 'text-black text-xs',
     },
   ];
@@ -424,18 +425,13 @@ export default function AccountingExpensesPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-violet-300 blur-3xl" />
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-purple-300 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
         {widgetNotice ? (
@@ -451,7 +447,7 @@ export default function AccountingExpensesPage() {
         ) : null}
 
         {showHeroWidget ? (
-        <div className="relative rounded-3xl border border-violet-100 bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 p-6 text-white shadow-lg">
+        <div className="relative rounded-xl border border-violet-100 bg-violet-700 p-6 text-white shadow-lg">
           <WidgetCloseGate>
             <button
               type="button"
@@ -520,7 +516,7 @@ export default function AccountingExpensesPage() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}notice`)}
-                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-current/20 bg-white/70 text-current hover:bg-white"
+                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-current/20 bg-white text-current hover:bg-white"
                 aria-label="Hide expenses notice widget"
               >
                 ×
@@ -550,7 +546,7 @@ export default function AccountingExpensesPage() {
                 {visibleStatCards.map((item) => {
                   const Icon = item.icon;
                   return (
-                    <div key={item.key} className="relative rounded-2xl border border-violet-100 bg-white/90 p-3.5 shadow-sm">
+                    <div key={item.key} className="relative rounded-2xl border border-violet-100 bg-white p-3.5 shadow-sm">
                       <WidgetCloseGate>
                         <button
                           type="button"
@@ -566,7 +562,7 @@ export default function AccountingExpensesPage() {
                           <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{item.label}</p>
                           <p className={`mt-1 text-sm font-bold truncate tabular-nums leading-snug ${item.valueClass}`}>{item.value}</p>
                         </div>
-                        <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${item.accent} text-white`}>
+                        <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg r ${item.accent} text-white`}>
                           <Icon className="h-3.5 w-3.5" />
                         </div>
                       </div>
@@ -583,7 +579,7 @@ export default function AccountingExpensesPage() {
         ) : null}
 
         {showFiltersWidget ? (
-        <div className="relative rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm space-y-4">
+        <div className="relative rounded-xl border border-violet-100 bg-white p-5 shadow-sm space-y-4">
           <WidgetCloseGate>
             <button
               type="button"
@@ -648,7 +644,7 @@ export default function AccountingExpensesPage() {
             <button
               type="button"
               onClick={() => fetchExpenses()}
-              className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2 text-xs font-bold text-white hover:opacity-95"
+              className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:opacity-95"
             >
               Apply Filters
             </button>
@@ -671,7 +667,7 @@ export default function AccountingExpensesPage() {
         ) : null}
 
         {showRecordsWidget ? (
-        <div className="relative rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm">
+        <div className="relative rounded-xl border border-violet-100 bg-white p-5 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
@@ -694,7 +690,7 @@ export default function AccountingExpensesPage() {
 
           {loading ? (
             <div className="py-12 flex justify-center">
-              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-violet-600" />
+              <InlineSkeleton />
             </div>
           ) : !selectedCompanyId ? (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-8 text-center">
@@ -839,14 +835,14 @@ export default function AccountingExpensesPage() {
 
       {showAddModal ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/55 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/55"
           onClick={closeAddModal}
         >
           <div
-            className="w-full max-w-2xl max-h-[94vh] overflow-y-auto rounded-3xl bg-white shadow-2xl"
+            className="w-full max-w-2xl max-h-[94vh] overflow-y-auto rounded-xl bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 px-5 py-4 rounded-t-3xl">
+            <div className="bg-violet-700 px-5 py-4 rounded-t-3xl">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-violet-100">New record</p>
@@ -963,7 +959,7 @@ export default function AccountingExpensesPage() {
                 <button
                   type="submit"
                   disabled={saving || !selectedCompanyId}
-                  className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-5 py-2.5 text-sm font-bold text-white hover:opacity-95 disabled:opacity-60"
+                  className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white hover:opacity-95 disabled:opacity-60"
                 >
                   {saving ? 'Saving…' : 'Save Expense'}
                 </button>

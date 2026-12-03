@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -599,14 +600,12 @@ export default function PaymentReceivePage() {
 
   if (!token || loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-100">
+    <div className="min-h-screen bg-slate-50">
       <div className="mx-auto max-w-none px-4 py-6 sm:px-6 lg:px-8 space-y-6">
         {widgetNotice ? (
           <section className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
@@ -621,7 +620,7 @@ export default function PaymentReceivePage() {
         ) : null}
 
         {showHeaderWidget ? (
-        <section className="relative rounded-3xl border border-amber-100 bg-white/90 p-6 shadow-sm">
+        <section className="relative rounded-xl border border-amber-100 bg-white p-6 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
@@ -708,7 +707,7 @@ export default function PaymentReceivePage() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}notice`)}
-                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-current/20 bg-white/70 text-current hover:bg-white"
+                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-current/20 bg-white text-current hover:bg-white"
                 aria-label="Hide notice widget"
               >
                 ×
@@ -719,7 +718,7 @@ export default function PaymentReceivePage() {
         ) : null}
 
         {showPendingDepositsWidget ? (
-        <section className="relative rounded-3xl border border-emerald-100 bg-white/90 p-5 shadow-sm">
+        <section className="relative rounded-xl border border-emerald-100 bg-white p-5 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
@@ -793,7 +792,7 @@ export default function PaymentReceivePage() {
         ) : null}
 
         {showPendingHandoversWidget ? (
-        <section className="relative rounded-3xl border border-orange-100 bg-white/90 p-5 shadow-sm">
+        <section className="relative rounded-xl border border-orange-100 bg-white p-5 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
@@ -877,7 +876,7 @@ export default function PaymentReceivePage() {
         ) : null}
 
         {showAcceptedWidget ? (
-        <section className="relative rounded-3xl border border-sky-100 bg-white/90 p-5 shadow-sm">
+        <section className="relative rounded-xl border border-sky-100 bg-white p-5 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
@@ -969,7 +968,7 @@ export default function PaymentReceivePage() {
         ) : null}
 
         {showTransferredWidget ? (
-        <section className="relative rounded-3xl border border-indigo-100 bg-white/90 p-5 shadow-sm">
+        <section className="relative rounded-xl border border-indigo-100 bg-white p-5 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
@@ -1022,7 +1021,7 @@ export default function PaymentReceivePage() {
         ) : null}
 
         {showBranchFundTransferWidget ? (
-        <section className="relative rounded-3xl border border-indigo-100 bg-white/90 p-5 shadow-sm">
+        <section className="relative rounded-xl border border-indigo-100 bg-white p-5 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"

@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 
 const inputClass =
-  'w-full rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200/70';
+  'w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200/70';
 
 type ViewMode = 'table' | 'cards';
 
@@ -414,14 +414,14 @@ function MortgageProfitReportContent() {
   const hasRows = useMemo(() => rows.length > 0, [rows]);
 
   const kpiCards = [
-    { key: 'kpi_total_profit', icon: Sparkles, label: 'Total Profit', value: formatAmount(summary.total_profit), tone: 'text-violet-700', bg: 'from-violet-500/10 to-purple-500/5' },
-    { key: 'kpi_profit_share', icon: TrendingUp, label: 'Profit Share', value: `${summary.profit_share_of_collections.toFixed(1)}%`, tone: 'text-fuchsia-700', bg: 'from-fuchsia-500/10 to-pink-500/5' },
-    { key: 'kpi_avg_profit', icon: HandCoins, label: 'Avg Profit / Payment', value: formatAmount(summary.average_profit_per_collection), tone: 'text-amber-700', bg: 'from-amber-500/10 to-orange-500/5' },
-    { key: 'kpi_collections', icon: Banknote, label: 'Collections', value: summary.total_collections, tone: 'text-slate-700', bg: 'from-slate-500/10 to-gray-500/5' },
-    { key: 'kpi_total_collected', icon: Wallet, label: 'Total Collected', value: formatAmount(summary.total_amount), tone: 'text-emerald-700', bg: 'from-emerald-500/10 to-green-500/5' },
-    { key: 'kpi_interest', icon: BarChart3, label: 'Interest', value: formatAmount(summary.total_interest), tone: 'text-indigo-700', bg: 'from-indigo-500/10 to-violet-500/5' },
-    { key: 'kpi_principal', icon: PieChart, label: 'Principal', value: formatAmount(summary.total_principal), tone: 'text-cyan-700', bg: 'from-cyan-500/10 to-blue-500/5' },
-    { key: 'kpi_unique_mortgages', icon: Banknote, label: 'Unique Mortgages', value: summary.unique_mortgages, tone: 'text-teal-700', bg: 'from-teal-500/10 to-cyan-500/5' },
+    { key: 'kpi_total_profit', icon: Sparkles, label: 'Total Profit', value: formatAmount(summary.total_profit), tone: 'text-violet-700', bg: 'bg-violet-500/10' },
+    { key: 'kpi_profit_share', icon: TrendingUp, label: 'Profit Share', value: `${summary.profit_share_of_collections.toFixed(1)}%`, tone: 'text-fuchsia-700', bg: 'bg-fuchsia-500/10' },
+    { key: 'kpi_avg_profit', icon: HandCoins, label: 'Avg Profit / Payment', value: formatAmount(summary.average_profit_per_collection), tone: 'text-amber-700', bg: 'bg-amber-500/10' },
+    { key: 'kpi_collections', icon: Banknote, label: 'Collections', value: summary.total_collections, tone: 'text-slate-700', bg: 'bg-slate-500/10' },
+    { key: 'kpi_total_collected', icon: Wallet, label: 'Total Collected', value: formatAmount(summary.total_amount), tone: 'text-emerald-700', bg: 'bg-emerald-500/10' },
+    { key: 'kpi_interest', icon: BarChart3, label: 'Interest', value: formatAmount(summary.total_interest), tone: 'text-indigo-700', bg: 'bg-indigo-500/10' },
+    { key: 'kpi_principal', icon: PieChart, label: 'Principal', value: formatAmount(summary.total_principal), tone: 'text-cyan-700', bg: 'bg-cyan-500/10' },
+    { key: 'kpi_unique_mortgages', icon: Banknote, label: 'Unique Mortgages', value: summary.unique_mortgages, tone: 'text-teal-700', bg: 'bg-teal-500/10' },
   ];
   const visibleKpiCards = kpiCards.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}${item.key}`));
 
@@ -465,7 +465,7 @@ function MortgageProfitReportContent() {
     showTransactionsWidget;
 
   const pageFallback = (
-    <div className="flex min-h-screen items-center justify-center bg-[#1a1028]">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <div className="flex flex-col items-center gap-4">
         <div className="h-14 w-14 animate-spin rounded-full border-2 border-violet-400/30 border-t-violet-400" />
         <p className="text-sm font-medium text-violet-100/80">Loading profit report...</p>
@@ -479,42 +479,29 @@ function MortgageProfitReportContent() {
 
   return (
     <ClientMountGate fallback={pageFallback}>
-      <div className="relative min-h-screen overflow-hidden bg-[#f8f5fc]">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-24 top-0 h-96 w-96 rounded-full bg-violet-400/20 blur-3xl" />
-          <div className="absolute right-0 top-16 h-[28rem] w-[28rem] rounded-full bg-fuchsia-500/12 blur-3xl" />
-          <div className="absolute bottom-0 left-1/4 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl" />
-          <div
-            className="absolute inset-0 opacity-[0.3]"
-            style={{
-              backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(109,40,217,0.1) 1px, transparent 0)',
-              backgroundSize: '26px 26px',
-            }}
-          />
-        </div>
+      <div className="relative min-h-screen overflow-hidden bg-slate-50">
 
         <div className="relative z-10 mx-auto max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8">
           {widgetNotice ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
               {widgetNotice}
             </div>
           ) : null}
 
           {!showAnyWidget ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
               All widgets are hidden. Use Restore Hidden Widgets from the dashboard to bring them back.
             </div>
           ) : null}
 
           {showHeroWidget ? (
-          <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#1a1028] via-[#3b1d6e] to-[#5b21b6] text-white shadow-[0_30px_80px_-24px_rgba(109,40,217,0.8)]">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(192,132,252,0.25),transparent_42%)]" />
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-900 shadow-sm">
             <div className="relative p-6 md:p-8">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}hero`)}
-                  className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-white/85 text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide profit report hero widget"
                 >
                   ×
@@ -522,18 +509,17 @@ function MortgageProfitReportContent() {
               </WidgetCloseGate>
               <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                 <div className="max-w-2xl">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-violet-300/30 bg-violet-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-violet-100">
-                    <Sparkles className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                     Profit Analytics
                   </span>
-                  <h1 className="mt-4 text-3xl font-black tracking-tight md:text-4xl">Mortgage Profit Report</h1>
-                  <p className="mt-2 text-sm leading-relaxed text-violet-50/90 md:text-base">
+                  <h1 className="mt-4 text-xl font-semibold">Mortgage Profit Report</h1>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-500 md:text-base">
                     Interest income and profit realization from mortgage collections, with breakdowns by method, month, and product type.
                   </p>
-                  <div className="mt-4 flex flex-wrap gap-2 text-xs text-violet-100/90">
-                    <span className="rounded-lg bg-white/10 px-2.5 py-1">Reports</span>
-                    <span className="text-violet-200/50">/</span>
-                    <span className="rounded-lg bg-violet-400/20 px-2.5 py-1 font-semibold text-white">Profit</span>
+                  <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-500">
+                    <span className="rounded-lg bg-white px-2.5 py-1">Reports</span>
+                    <span className="text-slate-500">/</span>
+                    <span className="rounded-lg bg-slate-50 px-2.5 py-1 font-semibold text-slate-900">Profit</span>
                   </div>
                 </div>
 
@@ -542,7 +528,7 @@ function MortgageProfitReportContent() {
                     type="button"
                     onClick={exportCurrentPageCsv}
                     disabled={!hasRows}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:opacity-50"
                   >
                     <FileSpreadsheet className="h-4 w-4" />
                     Export CSV
@@ -550,7 +536,7 @@ function MortgageProfitReportContent() {
                   <button
                     type="button"
                     onClick={() => router.push('/dashboard/mortgages/reports')}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Report Hub
@@ -559,7 +545,7 @@ function MortgageProfitReportContent() {
                     type="button"
                     onClick={() => token && fetchReport()}
                     disabled={loading}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-400 to-fuchsia-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-violet-500/30 transition hover:brightness-110 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-lg bg-violet-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm transition hover:opacity-90 disabled:opacity-60"
                   >
                     <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                     Refresh
@@ -575,13 +561,13 @@ function MortgageProfitReportContent() {
             {visibleKpiCards.map((item) => (
               <div
                 key={item.label}
-                className={`relative overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-br ${item.bg} p-4 shadow-sm backdrop-blur transition hover:-translate-y-0.5`}
+                className={`relative overflow-hidden rounded-lg border border-slate-200 r ${item.bg} p-4 shadow-sm transition hover:-translate-y-0.5`}
               >
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}${item.key}`)}
-                    className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white/85 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${item.label} widget`}
                   >
                     ×
@@ -592,14 +578,14 @@ function MortgageProfitReportContent() {
                     <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{item.label}</p>
                     <p className={`mt-2 text-xl font-black ${item.tone}`}>{item.value}</p>
                   </div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 shadow-sm">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white shadow-sm">
                     <item.icon className="h-5 w-5 text-slate-600" />
                   </div>
                 </div>
               </div>
             ))}
             {visibleKpiCards.length === 0 ? (
-              <div className="sm:col-span-2 xl:col-span-4 2xl:col-span-8 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+              <div className="sm:col-span-2 xl:col-span-4 2xl:col-span-8 rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
                 All KPI widgets are hidden.
               </div>
             ) : null}
@@ -612,13 +598,13 @@ function MortgageProfitReportContent() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}breakdowns`)}
-                className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide profit breakdown widgets"
               >
                 ×
               </button>
             </WidgetCloseGate>
-            <div className="rounded-2xl border border-white/90 bg-white/95 p-4 shadow-sm">
+            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-2">
                 <PieChart className="h-5 w-5 text-violet-700" />
                 <p className="font-bold text-slate-900">Profit by Payment Method</p>
@@ -637,7 +623,7 @@ function MortgageProfitReportContent() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-white/90 bg-white/95 p-4 shadow-sm">
+            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-fuchsia-700" />
                 <p className="font-bold text-slate-900">Profit by Month</p>
@@ -656,7 +642,7 @@ function MortgageProfitReportContent() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-white/90 bg-white/95 p-4 shadow-sm">
+            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-amber-700" />
                 <p className="font-bold text-slate-900">Profit by Mortgage Type</p>
@@ -678,12 +664,12 @@ function MortgageProfitReportContent() {
           ) : null}
 
           {showFiltersWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_22px_55px_-34px_rgba(109,40,217,0.45)] backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}filters`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide profit report filters widget"
               >
                 ×
@@ -775,13 +761,13 @@ function MortgageProfitReportContent() {
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
-                  <button type="button" onClick={resetFilters} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                  <button type="button" onClick={resetFilters} className="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     Reset
                   </button>
                   <button
                     type="button"
                     onClick={applyFilters}
-                    className="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md hover:from-violet-700 hover:to-fuchsia-700"
+                    className="rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-violet-700"
                   >
                     Apply Filters
                   </button>
@@ -792,12 +778,12 @@ function MortgageProfitReportContent() {
           ) : null}
 
           {showTransactionsWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_24px_60px_-34px_rgba(109,40,217,0.5)] backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}transactions`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide profit transactions widget"
               >
                 ×
@@ -805,18 +791,18 @@ function MortgageProfitReportContent() {
             </WidgetCloseGate>
             <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Profit Transactions</h2>
+                <h2 className="text-lg font-semibold text-slate-900">Profit Transactions</h2>
                 <p className="text-sm text-slate-500">
                   {pagination.total} record{pagination.total === 1 ? '' : 's'} • Page {pagination.current_page} of {pagination.last_page}
                 </p>
               </div>
-              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
                 <button
                   type="button"
                   onClick={() => setViewMode('cards')}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'cards' ? 'bg-white text-violet-800 shadow-sm' : 'text-slate-600'
-                  }`}
+ viewMode === 'cards' ? 'bg-white text-violet-800 shadow-sm' : 'text-slate-600'
+ }`}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" />
                   Cards
@@ -825,8 +811,8 @@ function MortgageProfitReportContent() {
                   type="button"
                   onClick={() => setViewMode('table')}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'table' ? 'bg-white text-violet-800 shadow-sm' : 'text-slate-600'
-                  }`}
+ viewMode === 'table' ? 'bg-white text-violet-800 shadow-sm' : 'text-slate-600'
+ }`}
                 >
                   <List className="h-3.5 w-3.5" />
                   Table
@@ -842,7 +828,7 @@ function MortgageProfitReportContent() {
                 </div>
               ) : rows.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-50 text-violet-700">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
                     <Sparkles className="h-8 w-8" />
                   </div>
                   <h3 className="mt-4 text-lg font-bold text-slate-900">No profit records found</h3>
@@ -855,9 +841,9 @@ function MortgageProfitReportContent() {
                     return (
                       <article
                         key={row.id}
-                        className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white to-violet-50/40 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-lg"
+                        className="relative overflow-hidden rounded-lg border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200"
                       >
-                        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500 to-fuchsia-500" />
+                        <div className="absolute inset-x-0 top-0 h-1 bg-violet-500" />
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Payment #{row.id}</p>
@@ -867,7 +853,7 @@ function MortgageProfitReportContent() {
                           </div>
                           <Badge label={capitalizeMethod(row.payment_method)} variant="info" />
                         </div>
-                        <div className="mt-3 rounded-xl border border-slate-100 bg-white/90 p-3">
+                        <div className="mt-3 rounded-lg border border-slate-100 bg-white p-3">
                           <p className="font-semibold text-black">{customerName || '—'}</p>
                           <p className="text-xs text-slate-600">
                             Mortgage #{row.mortgage_id} • {row.mortgage?.mortgage_type || '—'} • {row.mortgage?.customer?.customer_code || '—'}
@@ -900,7 +886,7 @@ function MortgageProfitReportContent() {
                   })}
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-violet-100">
+                <div className="overflow-x-auto rounded-lg border border-violet-100">
                   {visibleProfitTableColumns.length > 0 ? (
                     <table className="min-w-[1100px] w-full text-sm">
                       <thead>
@@ -952,7 +938,7 @@ function MortgageProfitReportContent() {
                       type="button"
                       disabled={pagination.current_page <= 1}
                       onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
                     >
                       <ChevronLeft className="h-4 w-4" />
                       Prev
@@ -961,7 +947,7 @@ function MortgageProfitReportContent() {
                       type="button"
                       disabled={pagination.current_page >= pagination.last_page}
                       onClick={() => setPage((prev) => Math.min(pagination.last_page, prev + 1))}
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
                     >
                       Next
                       <ChevronRight className="h-4 w-4" />
@@ -980,7 +966,7 @@ function MortgageProfitReportContent() {
 
 export default function MortgageProfitReportPage() {
   const pageFallback = (
-    <div className="flex min-h-screen items-center justify-center bg-[#1a1028]">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <div className="h-12 w-12 animate-spin rounded-full border-2 border-violet-400/30 border-t-violet-400" />
     </div>
   );

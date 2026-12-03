@@ -393,31 +393,31 @@ function BranchCollectionReportContent() {
         label: "Branches",
         value: summary?.branch_count ?? 0,
         icon: Building2,
-        color: "from-orange-500 to-amber-600",
+        color: "bg-orange-500",
       },
       {
         label: "Period collected",
         value: formatAmount(summary?.period_collected),
         icon: Wallet,
-        color: "from-emerald-500 to-teal-600",
+        color: "bg-emerald-500",
       },
       {
         label: "Transactions",
         value: summary?.total_transactions ?? 0,
         icon: HandCoins,
-        color: "from-cyan-500 to-blue-600",
+        color: "bg-cyan-500",
       },
       {
         label: "Total pending",
         value: formatAmount(summary?.total_pending),
         icon: TrendingDown,
-        color: "from-violet-500 to-purple-600",
+        color: "bg-violet-500",
       },
       {
         label: "Total arrears",
         value: formatAmount(summary?.total_arrears),
         icon: TrendingDown,
-        color: "from-rose-500 to-red-600",
+        color: "bg-rose-500",
       },
     ],
     [summary]
@@ -425,17 +425,17 @@ function BranchCollectionReportContent() {
 
   if (!token) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 via-amber-50 to-rose-50">
+      <div className="min-h-screen flex items-center justify-center bg-orange-50">
         <div className="animate-spin h-12 w-12 border-b-2 border-orange-600 rounded-full" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-amber-50/40 to-rose-50 p-4 sm:p-6">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
       <div className="max-w-none mx-auto space-y-6">
-        <div className="rounded-3xl border border-white/80 bg-white/90 shadow-xl overflow-hidden">
-          <div className="bg-gradient-to-r from-orange-600 via-amber-600 to-rose-600 px-6 py-6">
+        <div className="rounded-xl border border-white/80 bg-white shadow-md overflow-hidden">
+          <div className="bg-orange-600 px-6 py-6">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="flex items-start gap-4">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20">
@@ -561,7 +561,7 @@ function BranchCollectionReportContent() {
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{card.label}</p>
                     <div
-                      className={`hidden sm:flex h-8 w-8 rounded-lg bg-gradient-to-br ${card.color} items-center justify-center`}
+                      className={`hidden sm:flex h-8 w-8 rounded-lg r ${card.color} items-center justify-center`}
                     >
                       <Icon className="h-4 w-4 text-white" />
                     </div>

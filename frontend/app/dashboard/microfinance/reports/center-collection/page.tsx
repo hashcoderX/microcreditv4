@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
@@ -416,78 +417,41 @@ export default function CenterCollectionReportPage() {
   const roleName = String(authUser?.designation?.name || authUser?.roles?.[0]?.name || 'Staff').trim();
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_10%_15%,rgba(14,165,233,0.24),transparent_36%),radial-gradient(circle_at_88%_12%,rgba(16,185,129,0.18),transparent_34%),radial-gradient(circle_at_70%_90%,rgba(59,130,246,0.14),transparent_34%),linear-gradient(155deg,#ecfeff_0%,#eff6ff_45%,#f0fdfa_100%)] p-4 sm:p-6">
-      <div className="pointer-events-none absolute inset-0 opacity-60">
-        <div className="absolute -left-10 top-16 h-56 w-56 rounded-full bg-cyan-300/40 blur-3xl"></div>
-        <div className="absolute right-0 top-8 h-72 w-72 rounded-full bg-sky-300/35 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-emerald-300/30 blur-3xl"></div>
-      </div>
+    <div className="relative min-h-screen overflow-hidden bg-slate-50 p-4 sm:p-6">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-cyan-500 to-blue-500">
-                <span className="text-sm font-bold text-white">DOF</span>
-              </div>
-              <h1 className="max-w-[220px] truncate bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                <CompanyNameText />
-              </h1>
-            </div>
+        <ModuleTopBar
+          title="Center collection report"
+          onBack={() => router.push('/dashboard/microfinance')}
+          backLabel="Back to Microfinance"
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/microfinance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Microfinance
-              </button>
-
-              <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                <span>System Online</span>
-              </div>
-
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                <div className="leading-tight">
-                  <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-cyan-600 hover:to-blue-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
-
-        <div className="rounded-3xl border border-white/60 bg-white/80 p-5 shadow-[0_28px_70px_-36px_rgba(2,132,199,0.45)] backdrop-blur-xl sm:p-6">
+        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-700">
+              <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Reports Desk
               </div>
-              <h1 className="text-2xl font-bold text-slate-900">Center Collection Report</h1>
+              <h1 className="text-slate-900 text-xl font-semibold">Center Collection Report</h1>
               <p className="text-sm text-slate-600">Collection details filtered by center, field officer, and date window.</p>
             </div>
             <button
               onClick={() => router.back()}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
             >
               Back
             </button>
           </div>
 
-          <div className="mt-5 h-1.5 w-44 rounded-full bg-gradient-to-r from-cyan-500 via-sky-500 to-emerald-500"></div>
+          <div className="mt-5 h-1.5 w-44 rounded-full bg-cyan-500"></div>
         </div>
 
-        <div className="rounded-3xl border border-cyan-100 bg-white/90 p-5 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] backdrop-blur-xl">
+        <div className="rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
             <div>
               <label className="mb-1 block text-sm font-medium text-black">Center</label>
@@ -579,7 +543,7 @@ export default function CenterCollectionReportPage() {
         </div>
 
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className="rounded-3xl border border-cyan-100 bg-white/90 p-5 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] backdrop-blur-xl">
+          <div className="rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
             <h3 className="text-sm font-bold text-slate-900">Collection Mix Preview</h3>
             <p className="mt-1 text-xs text-slate-500">Capital, interest, and penalty contribution based on active filters.</p>
             <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -601,7 +565,7 @@ export default function CenterCollectionReportPage() {
             </div>
           </div>
 
-          <div className="rounded-3xl border border-cyan-100 bg-white/90 p-5 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] backdrop-blur-xl">
+          <div className="rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
             <h3 className="text-sm font-bold text-slate-900">Loan Type Distribution Preview</h3>
             <p className="mt-1 text-xs text-slate-500">Collected amount split by loan type from current result set.</p>
             <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -628,7 +592,7 @@ export default function CenterCollectionReportPage() {
           </div>
         </div>
 
-        <div className="rounded-3xl border border-cyan-100 bg-white/90 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] backdrop-blur-xl">
+        <div className="rounded-lg border border-cyan-100 bg-white shadow-sm">
           <div className="border-b border-slate-200 px-5 py-3">
             <h2 className="text-lg font-semibold text-slate-900">Center Collection Details</h2>
             {!loading && (
@@ -753,8 +717,8 @@ function Th({ children, align = 'left' }: ThProps) {
   return (
     <th
       className={`whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-600 ${
-        align === 'right' ? 'text-right' : 'text-left'
-      }`}
+ align === 'right' ? 'text-right' : 'text-left'
+ }`}
     >
       {children}
     </th>
@@ -769,7 +733,7 @@ type SummaryCardProps = {
 
 function SummaryCard({ label, value, accent = 'text-slate-900' }: SummaryCardProps) {
   return (
-    <div className="rounded-2xl border border-cyan-100 bg-gradient-to-br from-white via-cyan-50/60 to-sky-50/70 p-4 shadow-sm">
+    <div className="rounded-lg border border-cyan-100 bg-white p-4 shadow-sm">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
       <p className={`mt-2 text-xl font-bold ${accent}`}>{value}</p>
     </div>

@@ -1,17 +1,32 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
+import {
+  BarChart3,
+  Banknote,
+  Briefcase,
+  Building2,
+  CalendarCheck,
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+  UserPlus,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 
 export default function HRM() {
   const [token, setToken] = useState('');
   const widgetPrefix = 'hrm_dashboard_widget_';
   const [activeEmployees, setActiveEmployees] = useState(0);
-  const [attendanceRate, setAttendanceRate] = useState(0);
   const [departmentsCount, setDepartmentsCount] = useState(0);
   const [designationsCount, setDesignationsCount] = useState(0);
   const [totalEmployees, setTotalEmployees] = useState(0);
@@ -143,26 +158,16 @@ export default function HRM() {
                                  (designationsResponse.data.data ? designationsResponse.data.data.length : 0);
       setDesignationsCount(designationsCount);
 
-      // Fetch today's attendance
-      const today = new Date().toISOString().split('T')[0];
+      // Fetch today's attendance (business date in Sri Lanka, not UTC)
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
       const attendanceResponse = await axios.get(`${apiBase}/hr/attendance`, {
         headers: { Authorization: `Bearer ${token}` },
         params: { date: today, per_page: 1000 }
       });
-      
+
       const attendanceData = attendanceResponse.data.data || attendanceResponse.data;
       const todayAttendanceCount = Array.isArray(attendanceData) ? attendanceData.length : 0;
       setTodayAttendance(todayAttendanceCount);
-      
-      // Calculate attendance rate
-      if (Array.isArray(attendanceData) && attendanceData.length > 0) {
-        const presentCount = attendanceData.filter((record: any) => record.status === 'present').length;
-        const totalRecords = attendanceData.length;
-        const rate = totalRecords > 0 ? Math.round((presentCount / totalRecords) * 100) : 0;
-        setAttendanceRate(rate);
-      } else {
-        setAttendanceRate(0);
-      }
 
       // Fetch pending leaves
       const leavesResponse = await axios.get(`${apiBase}/hr/leaves`, {
@@ -194,7 +199,6 @@ export default function HRM() {
       console.error('Error fetching dashboard data:', error);
       // Set default values if API fails
       setActiveEmployees(0);
-      setAttendanceRate(0);
       setDepartmentsCount(0);
       setDesignationsCount(0);
       setTotalEmployees(0);
@@ -208,76 +212,82 @@ export default function HRM() {
     }
   };
 
-  const hrmModules = [
+  type HrmModule = {
+    key: string;
+    name: string;
+    icon: LucideIcon;
+    path: string;
+    description: string;
+    count: number | null;
+    countLabel: string;
+    highlight?: boolean;
+  };
+
+  const hrmModules: HrmModule[] = [
     {
       key: 'module_employees',
       name: 'Employees',
-      icon: '👥',
+      icon: Users,
       path: '/dashboard/hrm/employees',
-      description: 'Manage employee records',
-      color: 'from-blue-500 to-cyan-500',
-      bgColor: 'from-blue-50 to-cyan-50',
-      getStats: () => loading ? '...' : `${totalEmployees} Employees`,
+      description: 'Staff records and profiles',
+      count: activeEmployees,
+      countLabel: `active of ${totalEmployees}`,
     },
     {
       key: 'module_departments',
       name: 'Departments',
-      icon: '🏢',
+      icon: Building2,
       path: '/dashboard/hrm/departments',
-      description: 'Manage company departments',
-      color: 'from-green-500 to-emerald-500',
-      bgColor: 'from-green-50 to-emerald-50',
-      getStats: () => loading ? '...' : `${departmentsCount} Departments`,
+      description: 'Company departments',
+      count: departmentsCount,
+      countLabel: 'departments',
     },
     {
       key: 'module_designations',
       name: 'Designations',
-      icon: '👔',
+      icon: Briefcase,
       path: '/dashboard/hrm/designations',
-      description: 'Manage job positions',
-      color: 'from-purple-500 to-indigo-500',
-      bgColor: 'from-purple-50 to-indigo-50',
-      getStats: () => loading ? '...' : `${designationsCount} Positions`,
+      description: 'Job positions',
+      count: designationsCount,
+      countLabel: 'positions',
     },
     {
       key: 'module_attendance',
       name: 'Attendance',
-      icon: '📅',
+      icon: CalendarCheck,
       path: '/dashboard/hrm/attendance',
-      description: 'Track employee attendance',
-      color: 'from-orange-500 to-red-500',
-      bgColor: 'from-orange-50 to-red-50',
-      getStats: () => loading ? '...' : `${todayAttendance} Marked Today`,
+      description: 'Daily check-in records',
+      count: todayAttendance,
+      countLabel: 'marked today',
     },
     {
       key: 'module_leaves',
       name: 'Leaves',
-      icon: '🏖️',
+      icon: CalendarClock,
       path: '/dashboard/hrm/leaves',
-      description: 'Manage leave requests',
-      color: 'from-teal-500 to-green-500',
-      bgColor: 'from-teal-50 to-green-50',
-      getStats: () => loading ? '...' : `${pendingLeaves} Pending Requests`,
+      description: 'Leave requests and approvals',
+      count: pendingLeaves,
+      countLabel: 'waiting for approval',
+      highlight: pendingLeaves > 0,
     },
     {
       key: 'module_roles',
       name: 'Roles & Privileges',
-      icon: '🔐',
+      icon: ShieldCheck,
       path: '/dashboard/hrm/roles',
-      description: 'Manage user roles and permissions',
-      color: 'from-indigo-500 to-purple-500',
-      bgColor: 'from-indigo-50 to-purple-50',
-      getStats: () => loading ? '...' : 'Access Control',
+      description: 'User roles and permissions',
+      count: null,
+      countLabel: 'Access control',
     },
     {
       key: 'module_payroll',
       name: 'Payroll',
-      icon: '💰',
+      icon: Wallet,
       path: '/dashboard/hrm/payroll',
-      description: 'Process payroll and salaries',
-      color: 'from-yellow-500 to-orange-500',
-      bgColor: 'from-yellow-50 to-orange-50',
-      getStats: () => loading ? '...' : `${pendingPayrolls} Pending`,
+      description: 'Salaries and payslips',
+      count: pendingPayrolls,
+      countLabel: 'pending',
+      highlight: pendingPayrolls > 0,
     },
   ];
 
@@ -285,33 +295,33 @@ export default function HRM() {
     (module) => !hiddenWidgetKeys.includes(`${widgetPrefix}${module.key}`)
   );
 
-  const quickActions = [
+  const quickActions: { key: string; icon: LucideIcon; title: string; desc: string; path: string }[] = [
     {
       key: 'quick_action_add_employee',
-      icon: '➕',
-      title: 'Add Employee',
-      desc: 'New hire',
+      icon: UserPlus,
+      title: 'Add employee',
+      desc: 'Register a new staff member',
       path: '/dashboard/hrm/employees',
     },
     {
-      key: 'quick_action_view_reports',
-      icon: '📊',
-      title: 'View Reports',
-      desc: 'Analytics',
-      path: '/dashboard/hrm/payroll',
-    },
-    {
       key: 'quick_action_mark_attendance',
-      icon: '📅',
-      title: 'Mark Attendance',
-      desc: 'Daily check-in',
+      icon: CalendarCheck,
+      title: 'Mark attendance',
+      desc: "Record today's check-in",
       path: '/dashboard/hrm/attendance',
     },
     {
       key: 'quick_action_process_payroll',
-      icon: '💰',
-      title: 'Process Payroll',
-      desc: 'Monthly run',
+      icon: Banknote,
+      title: 'Process payroll',
+      desc: 'Monthly salary run',
+      path: '/dashboard/hrm/payroll',
+    },
+    {
+      key: 'quick_action_view_reports',
+      icon: BarChart3,
+      title: 'Payroll reports',
+      desc: 'Past salary runs',
       path: '/dashboard/hrm/payroll',
     },
   ];
@@ -327,226 +337,183 @@ export default function HRM() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 relative overflow-hidden">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-30">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-teal-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
+  const closeButtonClass =
+    'absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600';
 
-      {/* Modern Navigation */}
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center h-auto sm:h-16 py-3 sm:py-0 gap-3 sm:gap-0">
-            <div className="flex items-center justify-between sm:justify-start">
-              <Link href="/dashboard" className="flex items-center space-x-2 text-gray-700 hover:text-blue-600 transition-colors duration-300">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                <span className="font-medium">Back to Dashboard</span>
-              </Link>
-            </div>
-            <div className="flex items-center justify-between sm:justify-end space-x-3 sm:space-x-4">
-              <div className="hidden md:flex items-center space-x-2 text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>HRM System Active</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white text-sm font-bold">
-                  HR
-                </div>
-                <span className="font-medium text-gray-900 text-sm sm:text-base">Human Resources</span>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white px-6 py-2 rounded-full text-sm font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <nav className="border-b border-slate-200 bg-white">
+        <div className="w-full px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <Link
+                href="/dashboard"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                aria-label="Back to dashboard"
+                title="Back to dashboard"
               >
-                Logout
-              </button>
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-semibold text-slate-900 sm:text-lg">Human Resources</h1>
+                <p className="text-xs text-slate-500">Staff, attendance, leave and payroll</p>
+              </div>
             </div>
+            <button
+              onClick={handleLogout}
+              className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
+            >
+              Logout
+            </button>
           </div>
         </div>
       </nav>
 
-      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <main className="w-full px-4 py-6 sm:px-6 lg:px-8">
         {widgetNotice && (
-          <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
-        )}
-
-        {!hiddenWidgetKeys.includes(`${widgetPrefix}hero`) && (
-          <div className="text-center mb-12 relative">
-            <WidgetCloseGate>
-              <button
-                type="button"
-                onClick={() => hideWidget(`${widgetPrefix}hero`)}
-                className="absolute -top-2 right-0 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-                aria-label="Hide HRM hero widget"
-                title="Hide widget"
-              >
-                ×
-              </button>
-            </WidgetCloseGate>
-            <div className="inline-block p-1 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full mb-6">
-              <div className="bg-white rounded-full p-4">
-                <span className="text-4xl">👥</span>
-              </div>
-            </div>
-            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">
-              Human Resource <span className="bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">Management</span>
-            </h2>
-            <p className="text-lg sm:text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed mb-6 px-1">
-              Streamline your workforce management with comprehensive HR tools.
-              From employee onboarding to payroll processing, manage everything in one place.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:space-x-6">
-              <div className="text-center">
-                <div className="text-2xl font-bold text-blue-600">{loading ? '...' : activeEmployees}</div>
-                <div className="text-sm text-gray-500">Active Employees</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-green-600">{loading ? '...' : `${attendanceRate}%`}</div>
-                <div className="text-sm text-gray-500">Attendance Rate</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-purple-600">{loading ? '...' : departmentsCount}</div>
-                <div className="text-sm text-gray-500">Departments</div>
-              </div>
-            </div>
-          </div>
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{widgetNotice}</div>
         )}
 
         {!hiddenWidgetKeys.includes(`${widgetPrefix}modules_section`) && (
-          <div className="relative">
+          <section className="relative mb-8">
+            <div className="mb-3 flex items-center justify-between gap-3 pr-8">
+              <h2 className="text-sm font-semibold text-slate-900">HR sections</h2>
+            </div>
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => hideWidget(`${widgetPrefix}modules_section`)}
-                className="absolute -top-2 right-0 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-                aria-label="Hide HRM modules section widget"
+                className="absolute right-0 top-0 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+                aria-label="Hide HR sections"
                 title="Hide widget"
               >
                 ×
               </button>
             </WidgetCloseGate>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {visibleHrmModules.map((module) => (
-                <Link
-                  key={module.key}
-                  href={module.path}
-                  className="group relative bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 cursor-pointer border border-white/20 overflow-hidden transform hover:-translate-y-2 hover:scale-105"
-                >
-                  <WidgetCloseGate>
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        void hideWidget(`${widgetPrefix}${module.key}`);
-                      }}
-                      className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-                      aria-label={`Hide ${module.name} widget`}
-                      title="Hide widget"
-                    >
-                      ×
-                    </button>
-                  </WidgetCloseGate>
-                  <div className={`absolute inset-0 bg-gradient-to-br ${module.bgColor} opacity-0 group-hover:opacity-100 transition-opacity duration-500`}></div>
-                  <div className="relative p-6">
-                    <div className="flex items-start justify-between mb-4">
-                      <div className={`w-14 h-14 bg-gradient-to-r ${module.color} rounded-xl flex items-center justify-center text-2xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                        {module.icon}
-                      </div>
-                      <div className="text-right">
-                        <div className="text-xs font-medium text-gray-500 uppercase tracking-wide">{module.getStats()}</div>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <h3 className="text-lg font-bold text-gray-900 group-hover:text-gray-800 transition-colors duration-300">{module.name}</h3>
-                      <p className="text-sm text-gray-600 group-hover:text-gray-700 transition-colors duration-300">{module.description}</p>
-                    </div>
-                    <div className="absolute bottom-0 left-0 w-0 h-1 bg-gradient-to-r from-blue-500 to-cyan-500 group-hover:w-full transition-all duration-500"></div>
-                  </div>
-                  <div className="absolute top-4 right-4 w-2 h-2 bg-white/30 rounded-full opacity-0 group-hover:opacity-100 animate-ping"></div>
-                  <div className="absolute top-8 right-6 w-1 h-1 bg-white/20 rounded-full opacity-0 group-hover:opacity-100 animate-ping animation-delay-300"></div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
 
-        {!hiddenWidgetKeys.includes(`${widgetPrefix}modules_section`) && visibleHrmModules.length === 0 && (
-          <div className="mt-6 rounded-2xl border border-dashed border-gray-300 bg-white/60 px-5 py-4 text-sm text-gray-600">
-            All module widgets are hidden. Use `Restore Hidden Widgets` in the main dashboard to bring them back.
-          </div>
+            {visibleHrmModules.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {visibleHrmModules.map((module, index) => {
+                  const Icon = module.icon;
+                  return (
+                    <Link
+                      key={module.key}
+                      href={module.path}
+                      style={{ animationDelay: `${index * 40}ms` }}
+                      className="dash-fade-in dash-card-bg group relative rounded-lg border border-slate-200 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 motion-reduce:hover:translate-y-0"
+                    >
+                      <WidgetCloseGate>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            void hideWidget(`${widgetPrefix}${module.key}`);
+                          }}
+                          className={closeButtonClass}
+                          aria-label={`Hide ${module.name} widget`}
+                          title="Hide widget"
+                        >
+                          ×
+                        </button>
+                      </WidgetCloseGate>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-cyan-50 text-cyan-700 transition-colors group-hover:bg-cyan-100">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <h3 className="mt-4 text-sm font-semibold text-slate-900">{module.name}</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-500">{module.description}</p>
+                      <div className="mt-4 flex items-end justify-between gap-2 border-t border-slate-100 pt-3">
+                        {loading ? (
+                          <span className="h-5 w-24 animate-pulse rounded bg-slate-200" aria-hidden="true" />
+                        ) : (
+                          <p className="text-xs text-slate-500">
+                            {module.count !== null && (
+                              <span className={`mr-1 text-lg font-semibold ${module.highlight ? 'text-amber-700' : 'text-slate-900'}`}>
+                                {module.count}
+                              </span>
+                            )}
+                            {module.countLabel}
+                          </p>
+                        )}
+                        <ChevronRight
+                          className="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-cyan-700"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-dashed border-slate-300 bg-white px-5 py-4 text-sm text-slate-600">
+                All section cards are hidden. Use <span className="font-medium">Restore Hidden Widgets</span> on the main dashboard to bring them back.
+              </div>
+            )}
+          </section>
         )}
 
         {!hiddenWidgetKeys.includes(`${widgetPrefix}quick_actions_section`) && (
-          <div className="mt-12 bg-white/70 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 overflow-hidden relative">
+          <section className="relative rounded-lg border border-slate-200 bg-white">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => hideWidget(`${widgetPrefix}quick_actions_section`)}
-                className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+                className={closeButtonClass}
                 aria-label="Hide quick actions section widget"
                 title="Hide widget"
               >
                 ×
               </button>
             </WidgetCloseGate>
-            <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">
-                  ⚡
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-white">Quick Actions</h3>
-                  <p className="text-white/80">Frequently used HR operations</p>
-                </div>
-              </div>
+            <div className="border-b border-slate-200 px-5 py-3 pr-12">
+              <h2 className="text-sm font-semibold text-slate-900">Quick actions</h2>
+              <p className="text-xs text-slate-500">Common HR tasks</p>
             </div>
 
-            <div className="p-6">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {visibleQuickActions.map((action) => (
-                  <Link
-                    key={action.key}
-                    href={action.path}
-                    className="group relative bg-white/50 hover:bg-white/80 rounded-xl p-4 border border-white/30 hover:border-white/50 transition-all duration-300 cursor-pointer transform hover:scale-105 text-center"
-                  >
-                    <WidgetCloseGate>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          void hideWidget(`${widgetPrefix}${action.key}`);
-                        }}
-                        className="absolute top-2 right-2 z-20 h-7 w-7 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-                        aria-label={`Hide ${action.title} widget`}
-                        title="Hide widget"
-                      >
-                        ×
-                      </button>
-                    </WidgetCloseGate>
-                    <div className="text-2xl mb-2">{action.icon}</div>
-                    <h4 className="font-semibold text-gray-900 group-hover:text-gray-800 transition-colors duration-300 text-sm">{action.title}</h4>
-                    <p className="text-xs text-gray-600 group-hover:text-gray-700 transition-colors duration-300">{action.desc}</p>
-                  </Link>
-                ))}
+            {visibleQuickActions.length > 0 ? (
+              <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+                {visibleQuickActions.map((action) => {
+                  const Icon = action.icon;
+                  return (
+                    <Link
+                      key={action.key}
+                      href={action.path}
+                      className="group relative flex items-center gap-3 rounded-md border border-slate-200 px-3 py-3 pr-9 transition-colors hover:border-cyan-300 hover:bg-cyan-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600"
+                    >
+                      <WidgetCloseGate>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            void hideWidget(`${widgetPrefix}${action.key}`);
+                          }}
+                          className="absolute right-2 top-1/2 z-10 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+                          aria-label={`Hide ${action.title} widget`}
+                          title="Hide widget"
+                        >
+                          ×
+                        </button>
+                      </WidgetCloseGate>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600 transition-colors group-hover:bg-cyan-100 group-hover:text-cyan-700">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-slate-900">{action.title}</span>
+                        <span className="block truncate text-xs text-slate-500">{action.desc}</span>
+                      </span>
+                    </Link>
+                  );
+                })}
               </div>
-              {visibleQuickActions.length === 0 && (
-                <p className="text-sm text-gray-600">All quick action widgets are hidden.</p>
-              )}
-            </div>
-          </div>
+            ) : (
+              <p className="p-4 text-sm text-slate-600">All quick action widgets are hidden.</p>
+            )}
+          </section>
         )}
       </main>
     </div>

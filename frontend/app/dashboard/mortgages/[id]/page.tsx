@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -26,7 +27,6 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
-  Sparkles,
   Unlock,
   Users,
   Wallet,
@@ -97,11 +97,11 @@ function statusVariant(status: string): 'success' | 'warning' | 'info' | 'danger
 
 function mortgageTypeMeta(type: string) {
   const key = String(type || 'other').toLowerCase();
-  if (key === 'vehicle') return { icon: Car, color: 'from-sky-500 to-blue-600', label: 'Vehicle' };
-  if (key === 'land') return { icon: Building2, color: 'from-emerald-500 to-teal-600', label: 'Land' };
-  if (key === 'house') return { icon: Home, color: 'from-violet-500 to-indigo-600', label: 'House' };
-  if (key === 'gold') return { icon: Gem, color: 'from-amber-500 to-orange-600', label: 'Gold' };
-  return { icon: Briefcase, color: 'from-slate-500 to-slate-700', label: 'Other' };
+  if (key === 'vehicle') return { icon: Car, color: 'bg-sky-500', label: 'Vehicle' };
+  if (key === 'land') return { icon: Building2, color: 'bg-emerald-500', label: 'Land' };
+  if (key === 'house') return { icon: Home, color: 'bg-violet-500', label: 'House' };
+  if (key === 'gold') return { icon: Gem, color: 'bg-amber-500', label: 'Gold' };
+  return { icon: Briefcase, color: 'bg-slate-500', label: 'Other' };
 }
 
 function periodsPerYear(frequency: unknown): number {
@@ -455,7 +455,7 @@ export default function MortgageDetails() {
     showExtraChargesWidget;
 
   const pageFallback = (
-    <div className="flex min-h-screen items-center justify-center bg-[#071a22]">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <div className="flex flex-col items-center gap-4">
         <div className="h-14 w-14 animate-spin rounded-full border-2 border-cyan-400/30 border-t-cyan-400" />
         <p className="text-sm font-medium text-cyan-100/80">Loading mortgage profile...</p>
@@ -474,13 +474,13 @@ export default function MortgageDetails() {
   if (!mortgage) {
     return (
       <ClientMountGate fallback={pageFallback}>
-        <div className="flex min-h-screen items-center justify-center bg-[#f3f8fb] px-4">
-          <div className="rounded-3xl border border-white/90 bg-white p-8 text-center shadow-lg">
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+          <div className="rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
             <p className="text-lg font-bold text-slate-900">Mortgage not found</p>
             <button
               type="button"
               onClick={() => router.push('/dashboard/mortgages')}
-              className="mt-4 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
+              className="mt-4 rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white"
             >
               Back to Mortgages Hub
             </button>
@@ -492,99 +492,40 @@ export default function MortgageDetails() {
 
   return (
     <ClientMountGate fallback={pageFallback}>
-      <div className="relative min-h-screen overflow-hidden bg-[#f3f8fb]">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-24 top-0 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
-          <div className="absolute right-0 top-16 h-[28rem] w-[28rem] rounded-full bg-blue-500/12 blur-3xl" />
-          <div className="absolute bottom-0 left-1/4 h-72 w-72 rounded-full bg-teal-400/10 blur-3xl" />
-          <div
-            className="absolute inset-0 opacity-[0.3]"
-            style={{
-              backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(14,116,144,0.1) 1px, transparent 0)',
-              backgroundSize: '26px 26px',
-            }}
-          />
-        </div>
+      <div className="relative min-h-screen overflow-hidden bg-slate-50">
 
         <div className="relative z-10 mx-auto max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center">
-                <div className="flex items-center space-x-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                    <span className="text-sm font-bold text-white">DOF</span>
-                  </div>
-                  <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                    <CompanyNameText />
-                  </h1>
-                </div>
-              </div>
-
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => router.push('/dashboard/mortgages')}
-                  className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-                >
-                  Back to Mortgages
-                </button>
-
-                <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                  <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                  <span>System Online</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => router.push('/dashboard/action-center')}
-                  className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-                >
-                  <span className="text-base">🔔</span>
-                  <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                  <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                    {actionCenterTotalCount}
-                  </span>
-                </button>
-
-                <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                  <div className="leading-tight">
-                    <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                    <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-                >
-                  Logout
-                </button>
-              </div>
-            </div>
-          </nav>
+          <ModuleTopBar
+            title="Mortgage details"
+            onBack={() => router.push('/dashboard/mortgages')}
+            backLabel="Back to Mortgages"
+            actionCenterCount={actionCenterTotalCount}
+            displayName={displayName}
+            roleName={roleName}
+            onLogout={handleLogout}
+            inset
+          />
 
           {widgetNotice ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
               {widgetNotice}
             </div>
           ) : null}
 
           {!showAnyWidget ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
               All widgets are hidden. Use Restore Hidden Widgets from the dashboard to bring them back.
             </div>
           ) : null}
 
           {showHeroWidget ? (
-          <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#0a1a24] via-[#0f3a52] to-[#0c5a7a] text-white shadow-[0_30px_80px_-24px_rgba(14,116,144,0.8)]">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(34,211,238,0.25),transparent_42%)]" />
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-900 shadow-sm">
             <div className="relative p-6 md:p-8">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}hero`)}
-                  className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-white/85 text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide mortgage hero widget"
                 >
                   ×
@@ -592,23 +533,22 @@ export default function MortgageDetails() {
               </WidgetCloseGate>
               <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                 <div className="flex items-start gap-4">
-                  <div className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${typeMeta.color} text-white shadow-lg`}>
+                  <div className={`flex h-14 w-14 items-center justify-center rounded-lg r ${typeMeta.color} text-slate-900 shadow-sm`}>
                     <TypeIcon className="h-7 w-7" />
                   </div>
                   <div>
-                    <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-100">
-                      <Sparkles className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                       Mortgage Profile
                     </span>
-                    <h1 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">
+                    <h1 className="mt-3 text-xl font-semibold">
                       {typeMeta.label} Mortgage #{id}
                     </h1>
-                    <p className="mt-2 text-sm text-cyan-50/90">
+                    <p className="mt-2 text-sm text-slate-500">
                       Customer #{mortgage.customer_id} • Created {formatDate(mortgage.created_at)}
                     </p>
                     {mortgage.due_date && (
                       <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg bg-white/10 px-2.5 py-1 text-xs text-cyan-100">
+                        <span className="rounded-lg bg-white px-2.5 py-1 text-xs text-slate-500">
                           Due {formatDate(mortgage.due_date)}
                         </span>
                       </div>
@@ -619,7 +559,7 @@ export default function MortgageDetails() {
                   <button
                     type="button"
                     onClick={() => router.push(`/dashboard/mortgages/${id}/payments`)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <Wallet className="h-4 w-4" />
                     Payments
@@ -627,7 +567,7 @@ export default function MortgageDetails() {
                   <button
                     type="button"
                     onClick={() => router.push(`/dashboard/mortgages/${id}/documents`)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <FileText className="h-4 w-4" />
                     Documents
@@ -635,7 +575,7 @@ export default function MortgageDetails() {
                   <button
                     type="button"
                     onClick={() => router.push(`/dashboard/mortgages/${id}/schedule`)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <CalendarDays className="h-4 w-4" />
                     Schedule
@@ -643,14 +583,14 @@ export default function MortgageDetails() {
                   <button
                     type="button"
                     onClick={() => router.push('/dashboard/mortgages/portfolio')}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     Portfolio
                   </button>
                   <button
                     type="button"
                     onClick={() => router.push('/dashboard/mortgages')}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Hub
@@ -659,7 +599,7 @@ export default function MortgageDetails() {
                     type="button"
                     onClick={() => token && fetchMortgage(token)}
                     disabled={loading}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/30 transition hover:brightness-110 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-cyan-800 disabled:opacity-60"
                   >
                     <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                     Refresh
@@ -673,12 +613,12 @@ export default function MortgageDetails() {
           {showCustomerWidget || (showVehicleWidget && isVehicleMortgage) ? (
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {showCustomerWidget ? (
-            <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
+            <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}customer_profile`)}
-                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide customer profile widget"
                 >
                   ×
@@ -686,7 +626,7 @@ export default function MortgageDetails() {
               </WidgetCloseGate>
               <div className="border-b border-slate-100 px-5 py-4">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Customer</p>
-                <h2 className="mt-1 text-lg font-extrabold text-slate-900">Customer profile</h2>
+                <h2 className="mt-1 text-lg font-semibold text-slate-900">Customer profile</h2>
               </div>
               <div className="grid grid-cols-1 gap-2 p-5 text-sm sm:grid-cols-2">
                 {[
@@ -708,12 +648,12 @@ export default function MortgageDetails() {
             ) : null}
 
             {showVehicleWidget && isVehicleMortgage ? (
-            <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
+            <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}vehicle_profile`)}
-                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide vehicle profile widget"
                 >
                   ×
@@ -721,7 +661,7 @@ export default function MortgageDetails() {
               </WidgetCloseGate>
               <div className="border-b border-slate-100 px-5 py-4">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Vehicle</p>
-                <h2 className="mt-1 text-lg font-extrabold text-slate-900">Vehicle full details</h2>
+                <h2 className="mt-1 text-lg font-semibold text-slate-900">Vehicle full details</h2>
               </div>
               <div className="grid grid-cols-1 gap-2 p-5 text-sm sm:grid-cols-2">
                 {[
@@ -747,20 +687,20 @@ export default function MortgageDetails() {
           {showFinancialWidget || showWorkflowActionsWidget || showRepaymentWidget ? (
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {showFinancialWidget ? (
-            <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_22px_55px_-34px_rgba(14,116,144,0.45)] backdrop-blur-xl lg:col-span-2">
+            <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm lg:col-span-2">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}financial_details`)}
-                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide financial details widget"
                 >
                   ×
                 </button>
               </WidgetCloseGate>
-              <div className="border-b border-slate-100 bg-gradient-to-r from-cyan-50/80 to-blue-50/50 px-5 py-4">
+              <div className="border-b border-slate-100 bg-cyan-50/80 px-5 py-4">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Financial Details</p>
-                <h2 className="mt-1 text-lg font-extrabold text-slate-900">Core finance snapshot</h2>
+                <h2 className="mt-1 text-lg font-semibold text-slate-900">Core finance snapshot</h2>
               </div>
               <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
                 {[
@@ -785,7 +725,7 @@ export default function MortgageDetails() {
                   { icon: CalendarDays, label: 'Start Date', value: formatDate(mortgage.start_date) },
                   { icon: CalendarDays, label: 'Due Date', value: formatDate(mortgage.due_date) },
                 ].map((row) => (
-                  <div key={row.label} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5 text-sm">
+                  <div key={row.label} className="flex items-center gap-3 rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5 text-sm">
                     <row.icon className="h-4 w-4 shrink-0 text-cyan-700" />
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{row.label}</p>
@@ -800,12 +740,12 @@ export default function MortgageDetails() {
             {showWorkflowActionsWidget || showRepaymentWidget ? (
             <div className="space-y-6">
               {showWorkflowActionsWidget ? (
-              <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
+              <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}workflow`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide workflow widget"
                   >
                     ×
@@ -813,7 +753,7 @@ export default function MortgageDetails() {
                 </WidgetCloseGate>
                 <div className="border-b border-slate-100 px-5 py-4">
                   <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Workflow</p>
-                  <h2 className="mt-1 text-lg font-extrabold text-slate-900">Status actions</h2>
+                  <h2 className="mt-1 text-lg font-semibold text-slate-900">Status actions</h2>
                 </div>
                 <div className="space-y-2 p-5">
                   {visibleWorkflowActions.map((item) => (
@@ -830,7 +770,7 @@ export default function MortgageDetails() {
                     />
                   ))}
                 </div>
-                <div className="mx-5 mb-5 rounded-xl border border-cyan-100 bg-cyan-50/60 p-3 text-xs text-slate-600">
+                <div className="mx-5 mb-5 rounded-lg border border-cyan-100 bg-cyan-50/60 p-3 text-xs text-slate-600">
                   <div className="flex items-start gap-2">
                     <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-cyan-700" />
                     Only actions allowed for the current status are enabled.
@@ -840,12 +780,12 @@ export default function MortgageDetails() {
               ) : null}
 
               {showRepaymentWidget ? (
-              <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
+              <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}repayment_terms`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label="Hide repayment terms widget"
                   >
                     ×
@@ -853,7 +793,7 @@ export default function MortgageDetails() {
                 </WidgetCloseGate>
                 <div className="border-b border-slate-100 px-5 py-4">
                   <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Structure</p>
-                  <h2 className="mt-1 text-lg font-extrabold text-slate-900">Repayment terms</h2>
+                  <h2 className="mt-1 text-lg font-semibold text-slate-900">Repayment terms</h2>
                 </div>
                 <div className="space-y-2 p-5 text-sm">
                   {[
@@ -862,7 +802,7 @@ export default function MortgageDetails() {
                     ['Installment Amount', formatAmount(mortgage.installment_amount)],
                     ['Interest Type', mortgage.interest_type],
                   ].map(([label, value]) => (
-                    <div key={String(label)} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2">
+                    <div key={String(label)} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2">
                       <span className="text-slate-600">{label}</span>
                       <span className="font-semibold capitalize text-slate-900">{String(value || '—')}</span>
                     </div>
@@ -876,33 +816,33 @@ export default function MortgageDetails() {
           ) : null}
 
           {showExtraChargesWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}extra_charges`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide extra charges widget"
               >
                 ×
               </button>
             </WidgetCloseGate>
-            <div className="border-b border-slate-100 bg-gradient-to-r from-violet-50/90 to-indigo-50/70 px-5 py-4">
+            <div className="border-b border-slate-100 bg-violet-50/90 px-5 py-4">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700">Extra Charges</p>
-              <h2 className="mt-1 text-lg font-extrabold text-slate-900">Charge impact preview</h2>
+              <h2 className="mt-1 text-lg font-semibold text-slate-900">Charge impact preview</h2>
             </div>
 
             <div className="space-y-4 p-5">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <div className="rounded-xl border border-violet-100 bg-violet-50/50 px-3 py-2.5 text-sm">
+                <div className="rounded-lg border border-violet-100 bg-violet-50/50 px-3 py-2.5 text-sm">
                   <p className="text-xs font-bold uppercase tracking-wide text-violet-700">Entries</p>
                   <p className="mt-1 text-lg font-black text-violet-900">{extraCharges.length}</p>
                 </div>
-                <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2.5 text-sm">
+                <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 px-3 py-2.5 text-sm">
                   <p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Total Extra Charges</p>
                   <p className="mt-1 text-lg font-black text-indigo-900">{formatAmount(extraChargeTotal)}</p>
                 </div>
-                <div className="rounded-xl border border-cyan-100 bg-cyan-50/60 px-3 py-2.5 text-sm">
+                <div className="rounded-lg border border-cyan-100 bg-cyan-50/60 px-3 py-2.5 text-sm">
                   <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Balance with Charges</p>
                   <p className="mt-1 text-lg font-black text-cyan-900">
                     {formatAmount(Number(mortgage?.due_amount || 0) + Number(mortgage?.arrears_amount || 0))}
@@ -911,13 +851,13 @@ export default function MortgageDetails() {
               </div>
 
               {extraChargesLoading ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">Loading extra charges...</div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">Loading extra charges...</div>
               ) : extraChargesError ? (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{extraChargesError}</div>
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{extraChargesError}</div>
               ) : extraCharges.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">No extra charges found for this mortgage.</div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">No extra charges found for this mortgage.</div>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-violet-100">
+                <div className="overflow-x-auto rounded-lg border border-violet-100">
                   <table className="min-w-full text-sm text-left text-slate-700">
                     <thead className="bg-violet-50 text-slate-700">
                       <tr>
@@ -949,12 +889,12 @@ export default function MortgageDetails() {
           {showCollateralWidget || showValuationWidget ? (
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {showCollateralWidget ? (
-            <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
+            <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}collateral`)}
-                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide collateral widget"
                 >
                   ×
@@ -962,7 +902,7 @@ export default function MortgageDetails() {
               </WidgetCloseGate>
               <div className="border-b border-slate-100 px-5 py-4">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Collateral</p>
-                <h2 className="mt-1 text-lg font-extrabold text-slate-900">Asset details</h2>
+                <h2 className="mt-1 text-lg font-semibold text-slate-900">Asset details</h2>
               </div>
               <div className="p-5">
                 {mortgage.asset ? (
@@ -996,12 +936,12 @@ export default function MortgageDetails() {
             ) : null}
 
             {showValuationWidget ? (
-            <div className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-sm backdrop-blur-xl">
+            <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}valuation`)}
-                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide valuation widget"
                 >
                   ×
@@ -1009,16 +949,16 @@ export default function MortgageDetails() {
               </WidgetCloseGate>
               <div className="border-b border-slate-100 px-5 py-4">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Valuation</p>
-                <h2 className="mt-1 text-lg font-extrabold text-slate-900">Market values</h2>
+                <h2 className="mt-1 text-lg font-semibold text-slate-900">Market values</h2>
               </div>
               <div className="p-5">
                 {mortgage.valuation ? (
                   <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
+                    <div className="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3">
                       <p className="text-xs font-bold uppercase text-emerald-800">Market Value</p>
                       <p className="mt-1 text-lg font-bold text-emerald-700">{formatAmount(mortgage.valuation.market_value)}</p>
                     </div>
-                    <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-3">
+                    <div className="rounded-lg border border-amber-100 bg-amber-50/50 p-3">
                       <p className="text-xs font-bold uppercase text-amber-800">Forced Sale</p>
                       <p className="mt-1 text-lg font-bold text-amber-700">{formatAmount(mortgage.valuation.forced_sale_value)}</p>
                     </div>
@@ -1045,12 +985,12 @@ export default function MortgageDetails() {
           ) : null}
 
           {showGuarantorsWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_24px_60px_-34px_rgba(14,116,144,0.5)] backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}guarantors`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide guarantors widget"
               >
                 ×
@@ -1058,11 +998,11 @@ export default function MortgageDetails() {
             </WidgetCloseGate>
             <div className="border-b border-slate-100 px-5 py-4">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Guarantors</p>
-              <h2 className="mt-1 text-lg font-extrabold text-slate-900">People backing this mortgage</h2>
+              <h2 className="mt-1 text-lg font-semibold text-slate-900">People backing this mortgage</h2>
             </div>
             <div className="p-5">
               {Array.isArray(mortgage.guarantors) && mortgage.guarantors.length > 0 ? (
-                <div className="overflow-x-auto rounded-2xl border border-cyan-100">
+                <div className="overflow-x-auto rounded-lg border border-cyan-100">
                   {visibleGuarantorColumns.length > 0 ? (
                     <table className="min-w-full text-sm">
                       <thead>
@@ -1105,7 +1045,7 @@ export default function MortgageDetails() {
                   )}
                 </div>
               ) : (
-                <div className="flex items-center gap-2 rounded-xl border border-cyan-100 bg-cyan-50/60 p-4 text-sm text-slate-600">
+                <div className="flex items-center gap-2 rounded-lg border border-cyan-100 bg-cyan-50/60 p-4 text-sm text-slate-600">
                   <Users className="h-5 w-5 text-cyan-700" />
                   No guarantors added.
                 </div>
@@ -1118,11 +1058,11 @@ export default function MortgageDetails() {
         {toast && (
           <div className="fixed bottom-5 right-5 z-50">
             <div
-              className={`rounded-2xl border px-4 py-3 text-sm font-semibold shadow-xl ${
-                toast.kind === 'success'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-rose-200 bg-rose-50 text-rose-800'
-              }`}
+              className={`rounded-lg border px-4 py-3 text-sm font-semibold shadow-sm ${
+ toast.kind === 'success'
+ ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+ : 'border-rose-200 bg-rose-50 text-rose-800'
+ }`}
             >
               <div className="flex items-center gap-2">
                 {toast.kind === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}

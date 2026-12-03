@@ -542,7 +542,7 @@ export default function EmployeeHierarchyReportPage() {
         </button>
       }
     >
-      <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm space-y-4">
+      <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm space-y-4">
         <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 px-4 py-3">
           <p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Access Scope</p>
           <p className="mt-1 text-sm font-semibold text-indigo-900">{scopeInfo.scope_label}</p>
@@ -638,7 +638,7 @@ export default function EmployeeHierarchyReportPage() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm">
+        <section className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm">
           <h3 className="text-sm font-bold text-black">Level Distribution</h3>
           <div className="mt-4 space-y-3">
             {levelDistribution.length === 0 && (
@@ -657,7 +657,7 @@ export default function EmployeeHierarchyReportPage() {
                   </div>
                   <div className="h-2.5 rounded-full bg-violet-100">
                     <div
-                      className="h-2.5 rounded-full bg-gradient-to-r from-violet-500 to-indigo-600"
+                      className="h-2.5 rounded-full bg-violet-500"
                       style={{ width: `${Math.max(width, row.count > 0 ? 6 : 0)}%` }}
                     />
                   </div>
@@ -667,7 +667,7 @@ export default function EmployeeHierarchyReportPage() {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm">
+        <section className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm">
           <h3 className="text-sm font-bold text-black">Manager Team Size</h3>
           <div className="mt-4 max-h-72 overflow-y-auto rounded-2xl border border-violet-100">
             <table className="min-w-full text-sm">
@@ -754,8 +754,8 @@ export default function EmployeeHierarchyReportPage() {
 
       {selectedEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-3xl border border-violet-200 bg-white shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-violet-100 bg-gradient-to-r from-violet-50 to-indigo-50 px-6 py-4">
+          <div className="max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-xl border border-violet-200 bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-violet-100 bg-violet-50 px-6 py-4">
               <div>
                 <h3 className="text-lg font-extrabold text-slate-900">Employee Monitoring Preview</h3>
                 <p className="text-sm text-slate-600">{selectedEmployee.employee_name || '-'} ({selectedEmployee.employee_code || '-'})</p>

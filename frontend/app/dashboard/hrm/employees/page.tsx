@@ -1,5 +1,9 @@
 'use client';
 
+
+import HrmPageHeader, { hrmPrimaryButton } from '@/app/components/hrm/HrmPageHeader';
+import { Banknote, Briefcase, CalendarClock, CalendarDays, ClipboardList, Coins, Eye, FileText, GraduationCap, Pencil, Trash2, Upload, Users, Wallet } from 'lucide-react';
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -1698,160 +1702,62 @@ export default function Employees() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 relative overflow-hidden">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-20">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-teal-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
+      
 
-      {/* Modern Navigation */}
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center h-auto sm:h-16 py-3 gap-3">
-            <div className="flex items-center justify-between sm:justify-start gap-3">
-              <button
-                onClick={() => router.push('/dashboard/hrm')}
-                className="flex items-center space-x-2 text-gray-700 hover:text-blue-600 transition-colors duration-300"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                <span className="font-medium text-sm sm:text-base">Back to HRM</span>
+      <HrmPageHeader
+        title="Employees"
+        subtitle="Staff records, salary, leave and documents"
+        actions={
+          <>
+            {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_add_employee`) && (
+              <button type="button" onClick={() => { resetForm(); setShowForm(true); }} className={hrmPrimaryButton}>
+                Add employee
               </button>
-            </div>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
-              <div className="hidden md:flex items-center space-x-2 text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>Employee System Active</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white text-sm font-bold">
-                  👥
-                </div>
-                <span className="font-medium text-gray-900">Employee Management</span>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white px-6 py-2 rounded-full text-sm font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
+            )}
+          </>
+        }
+      />
 
-      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <main className="w-full py-6 px-4 sm:px-6 lg:px-8">
         {widgetNotice && (
-          <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mb-6 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {widgetNotice}
           </div>
-        )}
-        {/* Hero Section */}
-        {!hiddenWidgetKeys.includes(`${widgetPrefix}hero`) && (
-        <div className="mb-8 flex flex-col md:flex-row md:items-start md:justify-between gap-6 md:gap-8 relative">
-          <WidgetCloseGate>
-            <button
-              type="button"
-              onClick={() => hideWidget(`${widgetPrefix}hero`)}
-              className="absolute -top-2 right-0 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-              aria-label="Hide employees hero widget"
-              title="Hide widget"
-            >
-              ×
-            </button>
-          </WidgetCloseGate>
-          <div>
-            <div className="flex items-center space-x-3 mb-4">
-              <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center text-2xl shadow-lg">
-                👥
-              </div>
-              <div>
-                <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900">Employee Management</h2>
-                <p className="text-sm sm:text-base md:text-lg text-gray-600">Manage your workforce efficiently with comprehensive employee tools</p>
-              </div>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-4 sm:space-x-6 sm:gap-0 mt-2 sm:mt-4">
-              <div className="text-center">
-                <div className="text-xl sm:text-2xl font-bold text-blue-600">{employees.length}</div>
-                <div className="text-sm text-gray-500">Total Employees</div>
-              </div>
-              <div className="text-center">
-                <div className="text-xl sm:text-2xl font-bold text-green-600">{employees.filter(e => e.status === 'active').length}</div>
-                <div className="text-sm text-gray-500">Active Employees</div>
-              </div>
-              <div className="text-center">
-                <div className="text-xl sm:text-2xl font-bold text-purple-600">{departments.length}</div>
-                <div className="text-sm text-gray-500">Departments</div>
-              </div>
-            </div>
-          </div>
-          {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_add_employee`) && (
-          <div className="md:flex-shrink-0 relative">
-            <WidgetCloseGate>
-              <button
-                type="button"
-                onClick={() => hideWidget(`${widgetPrefix}btn_add_employee`)}
-                className="absolute -top-2 -right-2 h-7 w-7 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-                aria-label="Hide add employee button widget"
-                title="Hide widget"
-              >
-                ×
-              </button>
-            </WidgetCloseGate>
-            <button
-              onClick={() => {
-                resetForm();
-                setShowForm(true);
-              }}
-              className="w-full md:w-auto bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-6 py-3 rounded-xl text-sm font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl flex items-center justify-center space-x-2"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-              </svg>
-              <span>Add Employee</span>
-            </button>
-          </div>
-          )}
-        </div>
         )}
 
         {/* Employee List */}
         {!hiddenWidgetKeys.includes(`${widgetPrefix}employee_list`) && (
-        <div className="bg-white/70 backdrop-blur-sm shadow-xl rounded-2xl border border-white/20 overflow-visible relative z-0 min-h-[700px] flex flex-col">
+        <div className="bg-white shadow-sm rounded-lg border border-slate-200 overflow-visible relative z-0 min-h-[700px] flex flex-col">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => hideWidget(`${widgetPrefix}employee_list`)}
-              className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+              className="absolute top-3 right-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide employee list widget"
               title="Hide widget"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6">
+          <div className="border-b border-slate-200 bg-white px-6 py-4">
             <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">
-                📋
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                <ClipboardList className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">Employee Directory</h3>
-                <p className="text-white/80">View and manage all employee records</p>
+                <h3 className="text-base font-semibold text-slate-900">Employee Directory</h3>
+                <p className="text-sm text-slate-500">View and manage all employee records</p>
               </div>
             </div>
           </div>
 
-          <div className="px-6 py-4 border-b border-gray-200 bg-white/70">
+          <div className="px-6 py-4 border-b border-gray-200 bg-white">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3">
               <input
                 type="text"
@@ -2029,13 +1935,7 @@ export default function Employees() {
                     )}
                     {showStatusColumn && (
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${
-                          employee.status === 'active'
-                            ? 'bg-green-100 text-green-800'
-                            : employee.status === 'resigned'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-red-100 text-red-800'
-                        }`}>
+                        <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${ employee.status === 'active' ? 'bg-green-100 text-green-800' : employee.status === 'resigned' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800' }`}>
                           {employee.status}
                         </span>
                       </td>
@@ -2052,7 +1952,7 @@ export default function Employees() {
                             setOpenMenuFor(willOpen ? employee.id : null);
                             setOpenAttendanceFor(null);
                           }}
-                          className="p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-cyan-600"
                           title="More actions"
                         >
                           <svg className="w-5 h-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -2064,10 +1964,10 @@ export default function Employees() {
                             id={`row-menu-${employee.id}`}
                             role="menu"
                             tabIndex={-1}
-                            className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-xl shadow-lg py-1 z-[800]"
+                            className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-sm py-1 z-[800]"
                           >
                             <button role="menuitem" onClick={() => { openProfile(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">👁️</span>
+                              <Eye className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                               <span>View</span>
                             </button>
                             {canRestoreEmployeeWidgets && (
@@ -2094,7 +1994,7 @@ export default function Employees() {
                             )}
                             {!employee.wallet && (
                               <button role="menuitem" onClick={() => { createEmployeeWallet(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                                <span className="w-4 h-4">👛</span>
+                                <Wallet className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                                 <span>Make Wallet</span>
                               </button>
                             )}
@@ -2110,38 +2010,38 @@ export default function Employees() {
                                 className={`w-full flex items-center gap-2 px-3 py-2 text-left ${isSuperAdminUser ? 'text-gray-700 hover:bg-gray-50' : 'text-gray-400 cursor-not-allowed'}`}
                                 title={isSuperAdminUser ? 'Edit wallet value' : 'Only super admin can edit wallet value'}
                               >
-                                <span className="w-4 h-4">💰</span>
+                                <Banknote className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                                 <span>Edit Wallet Value {isSuperAdminUser ? '' : '(Super Admin only)'}</span>
                               </button>
                             )}
                             <button role="menuitem" onClick={() => { handleEdit(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">✏️</span>
+                              <Pencil className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                               <span>Edit</span>
                             </button>
                             <button role="menuitem" onClick={() => { openEdu(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">🎓</span>
+                              <GraduationCap className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                               <span>Education</span>
                             </button>
                             <button role="menuitem" onClick={() => { openExp(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">💼</span>
+                              <Briefcase className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                               <span>Experience</span>
                             </button>
                             <button role="menuitem" onClick={() => { openDocs(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">📄</span>
+                              <FileText className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                               <span>Documents</span>
                             </button>
                             <button role="menuitem" onClick={() => { openAllowances(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">💲</span>
+                              <Coins className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                               <span>Allowances</span>
                             </button>
                             {employee.status !== 'resigned' && (
                               <button role="menuitem" onClick={() => { openResignEmployeeModal(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-amber-700 hover:bg-amber-50">
-                                <span className="w-4 h-4">📤</span>
+                                <Upload className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                                 <span>Resign Employee</span>
                               </button>
                             )}
                             <button role="menuitem" onClick={() => { openLeaveManagement(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">📅</span>
+                              <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                               <span>Leave Management</span>
                             </button>
                             <div className="my-1 h-px bg-gray-200" />
@@ -2154,13 +2054,13 @@ export default function Employees() {
                                 aria-expanded={openAttendanceFor === employee.id}
                               >
                                 <span className="flex items-center gap-2">
-                                  <span className="w-4 h-4">🗓️</span>
+                                  <CalendarClock className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                                   <span>Attendance</span>
                                 </span>
-                                <svg className={`w-4 h-4 transform transition ${openAttendanceFor === employee.id ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor"><path d="M6 6l6 4-6 4V6z"/></svg>
+                                <svg className={`w-4 h-4 transition ${openAttendanceFor === employee.id ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor"><path d="M6 6l6 4-6 4V6z"/></svg>
                               </button>
                               {openAttendanceFor === employee.id && (
-                                <div role="menu" tabIndex={-1} className="absolute right-full top-0 mr-1 w-44 bg-white border border-gray-200 rounded-xl shadow-lg py-1 z-[810]">
+                                <div role="menu" tabIndex={-1} className="absolute right-full top-0 mr-1 w-44 bg-white border border-gray-200 rounded-lg shadow-sm py-1 z-[810]">
                                   <button role="menuitem" onClick={() => { markAttendance(employee, 'present'); setOpenMenuFor(null); setOpenAttendanceFor(null); }} className="w-full px-3 py-2 text-left text-gray-700 hover:bg-gray-50">Mark Present</button>
                                   <button role="menuitem" onClick={() => { markAttendance(employee, 'absent'); setOpenMenuFor(null); setOpenAttendanceFor(null); }} className="w-full px-3 py-2 text-left text-gray-700 hover:bg-gray-50">Mark Absent</button>
                                 </div>
@@ -2168,7 +2068,7 @@ export default function Employees() {
                             </div>
                             <div className="my-1 h-px bg-gray-200" />
                             <button role="menuitem" onClick={() => { confirmDeleteEmployee(employee); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-red-600 hover:bg-red-50">
-                              <span className="w-4 h-4">🗑️</span>
+                              <Trash2 className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                               <span>Delete</span>
                             </button>
                           </div>
@@ -2187,7 +2087,7 @@ export default function Employees() {
             </div>
           )}
 
-          <div className="px-6 py-4 border-t border-gray-200 bg-white/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="px-6 py-4 border-t border-gray-200 bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <p className="text-sm text-gray-600">
               Showing {filteredEmployees.length === 0 ? 0 : startIndex + 1} to {endIndex} of {filteredEmployees.length} employees
               {filteredEmployees.length !== employees.length ? ` (filtered from ${employees.length})` : ''}
@@ -2223,26 +2123,26 @@ export default function Employees() {
 
       {/* Employee Form Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-7xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-7xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-slate-200 bg-white px-6 py-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-3">
-                  <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">
-                    👤
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                    <Users className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <h3 className="text-xl font-bold text-white">
+                    <h3 className="text-base font-semibold text-slate-900">
                       {editingEmployee ? 'Edit Employee' : 'Add New Employee'}
                     </h3>
-                    <p className="text-white/80">
+                    <p className="text-sm text-slate-500">
                       {editingEmployee ? 'Update employee information' : 'Create a new employee record'}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowForm(false)}
-                  className="text-white/80 hover:text-white transition-colors duration-200"
+                  className="text-slate-500 hover:text-slate-900 transition-colors duration-200"
                 >
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -2253,9 +2153,9 @@ export default function Employees() {
 
             <form onSubmit={handleSubmit} className="p-6 space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="md:col-span-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3">
+                <div className="md:col-span-2 rounded-lg border border-blue-100 bg-blue-50/60 px-4 py-3">
                   <h4 className="text-sm font-semibold text-blue-900">General Details</h4>
-                  <p className="text-xs text-blue-700 mt-1">Basic employee identity and contact information.</p>
+                  <p className="text-xs text-cyan-700 mt-1">Basic employee identity and contact information.</p>
                 </div>
 
                 <div>
@@ -2266,7 +2166,7 @@ export default function Employees() {
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     required
                   />
                 </div>
@@ -2279,7 +2179,7 @@ export default function Employees() {
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     required
                   />
                 </div>
@@ -2292,7 +2192,7 @@ export default function Employees() {
                     type="text"
                     value={userId}
                     onChange={(e) => setUserId(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     required
                     placeholder="Login user id"
                   />
@@ -2306,7 +2206,7 @@ export default function Employees() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     required
                   />
                 </div>
@@ -2319,7 +2219,7 @@ export default function Employees() {
                     type="text"
                     value={nicPassport}
                     onChange={(e) => setNicPassport(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     required
                   />
                 </div>
@@ -2332,7 +2232,7 @@ export default function Employees() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     required={!editingEmployee}
                     minLength={8}
                     placeholder={editingEmployee ? 'Leave blank to keep current password' : 'Minimum 8 characters'}
@@ -2355,7 +2255,7 @@ export default function Employees() {
                       return selected?.name || 'Will use Designation as system role';
                     })()}
                     disabled
-                    className="w-full px-4 py-3 border border-gray-200 bg-gray-50 rounded-xl text-gray-700 cursor-not-allowed"
+                    className="w-full px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-gray-700 cursor-not-allowed"
                   />
                   <p className="mt-1 text-xs text-gray-500">
                     When saving, the user account role will automatically match the selected Designation.
@@ -2370,7 +2270,7 @@ export default function Employees() {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                   />
                 </div>
 
@@ -2383,7 +2283,7 @@ export default function Employees() {
                     list="reporting-person-options"
                     value={reportingPerson}
                     onChange={(e) => setReportingPerson(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     placeholder="Supervisor / manager name or email"
                   />
                   <datalist id="reporting-person-options">
@@ -2408,7 +2308,7 @@ export default function Employees() {
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     rows={3}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                   />
                 </div>
 
@@ -2424,7 +2324,7 @@ export default function Employees() {
                       if (!file) return;
                       setPhotoPath(file.name);
                     }}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
                   />
                   {photoPath && (
                     <p className="mt-2 text-xs text-gray-600">
@@ -2441,7 +2341,7 @@ export default function Employees() {
                     type="date"
                     value={dateOfBirth}
                     onChange={(e) => setDateOfBirth(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                   />
                 </div>
 
@@ -2453,18 +2353,18 @@ export default function Employees() {
                     type="date"
                     value={hireDate}
                     onChange={(e) => setHireDate(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     required
                   />
                 </div>
 
-                <div className="md:col-span-2 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3">
+                <div className="md:col-span-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-4 py-3">
                   <h4 className="text-sm font-semibold text-indigo-900">Other Details</h4>
                   <p className="text-xs text-indigo-700 mt-1">Compensation, statutory contributions, tax setup, and organizational assignment.</p>
                 </div>
 
                 {!editingEmployee && (
-                  <div className="md:col-span-2 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3">
+                  <div className="md:col-span-2 rounded-lg border border-emerald-100 bg-emerald-50/70 px-4 py-3">
                     <div className="flex items-center justify-between gap-4 flex-wrap">
                       <div>
                         <h4 className="text-sm font-semibold text-emerald-900">Employee Wallet</h4>
@@ -2489,7 +2389,7 @@ export default function Employees() {
                           step="0.01"
                           value={walletOpeningBalance}
                           onChange={(e) => setWalletOpeningBalance(e.target.value)}
-                          className="w-full px-4 py-2.5 border border-emerald-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                          className="w-full px-4 py-2.5 border border-emerald-200 rounded-lg bg-white focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors text-gray-900"
                           placeholder="0.00"
                         />
                       </div>
@@ -2506,7 +2406,7 @@ export default function Employees() {
                     step="0.01"
                     value={basicSalary}
                     onChange={(e) => setBasicSalary(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     required
                   />
                 </div>
@@ -2522,7 +2422,7 @@ export default function Employees() {
                     max="100"
                     value={commission}
                     onChange={(e) => setCommission(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     placeholder="e.g., 5.50 for 5.5%"
                   />
                 </div>
@@ -2534,7 +2434,7 @@ export default function Employees() {
                   <select
                     value={commissionBase}
                     onChange={(e) => setCommissionBase(e.target.value as 'company_profit' | 'own_business' | '')}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                   >
                     <option value="">No Commission</option>
                     <option value="company_profit">Company Profit</option>
@@ -2552,7 +2452,7 @@ export default function Employees() {
                     min="0"
                     value={monthlyTarget}
                     onChange={(e) => setMonthlyTarget(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     placeholder="Commission only if monthly amount target is achieved"
                   />
                 </div>
@@ -2567,7 +2467,7 @@ export default function Employees() {
                     min="0"
                     value={overtimePaymentPerHour}
                     onChange={(e) => setOvertimePaymentPerHour(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     placeholder="e.g., 15.00"
                   />
                 </div>
@@ -2582,13 +2482,13 @@ export default function Employees() {
                     min="0"
                     value={deductionLateHour}
                     onChange={(e) => setDeductionLateHour(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     placeholder="e.g., 5.00"
                   />
                 </div>
 
                 <div className="md:col-span-2 grid grid-cols-1 xl:grid-cols-2 gap-4">
-                  <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 p-4">
+                  <div className="rounded-lg border border-cyan-200 bg-cyan-50/70 p-4">
                     <h4 className="text-sm font-semibold text-cyan-900 mb-3">EPF / ETF Contributions</h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
@@ -2602,7 +2502,7 @@ export default function Employees() {
                           max="100"
                           value={epfEmployeeContribution}
                           onChange={(e) => setEpfEmployeeContribution(e.target.value)}
-                          className="w-full px-4 py-3 border border-cyan-200 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500 bg-white"
+                          className="w-full px-3 py-2 border border-cyan-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
                           placeholder="e.g., 8.00"
                         />
                       </div>
@@ -2618,7 +2518,7 @@ export default function Employees() {
                           max="100"
                           value={epfEmployerContribution}
                           onChange={(e) => setEpfEmployerContribution(e.target.value)}
-                          className="w-full px-4 py-3 border border-cyan-200 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500 bg-white"
+                          className="w-full px-3 py-2 border border-cyan-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
                           placeholder="e.g., 12.00"
                         />
                       </div>
@@ -2634,7 +2534,7 @@ export default function Employees() {
                           max="100"
                           value={etfEmployeeContribution}
                           onChange={(e) => setEtfEmployeeContribution(e.target.value)}
-                          className="w-full px-4 py-3 border border-cyan-200 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500 bg-white"
+                          className="w-full px-3 py-2 border border-cyan-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
                           placeholder="e.g., 0.00"
                         />
                       </div>
@@ -2650,14 +2550,14 @@ export default function Employees() {
                           max="100"
                           value={etfEmployerContribution}
                           onChange={(e) => setEtfEmployerContribution(e.target.value)}
-                          className="w-full px-4 py-3 border border-cyan-200 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500 bg-white"
+                          className="w-full px-3 py-2 border border-cyan-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
                           placeholder="e.g., 3.00"
                         />
                       </div>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
                     <h4 className="text-sm font-semibold text-amber-900 mb-3">Tax (PAYE / APIT)</h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="sm:col-span-2">
@@ -2668,7 +2568,7 @@ export default function Employees() {
                           type="text"
                           value={tin}
                           onChange={(e) => setTin(e.target.value)}
-                          className="w-full px-4 py-3 border border-amber-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500 bg-white"
+                          className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
                           placeholder="Enter TIN"
                         />
                       </div>
@@ -2680,7 +2580,7 @@ export default function Employees() {
                         <select
                           value={taxApplicable}
                           onChange={(e) => setTaxApplicable(e.target.value as 'yes' | 'no')}
-                          className="w-full px-4 py-3 border border-amber-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all duration-200 text-gray-900 bg-white"
+                          className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors text-gray-900 bg-white"
                         >
                           <option value="no">No</option>
                           <option value="yes">Yes</option>
@@ -2694,7 +2594,7 @@ export default function Employees() {
                         <select
                           value={taxReliefEligible}
                           onChange={(e) => setTaxReliefEligible(e.target.value as 'yes' | 'no')}
-                          className="w-full px-4 py-3 border border-amber-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-all duration-200 text-gray-900 bg-white"
+                          className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors text-gray-900 bg-white"
                         >
                           <option value="no">No</option>
                           <option value="yes">Yes</option>
@@ -2732,7 +2632,7 @@ export default function Employees() {
                   <select
                     value={departmentId}
                     onChange={(e) => setDepartmentId(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                     required
                   >
                     <option value="">Select Department</option>
@@ -2751,7 +2651,7 @@ export default function Employees() {
                   <select
                     value={designationId}
                     onChange={(e) => setDesignationId(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                     required
                   >
                     <option value="">Select Designation</option>
@@ -2779,7 +2679,7 @@ export default function Employees() {
                   <select
                     value={branchId}
                     onChange={(e) => setBranchId(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                     required
                   >
                     <option value="">Select Branch</option>
@@ -2798,7 +2698,7 @@ export default function Employees() {
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as 'active' | 'inactive' | 'resigned')}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                   >
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
@@ -2810,8 +2710,8 @@ export default function Employees() {
               {/* Leave Details Section */}
               <div className="mt-8 pt-6 border-t border-gray-200">
                 <div className="flex items-center space-x-3 mb-6">
-                  <div className="w-8 h-8 bg-gradient-to-r from-green-500 to-emerald-500 rounded-lg flex items-center justify-center text-white text-sm font-bold">
-                    📅
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                    <CalendarDays className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900">Leave Details</h3>
@@ -2918,7 +2818,7 @@ export default function Employees() {
                                 <p className="text-xs text-gray-600">
                                   {balance.days} days
                                   <span className="ml-2">• Paid: <span className={balance.paid ? 'text-emerald-600' : 'text-amber-600'}>{balance.paid ? 'Yes' : 'No'}</span></span>
-                                  <span className="ml-2">• Approval: <span className="text-blue-600 capitalize">{balance.approval}</span></span>
+                                  <span className="ml-2">• Approval: <span className="text-cyan-700 capitalize">{balance.approval}</span></span>
                                 </p>
                               </div>
                             </div>
@@ -2944,14 +2844,14 @@ export default function Employees() {
                 <button
                   type="button"
                   onClick={() => setShowForm(false)}
-                  className="bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                  className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                  className="bg-cyan-700 hover:bg-cyan-800 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {loading ? (
                     <div className="flex items-center space-x-2">
@@ -2971,8 +2871,8 @@ export default function Employees() {
       {/* Employee Profile Modal */}
       {showProfileModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowProfileModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl p-6 max-h-[90vh] overflow-y-auto text-black">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowProfileModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl p-6 max-h-[90vh] overflow-y-auto text-black">
             <div className="flex items-start justify-between mb-6">
               <div>
                 <h3 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
@@ -2981,17 +2881,17 @@ export default function Employees() {
                 </h3>
                 <p className="text-black">{profileEmployee?.designation.name} at {profileEmployee?.department.name}</p>
               </div>
-              <button onClick={() => setShowProfileModal(false)} className="absolute top-4 right-4 bg-gradient-to-r from-red-500 to-red-600 text-white p-2 rounded-full shadow-lg hover:shadow-xl transform hover:scale-110 transition-all duration-200 hover:from-red-600 hover:to-red-700">✕</button>
+              <button onClick={() => setShowProfileModal(false)} className="absolute top-4 right-4 bg-red-500 text-white p-2 rounded-full shadow-sm transition-colors hover:bg-red-600">✕</button>
             </div>
 
             {profileLoading ? (
               <div className="flex justify-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                <InlineSkeleton />
               </div>
             ) : profileEmployee ? (
               <div className="space-y-6">
                 {/* Basic Information */}
-                <div className="bg-gray-50 rounded-xl p-6">
+                <div className="bg-gray-50 rounded-lg p-6">
                   <h4 className="text-lg font-semibold text-gray-900 mb-4">Basic Information</h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div><strong>Email:</strong> {profileEmployee.email}</div>
@@ -3051,7 +2951,7 @@ export default function Employees() {
                   {profileEmployee.address && <div className="mt-4"><strong>Address:</strong> {profileEmployee.address}</div>}
                 </div>
 
-                <div className="bg-amber-50 rounded-xl p-6 border border-amber-100">
+                <div className="bg-amber-50 rounded-lg p-6 border border-amber-100">
                   <h4 className="text-lg font-semibold text-gray-900 mb-4">Hidden Widgets</h4>
                   {profileHiddenWidgets.length === 0 ? (
                     <p className="text-sm text-gray-600">No hidden widgets found for this employee.</p>
@@ -3100,7 +3000,7 @@ export default function Employees() {
 
                 {/* Education */}
                 {profileEmployee.educations && profileEmployee.educations.length > 0 && (
-                  <div className="bg-blue-50 rounded-xl p-6">
+                  <div className="bg-blue-50 rounded-lg p-6">
                     <h4 className="text-lg font-semibold text-gray-900 mb-4">Education</h4>
                     <div className="space-y-4">
                       {profileEmployee.educations.map((edu) => (
@@ -3124,7 +3024,7 @@ export default function Employees() {
 
                 {/* Experience */}
                 {profileEmployee.experiences && profileEmployee.experiences.length > 0 && (
-                  <div className="bg-green-50 rounded-xl p-6">
+                  <div className="bg-green-50 rounded-lg p-6">
                     <h4 className="text-lg font-semibold text-gray-900 mb-4">Work Experience</h4>
                     <div className="space-y-4">
                       {profileEmployee.experiences.map((exp) => (
@@ -3147,7 +3047,7 @@ export default function Employees() {
 
                 {/* Documents */}
                 {profileEmployee.documents && profileEmployee.documents.length > 0 && (
-                  <div className="bg-purple-50 rounded-xl p-6">
+                  <div className="bg-purple-50 rounded-lg p-6">
                     <h4 className="text-lg font-semibold text-gray-900 mb-4">Documents</h4>
                     <div className="space-y-2">
                       {profileEmployee.documents.map((doc) => (
@@ -3179,16 +3079,16 @@ export default function Employees() {
       {/* Documents Modal */}
       {showDocsModal && activeEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowDocsModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowDocsModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold text-gray-900">Documents - {activeEmployee.first_name} {activeEmployee.last_name}</h3>
-              <button onClick={() => setShowDocsModal(false)} className="absolute top-4 right-4 bg-gradient-to-r from-red-500 to-red-600 text-white p-2 rounded-full shadow-lg hover:shadow-xl transform hover:scale-110 transition-all duration-200 hover:from-red-600 hover:to-red-700">✕</button>
+              <button onClick={() => setShowDocsModal(false)} className="absolute top-4 right-4 bg-red-500 text-white p-2 rounded-full shadow-sm transition-colors hover:bg-red-600">✕</button>
             </div>
 
             <div className="space-y-6">
               {/* Add Document Form */}
-              <div className="bg-gray-50 rounded-xl p-4">
+              <div className="bg-gray-50 rounded-lg p-4">
                 <h4 className="text-lg font-semibold text-gray-900 mb-4">Add New Document</h4>
                 <form onSubmit={handleAddDocument} className="space-y-4">
                   <div>
@@ -3196,7 +3096,7 @@ export default function Employees() {
                     <select
                       value={docType}
                       onChange={(e) => setDocType(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 bg-white"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 bg-white"
                       required
                     >
                       <option value="cv">CV/Resume</option>
@@ -3211,7 +3111,7 @@ export default function Employees() {
                     <input
                       type="file"
                       onChange={(e) => setDocFile(e.target.files?.[0] || null)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
                       required
                     />
@@ -3221,14 +3121,14 @@ export default function Employees() {
                     <textarea
                       value={docNotes}
                       onChange={(e) => setDocNotes(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       rows={3}
                       placeholder="Additional notes about this document"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                    className="w-full bg-teal-500 hover:bg-teal-600 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm"
                   >
                     Upload Document
                   </button>
@@ -3268,16 +3168,16 @@ export default function Employees() {
       {/* Education Modal */}
       {showEduModal && activeEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowEduModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowEduModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold text-gray-900">Education - {activeEmployee.first_name} {activeEmployee.last_name}</h3>
-              <button onClick={() => setShowEduModal(false)} className="absolute top-4 right-4 bg-gradient-to-r from-red-500 to-red-600 text-white p-2 rounded-full shadow-lg hover:shadow-xl transform hover:scale-110 transition-all duration-200 hover:from-red-600 hover:to-red-700">✕</button>
+              <button onClick={() => setShowEduModal(false)} className="absolute top-4 right-4 bg-red-500 text-white p-2 rounded-full shadow-sm transition-colors hover:bg-red-600">✕</button>
             </div>
 
             <div className="space-y-6">
               {/* Add Education Form */}
-              <div className="bg-gray-50 rounded-xl p-4">
+              <div className="bg-gray-50 rounded-lg p-4">
                 <h4 className="text-lg font-semibold text-gray-900 mb-4">Add Education</h4>
                 <form onSubmit={handleAddEducation} className="space-y-4">
                   <div>
@@ -3286,7 +3186,7 @@ export default function Employees() {
                       type="text"
                       value={eduInstitution}
                       onChange={(e) => setEduInstitution(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       required
                     />
                   </div>
@@ -3297,7 +3197,7 @@ export default function Employees() {
                         type="text"
                         value={eduDegree}
                         onChange={(e) => setEduDegree(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                         placeholder="e.g., Bachelor's, Master's"
                       />
                     </div>
@@ -3307,7 +3207,7 @@ export default function Employees() {
                         type="text"
                         value={eduField}
                         onChange={(e) => setEduField(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                         placeholder="e.g., Computer Science"
                       />
                     </div>
@@ -3319,7 +3219,7 @@ export default function Employees() {
                         type="date"
                         value={eduStart}
                         onChange={(e) => setEduStart(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       />
                     </div>
                     <div>
@@ -3328,7 +3228,7 @@ export default function Employees() {
                         type="date"
                         value={eduEnd}
                         onChange={(e) => setEduEnd(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       />
                     </div>
                   </div>
@@ -3338,7 +3238,7 @@ export default function Employees() {
                       type="text"
                       value={eduGrade}
                       onChange={(e) => setEduGrade(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       placeholder="e.g., 3.8 GPA, First Class"
                     />
                   </div>
@@ -3347,14 +3247,14 @@ export default function Employees() {
                     <textarea
                       value={eduDescription}
                       onChange={(e) => setEduDescription(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       rows={3}
                       placeholder="Additional details about this education"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                    className="w-full bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm"
                   >
                     Add Education
                   </button>
@@ -3390,16 +3290,16 @@ export default function Employees() {
       {/* Experience Modal */}
       {showExpModal && activeEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowExpModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowExpModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold text-gray-900">Experience - {activeEmployee.first_name} {activeEmployee.last_name}</h3>
-              <button onClick={() => setShowExpModal(false)} className="absolute top-4 right-4 bg-gradient-to-r from-red-500 to-red-600 text-white p-2 rounded-full shadow-lg hover:shadow-xl transform hover:scale-110 transition-all duration-200 hover:from-red-600 hover:to-red-700">✕</button>
+              <button onClick={() => setShowExpModal(false)} className="absolute top-4 right-4 bg-red-500 text-white p-2 rounded-full shadow-sm transition-colors hover:bg-red-600">✕</button>
             </div>
 
             <div className="space-y-6">
               {/* Add Experience Form */}
-              <div className="bg-gray-50 rounded-xl p-4">
+              <div className="bg-gray-50 rounded-lg p-4">
                 <h4 className="text-lg font-semibold text-gray-900 mb-4">Add Work Experience</h4>
                 <form onSubmit={handleAddExperience} className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -3409,7 +3309,7 @@ export default function Employees() {
                         type="text"
                         value={expCompany}
                         onChange={(e) => setExpCompany(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                         required
                       />
                     </div>
@@ -3419,7 +3319,7 @@ export default function Employees() {
                         type="text"
                         value={expRole}
                         onChange={(e) => setExpRole(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                         required
                       />
                     </div>
@@ -3431,7 +3331,7 @@ export default function Employees() {
                         type="date"
                         value={expStart}
                         onChange={(e) => setExpStart(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       />
                     </div>
                     <div>
@@ -3440,7 +3340,7 @@ export default function Employees() {
                         type="date"
                         value={expEnd}
                         onChange={(e) => setExpEnd(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                         disabled={expCurrent}
                       />
                     </div>
@@ -3451,7 +3351,7 @@ export default function Employees() {
                         type="checkbox"
                         checked={expCurrent}
                         onChange={(e) => setExpCurrent(e.target.checked)}
-                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        className="rounded border-gray-300 text-cyan-700 focus:ring-cyan-600"
                       />
                       <span className="ml-2 text-sm font-medium text-gray-700">Currently working here</span>
                     </label>
@@ -3461,7 +3361,7 @@ export default function Employees() {
                     <textarea
                       value={expResp}
                       onChange={(e) => setExpResp(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       rows={3}
                       placeholder="Describe your key responsibilities"
                     />
@@ -3471,14 +3371,14 @@ export default function Employees() {
                     <textarea
                       value={expAch}
                       onChange={(e) => setExpAch(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                       rows={3}
                       placeholder="Describe your key achievements"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-indigo-500 to-blue-500 hover:from-indigo-600 hover:to-blue-600 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                    className="w-full bg-indigo-500 hover:bg-indigo-600 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm"
                   >
                     Add Experience
                   </button>
@@ -3513,16 +3413,16 @@ export default function Employees() {
       {/* Allowances and Deductions Modal */}
       {showAllowancesModal && activeEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowAllowancesModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl p-6 max-h-[90vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowAllowancesModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold text-gray-900">Allowances & Deductions - {activeEmployee.first_name} {activeEmployee.last_name}</h3>
-              <button onClick={() => setShowAllowancesModal(false)} className="absolute top-4 right-4 bg-gradient-to-r from-red-500 to-red-600 text-white p-2 rounded-full shadow-lg hover:shadow-xl transform hover:scale-110 transition-all duration-200 hover:from-red-600 hover:to-red-700">✕</button>
+              <button onClick={() => setShowAllowancesModal(false)} className="absolute top-4 right-4 bg-red-500 text-white p-2 rounded-full shadow-sm transition-colors hover:bg-red-600">✕</button>
             </div>
 
             <div className="space-y-6">
               {/* Add/Edit Form */}
-              <div className="bg-gray-50 rounded-xl p-4">
+              <div className="bg-gray-50 rounded-lg p-4">
                 <h4 className="text-lg font-semibold text-gray-900 mb-4">
                   {editingAllowanceDeduction ? 'Edit' : 'Add'} Allowance/Deduction
                 </h4>
@@ -3534,7 +3434,7 @@ export default function Employees() {
                         type="text"
                         value={allowanceDeductionName}
                         onChange={(e) => setAllowanceDeductionName(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                         placeholder="e.g., TAX, Medical Allowance"
                         required
                       />
@@ -3547,7 +3447,7 @@ export default function Employees() {
                         min="0"
                         value={allowanceDeductionAmount}
                         onChange={(e) => setAllowanceDeductionAmount(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                         placeholder="0.00"
                         required
                       />
@@ -3559,7 +3459,7 @@ export default function Employees() {
                       <select
                         value={allowanceDeductionType}
                         onChange={(e) => setAllowanceDeductionType(e.target.value as 'allowance' | 'deduction')}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                         required
                       >
                         <option value="allowance">Allowance</option>
@@ -3571,7 +3471,7 @@ export default function Employees() {
                       <select
                         value={allowanceDeductionAmountType}
                         onChange={(e) => setAllowanceDeductionAmountType(e.target.value as 'fixed' | 'percentage')}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                         required
                       >
                         <option value="fixed">Fixed Amount</option>
@@ -3584,14 +3484,14 @@ export default function Employees() {
                       <button
                         type="button"
                         onClick={resetAllowanceDeductionForm}
-                        className="px-6 py-3 bg-gray-500 text-white rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                        className="px-4 py-2 bg-gray-500 text-white rounded-lg font-medium transition shadow-sm"
                       >
                         Cancel
                       </button>
                     )}
                     <button
                       type="submit"
-                      className="px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                      className="px-4 py-2 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg font-medium transition shadow-sm"
                     >
                       {editingAllowanceDeduction ? 'Update' : 'Add'}
                     </button>
@@ -3611,18 +3511,10 @@ export default function Employees() {
                         <div className="flex-1">
                           <div className="flex items-center space-x-3">
                             <span className="font-medium text-gray-900">{item.name}</span>
-                            <span className={`px-2 py-1 text-xs rounded-full ${
-                              item.type === 'allowance'
-                                ? 'bg-green-100 text-green-800'
-                                : 'bg-red-100 text-red-800'
-                            }`}>
+                            <span className={`px-2 py-1 text-xs rounded-full ${ item.type === 'allowance' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }`}>
                               {item.type}
                             </span>
-                            <span className={`px-2 py-1 text-xs rounded-full ${
-                              item.amount_type === 'fixed'
-                                ? 'bg-blue-100 text-blue-800'
-                                : 'bg-purple-100 text-purple-800'
-                            }`}>
+                            <span className={`px-2 py-1 text-xs rounded-full ${ item.amount_type === 'fixed' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800' }`}>
                               {item.amount_type}
                             </span>
                           </div>
@@ -3635,7 +3527,7 @@ export default function Employees() {
                         <div className="flex items-center space-x-2">
                           <button
                             onClick={() => handleEditAllowanceDeduction(item)}
-                            className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors duration-200"
+                            className="p-2 text-cyan-700 hover:text-cyan-800 hover:bg-blue-50 rounded-lg transition-colors duration-200"
                             title="Edit"
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3665,24 +3557,24 @@ export default function Employees() {
       {/* Leave Management Modal */}
       {showLeaveModal && activeEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowLeaveModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl p-6 max-h-[90vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowLeaveModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-xl flex items-center justify-center text-white text-lg">
-                  📅
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                  <CalendarDays className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-gray-900">Leave Management</h3>
                   <p className="text-sm text-gray-600">{activeEmployee.first_name} {activeEmployee.last_name} ({activeEmployee.employee_code})</p>
                 </div>
               </div>
-              <button onClick={() => setShowLeaveModal(false)} className="absolute top-4 right-4 bg-gradient-to-r from-red-500 to-red-600 text-white p-2 rounded-full shadow-lg hover:shadow-xl transform hover:scale-110 transition-all duration-200 hover:from-red-600 hover:to-red-700">✕</button>
+              <button onClick={() => setShowLeaveModal(false)} className="absolute top-4 right-4 bg-red-500 text-white p-2 rounded-full shadow-sm transition-colors hover:bg-red-600">✕</button>
             </div>
 
             <div className="space-y-6">
               {/* Add Leave Balance Form */}
-              <div className="bg-gray-50 rounded-xl p-6">
+              <div className="bg-gray-50 rounded-lg p-6">
                 <h4 className="text-lg font-semibold text-gray-900 mb-4">Add Leave Balance</h4>
                 <div className="flex flex-col sm:flex-row gap-4 items-end">
                   {/* Leave Type - Medium width */}
@@ -3781,7 +3673,7 @@ export default function Employees() {
                               <p className="text-xs text-gray-600">
                                 {balance.days} days
                                 <span className="ml-2">• Paid: <span className={balance.paid ? 'text-emerald-600' : 'text-amber-600'}>{balance.paid ? 'Yes' : 'No'}</span></span>
-                                <span className="ml-2">• Approval: <span className="text-blue-600 capitalize">{balance.approval}</span></span>
+                                <span className="ml-2">• Approval: <span className="text-cyan-700 capitalize">{balance.approval}</span></span>
                               </p>
                             </div>
                           </div>
@@ -3813,7 +3705,7 @@ export default function Employees() {
                 </button>
                 <button
                   type="button"
-                  className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105"
+                  className="bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-2 rounded-lg font-medium transition"
                 >
                   Save Leave Balances
                 </button>
@@ -3826,8 +3718,8 @@ export default function Employees() {
       {/* Resign Employee Modal */}
       {showResignModal && resignEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={closeResignEmployeeModal} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto text-black">
+          <div className="absolute inset-0 bg-black/40" onClick={closeResignEmployeeModal} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto text-black">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">Resign Employee</h3>
@@ -3861,15 +3753,15 @@ export default function Employees() {
             </div>
 
             <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-              <label className="flex items-center justify-between rounded-xl border border-gray-200 px-3 py-2">
+              <label className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2">
                 <span className="text-sm text-gray-700">Documents Returned</span>
                 <input type="checkbox" checked={documentsReturned} onChange={(e) => setDocumentsReturned(e.target.checked)} />
               </label>
-              <label className="flex items-center justify-between rounded-xl border border-gray-200 px-3 py-2">
+              <label className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2">
                 <span className="text-sm text-gray-700">Handover Documents Submitted</span>
                 <input type="checkbox" checked={handoverDocumentsSubmitted} onChange={(e) => setHandoverDocumentsSubmitted(e.target.checked)} />
               </label>
-              <label className="flex items-center justify-between rounded-xl border border-gray-200 px-3 py-2">
+              <label className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2">
                 <span className="text-sm text-gray-700">Equipment Returned</span>
                 <input type="checkbox" checked={equipmentReturned} onChange={(e) => setEquipmentReturned(e.target.checked)} />
               </label>
@@ -3940,7 +3832,7 @@ export default function Employees() {
                 type="button"
                 onClick={submitResignEmployee}
                 disabled={resigningEmployee}
-                className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 text-white font-medium hover:from-amber-700 hover:to-orange-700 disabled:opacity-60"
+                className="px-4 py-2 rounded-lg bg-amber-600 text-white font-medium hover:bg-amber-700 disabled:opacity-60"
               >
                 {resigningEmployee ? 'Saving...' : 'Mark as Resigned'}
               </button>
@@ -3952,8 +3844,8 @@ export default function Employees() {
       {/* Make Wallet Modal */}
       {showWalletModal && walletEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={closeWalletModal} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto text-black">
+          <div className="absolute inset-0 bg-black/40" onClick={closeWalletModal} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto text-black">
             <div className="flex items-start justify-between mb-4">
               <h3 className="text-lg font-bold text-gray-900">
                 {walletModalMode === 'create' ? 'Make Wallet' : 'Edit Wallet Value'}
@@ -3993,7 +3885,7 @@ export default function Employees() {
                 type="button"
                 onClick={submitEmployeeWallet}
                 disabled={walletModalSaving}
-                className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-medium hover:from-emerald-600 hover:to-teal-600 disabled:opacity-60"
+                className="px-4 py-2 rounded-lg bg-emerald-500 text-white font-medium hover:bg-emerald-600 disabled:opacity-60"
               >
                 {walletModalSaving
                   ? (walletModalMode === 'create' ? 'Creating...' : 'Updating...')
@@ -4007,8 +3899,8 @@ export default function Employees() {
       {/* Confirm Modal */}
       {confirmOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={closeConfirm} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-black/40" onClick={closeConfirm} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between mb-4">
               <h3 className="text-lg font-bold text-gray-900">{confirmTitle || 'Confirm'}</h3>
               <button onClick={closeConfirm} className="text-gray-500 hover:text-gray-700">✕</button>
@@ -4017,13 +3909,13 @@ export default function Employees() {
             <div className="flex justify-end space-x-3">
               <button
                 onClick={closeConfirm}
-                className="px-5 py-2 rounded-xl bg-gray-200 text-gray-800 hover:bg-gray-300 transition"
+                className="px-5 py-2 rounded-lg bg-gray-200 text-gray-800 hover:bg-gray-300 transition"
               >
                 Cancel
               </button>
               <button
                 onClick={async () => { if (confirmAction) await confirmAction(); }}
-                className="px-5 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 transition"
+                className="px-5 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 transition"
               >
                 Confirm
               </button>
@@ -4035,11 +3927,11 @@ export default function Employees() {
       {/* Notification Modal */}
       {noticeOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={closeNotice} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-black/40" onClick={closeNotice} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center space-x-2">
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white ${noticeType === 'success' ? 'bg-green-500' : noticeType === 'error' ? 'bg-red-500' : 'bg-blue-500'}`}>
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white ${noticeType === 'success' ? 'bg-green-500' : noticeType === 'error' ? 'bg-red-500' : 'bg-cyan-700'}`}>
                   {noticeType === 'success' ? '✔' : noticeType === 'error' ? '⚠' : 'ℹ'}
                 </div>
                 <h3 className="text-lg font-bold text-gray-900">{noticeTitle || (noticeType === 'success' ? 'Success' : noticeType === 'error' ? 'Error' : 'Notice')}</h3>
@@ -4050,7 +3942,7 @@ export default function Employees() {
             <div className="flex justify-end">
               <button
                 onClick={closeNotice}
-                className={`px-5 py-2 rounded-xl text-white ${noticeType === 'success' ? 'bg-green-600 hover:bg-green-700' : noticeType === 'error' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} transition`}
+                className={`px-5 py-2 rounded-lg text-white ${noticeType === 'success' ? 'bg-green-600 hover:bg-green-700' : noticeType === 'error' ? 'bg-red-600 hover:bg-red-700' : 'bg-cyan-700 hover:bg-cyan-800'} transition`}
               >
                 OK
               </button>

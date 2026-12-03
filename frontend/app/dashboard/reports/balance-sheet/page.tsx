@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -117,7 +118,7 @@ export default function BalanceSheetReportPage() {
 
   const renderSection = (title: string, rows: Array<{ label: string; key: string; total?: boolean }>, data: SectionData, accent: string) => (
     <div className="rounded-2xl border border-violet-100 overflow-hidden">
-      <div className={`bg-gradient-to-r ${accent} px-4 py-3 text-white font-bold text-sm`}>{title}</div>
+      <div className={`${accent} px-4 py-3 text-white font-bold text-sm`}>{title}</div>
       <div className="divide-y divide-violet-50">
         {rows.map((row) => (
           <div key={row.key} className={`flex items-center justify-between px-4 py-3 text-black ${row.total ? 'bg-violet-50/60 font-bold' : ''}`}>
@@ -131,9 +132,7 @@ export default function BalanceSheetReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -194,14 +193,14 @@ export default function BalanceSheetReportPage() {
             { label: 'Bank Balance', key: 'bank_balance' },
             { label: 'Loan Receivable', key: 'loan_receivable' },
             { label: 'Total Assets', key: 'total_assets', total: true },
-          ], assets, 'from-emerald-600 to-teal-600')}
+          ], assets, 'bg-emerald-600')}
           <div className="space-y-4">
             {renderSection('Liabilities', [
               { label: 'Investor Funds', key: 'investor_deposits' },
               { label: 'Borrowings', key: 'borrowed_funds' },
               { label: 'Total Liabilities', key: 'total_liabilities', total: true },
-            ], liabilities, 'from-amber-600 to-orange-600')}
-            {renderSection('Equity', [{ label: 'Capital / Retained Earnings', key: 'equity', total: true }], { equity }, 'from-violet-600 to-purple-600')}
+            ], liabilities, 'bg-amber-600')}
+            {renderSection('Equity', [{ label: 'Capital / Retained Earnings', key: 'equity', total: true }], { equity }, 'bg-violet-600')}
           </div>
         </div>
       </ReportTable>

@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -346,19 +347,13 @@ export default function SavingsLedgerReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-yellow-50 via-orange-50 to-amber-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-yellow-50 via-orange-50 to-amber-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-yellow-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-orange-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-amber-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
         {widgetNotice ? (
@@ -373,7 +368,7 @@ export default function SavingsLedgerReportPage() {
         ) : null}
 
         {showHeaderWidget ? (
-        <div className="bg-white/85 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(146,64,14,0.45)] p-6 md:p-7 relative">
+        <div className="bg-white rounded-xl border border-white/70 shadow-md p-6 md:p-7 relative">
           <WidgetCloseGate>
             <button
               type="button"
@@ -417,7 +412,7 @@ export default function SavingsLedgerReportPage() {
           {visibleStatsCards.length > 0 ? (
             <div className="mt-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3">
               {visibleStatsCards.map((card) => (
-                <div key={card.key} className="rounded-xl bg-white/90 border border-orange-100 shadow-sm p-4 relative">
+                <div key={card.key} className="rounded-xl bg-white border border-orange-100 shadow-sm p-4 relative">
                   <WidgetCloseGate>
                     <button
                       type="button"
@@ -438,7 +433,7 @@ export default function SavingsLedgerReportPage() {
         ) : null}
 
         {showFiltersWidget ? (
-        <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-orange-100 shadow-[0_18px_40px_-24px_rgba(146,64,14,0.45)] p-5 relative">
+        <div className="bg-white rounded-xl border border-orange-100 shadow-md p-5 relative">
           <WidgetCloseGate>
             <button
               type="button"
@@ -458,7 +453,7 @@ export default function SavingsLedgerReportPage() {
               <button
                 type="button"
                 onClick={applyFilters}
-                className="rounded-lg bg-gradient-to-r from-orange-600 to-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:from-orange-700 hover:to-amber-700"
+                className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700"
               >
                 Apply
               </button>
@@ -537,7 +532,7 @@ export default function SavingsLedgerReportPage() {
         ) : null}
 
         {showLedgerWidget ? (
-        <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-orange-100 shadow-[0_18px_40px_-24px_rgba(146,64,14,0.45)] p-5 relative">
+        <div className="bg-white rounded-xl border border-orange-100 shadow-md p-5 relative">
           <WidgetCloseGate>
             <button
               type="button"
@@ -560,7 +555,7 @@ export default function SavingsLedgerReportPage() {
 
           {loading ? (
             <div className="py-8 flex justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-600"></div>
+              <InlineSkeleton />
             </div>
           ) : rows.length === 0 ? (
             <p className="text-sm text-slate-500">No ledger entries found for the selected filters.</p>
@@ -689,14 +684,14 @@ export default function SavingsLedgerReportPage() {
               ×
             </button>
           </WidgetCloseGate>
-          <div className="rounded-2xl border border-orange-100 bg-white/86 backdrop-blur-xl p-4">
+          <div className="rounded-2xl border border-orange-100 bg-white p-4">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-emerald-700" />
               <p className="font-bold text-slate-900">Deposit Momentum</p>
             </div>
             <p className="text-sm text-slate-600 mt-2">Watch inflow consistency by filtering account types, dates, and customer patterns.</p>
           </div>
-          <div className="rounded-2xl border border-orange-100 bg-white/86 backdrop-blur-xl p-4">
+          <div className="rounded-2xl border border-orange-100 bg-white p-4">
             <div className="flex items-center gap-2">
               <TrendingDown className="h-5 w-5 text-rose-700" />
               <p className="font-bold text-slate-900">Withdrawal Pressure</p>

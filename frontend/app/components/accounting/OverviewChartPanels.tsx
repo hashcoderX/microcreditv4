@@ -133,7 +133,7 @@ export function VerticalBarChart({ title, bars, currency, showSign = false }: Ba
               </p>
               <div className="w-full flex items-end justify-center h-36">
                 <div
-                  className={`w-full max-w-[52px] rounded-t-xl shadow-sm chart-animate-bar chart-animate-fill ${negative ? 'bg-gradient-to-t from-rose-600 to-rose-400' : ''}`}
+                  className={`w-full max-w-[52px] rounded-t-xl shadow-sm chart-animate-bar chart-animate-fill ${negative ? 'bg-rose-600' : ''}`}
                   style={{
                     height: `${height}%`,
                     background: negative ? undefined : bar.color,
@@ -201,7 +201,7 @@ function ChartPanel({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm h-full chart-animate-panel">
+    <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm h-full chart-animate-panel">
       <div className="flex items-center gap-2 mb-4">
         <Icon className="h-4 w-4 text-violet-700 chart-animate-icon" />
         <h3 className="text-sm font-bold text-black">{title}</h3>

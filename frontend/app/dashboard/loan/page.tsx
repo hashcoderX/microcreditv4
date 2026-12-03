@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from "axios";
 import { useCallback, useEffect, useState } from "react";
@@ -181,29 +182,23 @@ export default function LoanDashboardPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
+        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white p-3 shadow-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
+                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-cyan-700">
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
+                <h1 className="max-w-[220px] truncate text-base font-bold text-slate-900 sm:max-w-none sm:text-xl">
                   <CompanyNameText />
                 </h1>
               </div>
@@ -235,7 +230,7 @@ export default function LoanDashboardPage() {
                 </span>
               </button>
 
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
+              <div className="hidden items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left sm:flex">
                 <div className="leading-tight">
                   <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
                   <p className="truncate text-[11px] text-slate-500">{roleName}</p>
@@ -245,7 +240,7 @@ export default function LoanDashboardPage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
+                className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
               >
                 Logout
               </button>
@@ -260,18 +255,18 @@ export default function LoanDashboardPage() {
         ) : null}
 
         {!showAnyWidget ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
             All widgets are hidden. Use Restore Hidden Widgets from the dashboard to bring them back.
           </div>
         ) : null}
 
         {showHeaderWidget ? (
-        <div className="relative bg-white/82 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(14,116,144,0.45)] p-6 md:p-7 flex items-start justify-between gap-4 flex-wrap">
+        <div className="relative bg-white rounded-xl border border-white/70 shadow-md p-6 md:p-7 flex items-start justify-between gap-4 flex-wrap">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}header`)}
-              className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
               aria-label="Hide loan dashboard header widget"
             >
               ×
@@ -290,7 +285,7 @@ export default function LoanDashboardPage() {
             <button
               type="button"
               onClick={() => router.push("/dashboard/office-collections")}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-semibold shadow-sm flex items-center gap-2"
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm flex items-center gap-2"
             >
               <Wallet className="h-4 w-4" />
               Office Collection
@@ -298,7 +293,7 @@ export default function LoanDashboardPage() {
             <button
               type="button"
               onClick={() => router.push("/dashboard/loan/request")}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white text-sm font-semibold shadow-sm flex items-center gap-2"
+              className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold shadow-sm flex items-center gap-2"
             >
               <PlusCircle className="h-4 w-4" />
               New Loan Request
@@ -324,12 +319,12 @@ export default function LoanDashboardPage() {
         ) : null}
 
         {showOperationsWidget ? (
-        <div className="relative bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-5">
+        <div className="relative bg-white rounded-xl border border-cyan-100 shadow-md p-5">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}operations`)}
-              className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
               aria-label="Hide loan operations widget"
             >
               ×
@@ -366,7 +361,7 @@ export default function LoanDashboardPage() {
                           void hideWidget(`${widgetPrefix}operation_${item.key}`);
                         }
                       }}
-                      className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                      className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
                       aria-label={`Hide ${item.title} widget`}
                     >
                       ×
@@ -388,12 +383,12 @@ export default function LoanDashboardPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {showOverviewWidget ? (
-          <div className="relative lg:col-span-2 rounded-2xl border border-cyan-100 bg-white/90 p-6">
+          <div className="relative lg:col-span-2 rounded-2xl border border-cyan-100 bg-white p-6">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}overview`)}
-                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
                 aria-label="Hide module overview widget"
               >
                 ×
@@ -416,7 +411,7 @@ export default function LoanDashboardPage() {
               <button
                 type="button"
                 onClick={() => router.push("/dashboard/loan/request")}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white text-sm font-semibold hover:from-cyan-700 hover:to-blue-700 flex items-center gap-2"
+                className="px-4 py-2 rounded-xl bg-cyan-600 text-white text-sm font-semibold hover:bg-cyan-700 flex items-center gap-2"
               >
                 <PlusCircle className="h-4 w-4" />
                 Create New Request
@@ -427,7 +422,7 @@ export default function LoanDashboardPage() {
 
           {showQuickActionsWidget ? (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-cyan-100 bg-white/90 p-4">
+            <div className="rounded-2xl border border-cyan-100 bg-white p-4">
               <WidgetCloseGate>
                 <button
                   type="button"

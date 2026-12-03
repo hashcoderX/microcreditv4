@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -26,11 +27,10 @@ import {
   Receipt,
   RefreshCw,
   Search,
-  Sparkles,
-} from 'lucide-react';
+  } from 'lucide-react';
 
 const inputClass =
-  'w-full rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/70';
+  'w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/70';
 
 type ViewMode = 'table';
 
@@ -297,11 +297,11 @@ function deriveDueSnapshotFromMortgageFallback(mortgage: Mortgage): DueSnapshot 
 
 function mortgageTypeMeta(type: string) {
   const key = String(type || 'other').toLowerCase();
-  if (key === 'vehicle') return { icon: Car, color: 'from-sky-500 to-blue-600', label: 'Vehicle' };
-  if (key === 'land') return { icon: Building2, color: 'from-emerald-500 to-teal-600', label: 'Land' };
-  if (key === 'house') return { icon: Home, color: 'from-violet-500 to-indigo-600', label: 'House' };
-  if (key === 'gold') return { icon: Gem, color: 'from-amber-500 to-orange-600', label: 'Gold' };
-  return { icon: Briefcase, color: 'from-slate-500 to-slate-700', label: 'Other' };
+  if (key === 'vehicle') return { icon: Car, color: 'bg-sky-500', label: 'Vehicle' };
+  if (key === 'land') return { icon: Building2, color: 'bg-emerald-500', label: 'Land' };
+  if (key === 'house') return { icon: Home, color: 'bg-violet-500', label: 'House' };
+  if (key === 'gold') return { icon: Gem, color: 'bg-amber-500', label: 'Gold' };
+  return { icon: Briefcase, color: 'bg-slate-500', label: 'Other' };
 }
 
 function statusTone(status: string): 'success' | 'warning' | 'info' | 'default' {
@@ -768,7 +768,7 @@ export default function Mortgages() {
       <button
         type="button"
         onClick={() => void openDetailsModal(id)}
-        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-100"
+        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-100"
       >
         <Eye className="h-3.5 w-3.5" />
         View
@@ -776,7 +776,7 @@ export default function Mortgages() {
       <button
         type="button"
         onClick={() => router.push(`/dashboard/mortgages/${id}/payments`)}
-        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
       >
         <Receipt className="h-3.5 w-3.5" />
         Payments
@@ -801,7 +801,7 @@ export default function Mortgages() {
         const TypeIcon = typeMeta.icon;
         return (
           <div className="flex items-center gap-2">
-            <div className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${typeMeta.color} text-white`}>
+            <div className={`flex h-9 w-9 items-center justify-center rounded-lg r ${typeMeta.color} text-white`}>
               <TypeIcon className="h-4 w-4" />
             </div>
             <div>
@@ -879,7 +879,7 @@ export default function Mortgages() {
     showPortfolioWidget;
 
   const pageFallback = (
-    <div className="flex min-h-screen items-center justify-center bg-[#070d1a]">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <div className="flex flex-col items-center gap-4">
         <div className="h-14 w-14 animate-spin rounded-full border-2 border-cyan-400/30 border-t-cyan-400" />
         <p className="text-sm font-medium text-cyan-100/80">Loading portfolio...</p>
@@ -889,101 +889,41 @@ export default function Mortgages() {
 
   return (
     <ClientMountGate fallback={pageFallback}>
-      <div className="relative min-h-screen overflow-hidden bg-[#f4f8fc]">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-24 top-0 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
-          <div className="absolute right-0 top-24 h-[28rem] w-[28rem] rounded-full bg-blue-500/15 blur-3xl" />
-          <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-teal-400/15 blur-3xl" />
-          <div
-            className="absolute inset-0 opacity-[0.35]"
-            style={{
-              backgroundImage:
-                'radial-gradient(circle at 1px 1px, rgba(14,116,144,0.12) 1px, transparent 0)',
-              backgroundSize: '28px 28px',
-            }}
-          />
-        </div>
+      <div className="relative min-h-screen overflow-hidden bg-slate-50">
 
         <div className="relative z-10 mx-auto max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center">
-                <div className="flex items-center space-x-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                    <span className="text-sm font-bold text-white">DOF</span>
-                  </div>
-                  <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                    <CompanyNameText />
-                  </h1>
-                </div>
-              </div>
-
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => router.push('/dashboard/mortgages')}
-                  className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-                >
-                  Back to Mortgages
-                </button>
-
-                <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                  <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                  <span>System Online</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => router.push('/dashboard/action-center')}
-                  className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-                >
-                  <span className="text-base">🔔</span>
-                  <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                  <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                    {actionCenterTotalCount}
-                  </span>
-                </button>
-
-                <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                  <div className="leading-tight">
-                    <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                    <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-                >
-                  Logout
-                </button>
-              </div>
-            </div>
-          </nav>
+          <ModuleTopBar
+            title="Mortgage portfolio"
+            onBack={() => router.push('/dashboard/mortgages')}
+            backLabel="Back to Mortgages"
+            actionCenterCount={actionCenterTotalCount}
+            displayName={displayName}
+            roleName={roleName}
+            onLogout={handleLogout}
+            inset
+          />
 
           {widgetNotice ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
               {widgetNotice}
             </div>
           ) : null}
 
           {!showAnyWidget ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
               All widgets are hidden. Use Restore Hidden Widgets from the dashboard to bring them back.
             </div>
           ) : null}
 
           {/* Hero */}
           {showHeroWidget ? (
-          <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#0b1224] via-[#0f2744] to-[#0c4a6e] text-white shadow-[0_30px_80px_-24px_rgba(8,47,73,0.75)]">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(34,211,238,0.22),transparent_45%)]" />
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-900 shadow-sm">
             <div className="relative p-6 md:p-8">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}hero`)}
-                  className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-white/85 text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide portfolio hero widget"
                 >
                   ×
@@ -991,20 +931,19 @@ export default function Mortgages() {
               </WidgetCloseGate>
               <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                 <div className="max-w-2xl">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-100">
-                    <Sparkles className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                     Mortgage Portfolio
                   </span>
-                  <h1 className="mt-4 text-3xl font-black tracking-tight md:text-4xl">Approved Book Command Center</h1>
-                  <p className="mt-2 text-sm leading-relaxed text-cyan-50/85 md:text-base">
+                  <h1 className="mt-4 text-xl font-semibold">Approved Book Command Center</h1>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-500 md:text-base">
                     Track exposure, installments, due dates, and collections across your live approved mortgage portfolio.
                   </p>
-                  <div className="mt-4 flex flex-wrap gap-2 text-xs text-cyan-100/90">
-                    <span className="rounded-lg bg-white/10 px-2.5 py-1">Dashboard</span>
-                    <span className="text-cyan-200/50">/</span>
-                    <span className="rounded-lg bg-white/10 px-2.5 py-1">Mortgages</span>
-                    <span className="text-cyan-200/50">/</span>
-                    <span className="rounded-lg bg-cyan-400/20 px-2.5 py-1 font-semibold text-white">Portfolio</span>
+                  <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-500">
+                    <span className="rounded-lg bg-white px-2.5 py-1">Dashboard</span>
+                    <span className="text-slate-500">/</span>
+                    <span className="rounded-lg bg-white px-2.5 py-1">Mortgages</span>
+                    <span className="text-slate-500">/</span>
+                    <span className="rounded-lg bg-slate-50 px-2.5 py-1 font-semibold text-slate-900">Portfolio</span>
                   </div>
                 </div>
 
@@ -1012,14 +951,14 @@ export default function Mortgages() {
                   <button
                     type="button"
                     onClick={() => router.push('/dashboard')}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     Dashboard
                   </button>
                   <button
                     type="button"
                     onClick={() => router.back()}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Back
@@ -1032,12 +971,12 @@ export default function Mortgages() {
 
           {/* Filters */}
           {showFiltersWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/90 shadow-[0_22px_55px_-34px_rgba(14,116,144,0.45)] backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}filters`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide portfolio filters widget"
               >
                 ×
@@ -1059,7 +998,7 @@ export default function Mortgages() {
 
             {filtersOpen && (
               <div className="space-y-4 p-5">
-                <div className="rounded-xl border border-cyan-100 bg-cyan-50/60 px-3 py-2 text-xs font-medium text-cyan-900">
+                <div className="rounded-lg border border-cyan-100 bg-cyan-50/60 px-3 py-2 text-xs font-medium text-cyan-900">
                   {activeFilterCount > 0
                     ? `${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'} applied in search form.`
                     : 'No active filters. Press Enter inside any field or click Apply Filters to search.'}
@@ -1108,7 +1047,7 @@ export default function Mortgages() {
                     type="button"
                     onClick={clearFilters}
                     disabled={loading}
-                    className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
                     Clear
                   </button>
@@ -1116,7 +1055,7 @@ export default function Mortgages() {
                     type="button"
                     onClick={applyFilters}
                     disabled={loading}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 transition hover:from-cyan-700 hover:to-blue-700 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700 disabled:opacity-60"
                   >
                     <Search className="h-4 w-4" />
                     {loading ? 'Applying...' : 'Apply Filters'}
@@ -1128,12 +1067,12 @@ export default function Mortgages() {
           ) : null}
 
           {showChargePreviewWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_22px_55px_-34px_rgba(14,116,144,0.45)] backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}charge_preview`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide charge preview widget"
               >
                 ×
@@ -1149,23 +1088,23 @@ export default function Mortgages() {
               </p>
             </div>
             <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-5">
-              <div className="rounded-2xl border border-cyan-100 bg-cyan-50/60 p-4">
+              <div className="rounded-lg border border-cyan-100 bg-cyan-50/60 p-4">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-cyan-700">Processing Charges</p>
                 <p className="mt-2 text-xl font-black text-cyan-900">{formatAmount(chargePreview.totalProcessingCharges)}</p>
               </div>
-              <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
+              <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-4">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">Document Charges</p>
                 <p className="mt-2 text-xl font-black text-blue-900">{formatAmount(chargePreview.totalDocumentCharges)}</p>
               </div>
-              <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
+              <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-4">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-700">Stamp Charges</p>
                 <p className="mt-2 text-xl font-black text-indigo-900">{formatAmount(chargePreview.totalStampCharges)}</p>
               </div>
-              <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-4">
+              <div className="rounded-lg border border-amber-100 bg-amber-50/70 p-4">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-700">Other Charges</p>
                 <p className="mt-2 text-xl font-black text-amber-900">{formatAmount(chargePreview.totalOtherCharges)}</p>
               </div>
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/80 p-4">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Total Charges</p>
                 <p className="mt-2 text-xl font-black text-emerald-900">{formatAmount(chargePreview.totalChargeAmount)}</p>
               </div>
@@ -1175,12 +1114,12 @@ export default function Mortgages() {
 
           {/* Portfolio list */}
           {showPortfolioWidget ? (
-          <section className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/95 shadow-[0_24px_60px_-34px_rgba(14,116,144,0.5)] backdrop-blur-xl">
+          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}portfolio_list`)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide portfolio list widget"
               >
                 ×
@@ -1188,13 +1127,13 @@ export default function Mortgages() {
             </WidgetCloseGate>
             <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Portfolio Accounts</h2>
+                <h2 className="text-lg font-semibold text-slate-900">Portfolio Accounts</h2>
                 <p className="text-sm text-slate-500">
                   {totalRows} record{totalRows === 1 ? '' : 's'} • Page {currentPage} of {lastPage}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
                   <button
                     type="button"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-cyan-800 shadow-sm"
@@ -1207,7 +1146,7 @@ export default function Mortgages() {
                   type="button"
                   onClick={() => token && fetchMortgages(token, currentPage)}
                   disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-2 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-2 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-100 disabled:opacity-60"
                 >
                   <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                   Refresh
@@ -1222,7 +1161,7 @@ export default function Mortgages() {
               </div>
             ) : mortgages.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700">
+                <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700">
                   <Briefcase className="h-8 w-8" />
                 </div>
                 <h3 className="mt-4 text-lg font-bold text-slate-900">No approved mortgages found</h3>
@@ -1230,7 +1169,7 @@ export default function Mortgages() {
                 <button
                   type="button"
                   onClick={() => router.push('/dashboard/mortgages/create')}
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md"
+                  className="mt-5 inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm"
                 >
                   <Plus className="h-4 w-4" />
                   Create Mortgage
@@ -1241,7 +1180,7 @@ export default function Mortgages() {
                 {visibleTableColumns.length > 0 ? (
                   <table className="min-w-[1080px] w-full">
                     <thead>
-                      <tr className="bg-gradient-to-r from-slate-900 via-slate-800 to-cyan-900 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+                      <tr className="bg-slate-50 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600">
                         {visibleTableColumns.map((column) => (
                           <th key={column.key} className={`${column.thClassName || ''} px-4 py-3`}>
                             <div className="flex items-center justify-between gap-2">
@@ -1250,7 +1189,7 @@ export default function Mortgages() {
                                 <button
                                   type="button"
                                   onClick={() => void hideWidget(`${widgetPrefix}table_column_${column.key}`)}
-                                  className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-cyan-200/80 bg-white/90 text-[10px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                                  className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-cyan-200/80 bg-white text-[10px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
                                   aria-label={`Hide ${column.label} column`}
                                 >
                                   ×
@@ -1295,19 +1234,19 @@ export default function Mortgages() {
                     type="button"
                     disabled={loading || currentPage <= 1}
                     onClick={() => token && fetchMortgages(token, currentPage - 1)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ChevronLeft className="h-4 w-4" />
                     Prev
                   </button>
-                  <span className="rounded-xl border border-cyan-100 bg-white px-4 py-2 text-sm font-bold text-cyan-800">
+                  <span className="rounded-lg border border-cyan-100 bg-white px-4 py-2 text-sm font-bold text-cyan-800">
                     {currentPage} / {lastPage}
                   </span>
                   <button
                     type="button"
                     disabled={loading || currentPage >= lastPage}
                     onClick={() => token && fetchMortgages(token, currentPage + 1)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Next
                     <ChevronRight className="h-4 w-4" />
@@ -1321,7 +1260,7 @@ export default function Mortgages() {
 
         {/* Payment toast */}
         {paymentToast && (
-          <div className="fixed bottom-24 right-5 z-[60] rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-xl">
+          <div className="fixed bottom-24 right-5 z-[60] rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-sm">
             {paymentToast}
           </div>
         )}
@@ -1337,34 +1276,34 @@ export default function Mortgages() {
           ) : detailsMortgage ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Status</p>
                   <p className="mt-1 text-sm font-bold capitalize text-slate-900">{textOrDash(detailsMortgage.status)}</p>
                 </div>
-                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Type</p>
                   <p className="mt-1 text-sm font-bold capitalize text-slate-900">{textOrDash(detailsMortgage.mortgage_type)}</p>
                 </div>
-                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Branch ID</p>
                   <p className="mt-1 text-sm font-bold text-slate-900">{textOrDash(detailsMortgage.branch_id)}</p>
                 </div>
-                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Start Date</p>
                   <p className="mt-1 text-sm font-bold text-slate-900">{formatDate(detailsMortgage.start_date)}</p>
                 </div>
-                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Due Date</p>
                   <p className="mt-1 text-sm font-bold text-slate-900">{formatDate(detailsDueSnapshot?.dueDate || detailsMortgage.due_date)}</p>
                 </div>
-                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">End Date</p>
                   <p className="mt-1 text-sm font-bold text-slate-900">{mortgageEndDate(detailsMortgage)}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="rounded-2xl border border-cyan-100 bg-cyan-50/40 p-4">
+                <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-4">
                   <p className="text-xs font-bold uppercase tracking-wide text-cyan-800">Customer</p>
                   <div className="mt-2 space-y-1.5 text-sm text-slate-700">
                     <p>Name: {textOrDash(`${detailsMortgage.customer?.first_name || ''} ${detailsMortgage.customer?.last_name || ''}`.trim())}</p>
@@ -1375,7 +1314,7 @@ export default function Mortgages() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4">
+                <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-4">
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-700">Financial</p>
                   <div className="mt-2 grid grid-cols-1 gap-1.5 text-sm text-slate-700 sm:grid-cols-2">
                     <p>Requested: {formatAmount(detailsMortgage.requested_amount)}</p>
@@ -1399,7 +1338,7 @@ export default function Mortgages() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/35 p-4">
+              <div className="rounded-lg border border-emerald-100 bg-emerald-50/35 p-4">
                 <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Asset</p>
                 <div className="mt-2 grid grid-cols-1 gap-1.5 text-sm text-slate-700 sm:grid-cols-2">
                   <p>Asset Type: {textOrDash(detailsMortgage.asset?.asset_type || detailsMortgage.mortgage_type)}</p>
@@ -1417,7 +1356,7 @@ export default function Mortgages() {
               </div>
 
               {detailsMortgage.valuation ? (
-                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/35 p-4">
+                <div className="rounded-lg border border-indigo-100 bg-indigo-50/35 p-4">
                   <p className="text-xs font-bold uppercase tracking-wide text-indigo-800">Valuation</p>
                   <div className="mt-2 grid grid-cols-1 gap-1.5 text-sm text-slate-700 sm:grid-cols-2">
                     <p>Market Value: {formatAmount(detailsMortgage.valuation.market_value)}</p>
@@ -1428,12 +1367,12 @@ export default function Mortgages() {
                 </div>
               ) : null}
 
-              <div className="rounded-2xl border border-amber-100 bg-amber-50/35 p-4">
+              <div className="rounded-lg border border-amber-100 bg-amber-50/35 p-4">
                 <p className="text-xs font-bold uppercase tracking-wide text-amber-800">Guarantors</p>
                 {detailsMortgage.guarantors && detailsMortgage.guarantors.length > 0 ? (
                   <div className="mt-2 space-y-2">
                     {detailsMortgage.guarantors.map((guarantor, index) => (
-                      <div key={`${guarantor.nic || guarantor.name || 'g'}-${index}`} className="rounded-lg border border-amber-100 bg-white/75 p-3 text-sm text-slate-700">
+                      <div key={`${guarantor.nic || guarantor.name || 'g'}-${index}`} className="rounded-lg border border-amber-100 bg-white p-3 text-sm text-slate-700">
                         <p>Name: {textOrDash(guarantor.name)}</p>
                         <p>NIC: {textOrDash(guarantor.nic)}</p>
                         <p>Phone: {textOrDash(guarantor.phone)}</p>
@@ -1454,7 +1393,7 @@ export default function Mortgages() {
         <Modal isOpen={paymentOpen} onClose={() => setPaymentOpen(false)} title="Collect Payment" size="md">
           <div className="grid grid-cols-1 gap-4">
             {paymentMortgage && (
-              <div className="rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-50 to-blue-50 p-4">
+              <div className="rounded-lg border border-cyan-100 bg-cyan-50 p-4">
                 <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Period interest due</p>
                 <p className="mt-1 text-2xl font-black text-slate-900">
                   {formatAmount(computeInstallmentFigures(paymentMortgage).interestAmount)}

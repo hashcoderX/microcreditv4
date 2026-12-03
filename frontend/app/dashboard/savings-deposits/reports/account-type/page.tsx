@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -189,22 +190,16 @@ export default function SavingsAccountTypeReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-yellow-50 via-orange-50 to-amber-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-yellow-50 via-orange-50 to-amber-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-yellow-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-orange-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-amber-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <div className="bg-white/85 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(146,64,14,0.45)] p-6 md:p-7">
+        <div className="bg-white rounded-xl border border-white/70 shadow-md p-6 md:p-7">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
               <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-700 border border-orange-100">
@@ -236,27 +231,27 @@ export default function SavingsAccountTypeReportPage() {
           </div>
 
           <div className="mt-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            <div className="rounded-xl bg-white/90 border border-orange-100 shadow-sm p-4">
+            <div className="rounded-xl bg-white border border-orange-100 shadow-sm p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Account Types</p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{summary.account_types_count}</p>
             </div>
-            <div className="rounded-xl bg-white/90 border border-orange-100 shadow-sm p-4">
+            <div className="rounded-xl bg-white border border-orange-100 shadow-sm p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Accounts Touched</p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{summary.accounts_touched}</p>
             </div>
-            <div className="rounded-xl bg-white/90 border border-orange-100 shadow-sm p-4">
+            <div className="rounded-xl bg-white border border-orange-100 shadow-sm p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Transactions</p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{summary.total_transactions}</p>
             </div>
-            <div className="rounded-xl bg-white/90 border border-orange-100 shadow-sm p-4">
+            <div className="rounded-xl bg-white border border-orange-100 shadow-sm p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Deposits</p>
               <p className="text-2xl font-extrabold text-emerald-700 mt-1">{amount(summary.total_deposits)}</p>
             </div>
-            <div className="rounded-xl bg-white/90 border border-orange-100 shadow-sm p-4">
+            <div className="rounded-xl bg-white border border-orange-100 shadow-sm p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Withdrawals</p>
               <p className="text-2xl font-extrabold text-rose-700 mt-1">{amount(summary.total_withdrawals)}</p>
             </div>
-            <div className="rounded-xl bg-white/90 border border-orange-100 shadow-sm p-4">
+            <div className="rounded-xl bg-white border border-orange-100 shadow-sm p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Net Movement</p>
               <p className={`text-2xl font-extrabold mt-1 ${summary.net_movement >= 0 ? 'text-cyan-700' : 'text-rose-700'}`}>
                 {amount(summary.net_movement)}
@@ -265,7 +260,7 @@ export default function SavingsAccountTypeReportPage() {
           </div>
         </div>
 
-        <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-orange-100 p-4 shadow-sm">
+        <div className="bg-white rounded-2xl border border-orange-100 p-4 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
             <Filter className="h-4 w-4 text-orange-700" />
             <h3 className="text-sm font-bold text-slate-900">Filter Report</h3>
@@ -315,7 +310,7 @@ export default function SavingsAccountTypeReportPage() {
               type="button"
               onClick={applyFilters}
               disabled={loading}
-              className="rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
               Apply Filters
             </button>
@@ -330,7 +325,7 @@ export default function SavingsAccountTypeReportPage() {
           </div>
         </div>
 
-        <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-orange-100 p-4 shadow-sm">
+        <div className="bg-white rounded-2xl border border-orange-100 p-4 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
             <Layers3 className="h-4 w-4 text-orange-700" />
             <h3 className="text-sm font-bold text-slate-900">Breakdown by Account Type</h3>

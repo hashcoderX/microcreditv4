@@ -1,5 +1,7 @@
 'use client';
 
+import { Building2, CirclePause, CreditCard, Route, UsersRound, type LucideIcon } from 'lucide-react';
+import PageSkeleton from '@/app/components/PageSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -73,18 +75,18 @@ type DeleteType = 'routes' | 'groups' | 'centers' | 'loan-products';
 
 const API_BASE = '/api/microfinance/settings';
 const shellCardClass =
-  'bg-white/80 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_24px_65px_-30px_rgba(14,116,144,0.5)]';
+  'bg-white rounded-lg border border-slate-200 shadow-sm';
 const inputClass =
-  'w-full rounded-xl border border-cyan-100 bg-white/95 px-4 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition focus:border-cyan-300 focus:ring-2 focus:ring-cyan-200';
+  'w-full rounded-lg border border-cyan-100 bg-white px-4 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition focus:border-cyan-300 focus:ring-2 focus:ring-cyan-200';
 const fieldLabelClass = 'text-xs font-semibold uppercase tracking-wide text-slate-600';
 const fieldHintClass = 'text-[11px] text-slate-500';
 
-const tabs: Array<{ key: TabType; label: string; icon: string; desc: string }> = [
-  { key: 'routes', label: 'Routes', icon: '🛣️', desc: 'Manage field routes' },
-  { key: 'centers', label: 'Centers', icon: '🏢', desc: 'Configure centers' },
-  { key: 'groups', label: 'Groups', icon: '👥', desc: 'Build borrower groups' },
-  { key: 'loan_products', label: 'Loan Products', icon: '💳', desc: 'Product setup' },
-  { key: 'loan_lifecycle', label: 'Loan Hold/Close', icon: '⏸️', desc: 'Lifecycle actions' },
+const tabs: Array<{ key: TabType; label: string; icon: LucideIcon; desc: string }> = [
+  { key: 'routes', label: 'Routes', icon: Route, desc: 'Manage field routes' },
+  { key: 'centers', label: 'Centers', icon: Building2, desc: 'Configure centers' },
+  { key: 'groups', label: 'Groups', icon: UsersRound, desc: 'Build borrower groups' },
+  { key: 'loan_products', label: 'Loan Products', icon: CreditCard, desc: 'Product setup' },
+  { key: 'loan_lifecycle', label: 'Loan Hold/Close', icon: CirclePause, desc: 'Lifecycle actions' },
 ];
 
 const CENTER_DAYS = [
@@ -561,10 +563,10 @@ export default function MicrofinanceSettingsPage() {
 
   const dashboardStats = useMemo(
     () => [
-      { label: 'Routes', value: routes.length, accent: 'text-cyan-700', bg: 'from-cyan-500/20 to-sky-500/20' },
-      { label: 'Centers', value: centers.length, accent: 'text-sky-700', bg: 'from-sky-500/20 to-indigo-500/20' },
-      { label: 'Groups', value: groups.length, accent: 'text-indigo-700', bg: 'from-indigo-500/20 to-violet-500/20' },
-      { label: 'Loan Products', value: loanProducts.length, accent: 'text-violet-700', bg: 'from-violet-500/20 to-fuchsia-500/20' },
+      { label: 'Routes', value: routes.length, accent: 'text-cyan-700', bg: 'bg-cyan-500/20' },
+      { label: 'Centers', value: centers.length, accent: 'text-sky-700', bg: 'bg-sky-500/20' },
+      { label: 'Groups', value: groups.length, accent: 'text-indigo-700', bg: 'bg-indigo-500/20' },
+      { label: 'Loan Products', value: loanProducts.length, accent: 'text-violet-700', bg: 'bg-violet-500/20' },
     ],
     [routes.length, centers.length, groups.length, loanProducts.length]
   );
@@ -608,19 +610,13 @@ export default function MicrofinanceSettingsPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-cyan-50 via-sky-50 to-teal-100 px-4 py-8 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <div className="absolute -top-16 -left-10 h-72 w-72 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute top-40 right-0 h-96 w-96 rounded-full bg-sky-200 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-teal-200 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 px-4 py-8 relative overflow-hidden">
+      
 
       <div className="max-w-none mx-auto space-y-6 relative z-10">
         {!hiddenWidgetKeys.has(`${widgetPrefix}header`) && (
@@ -629,7 +625,7 @@ export default function MicrofinanceSettingsPage() {
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}header`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide header widget"
             >
               ×
@@ -640,12 +636,12 @@ export default function MicrofinanceSettingsPage() {
               <span className="inline-flex rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cyan-700">
               Microfinance Admin
               </span>
-              <h1 className="mt-3 text-2xl font-black tracking-tight text-slate-900 md:text-3xl">Settings Workspace</h1>
+              <h1 className="mt-3 text-slate-900 text-xl font-semibold">Settings Workspace</h1>
               <p className="mt-1 text-sm text-slate-600">Create, organize, and maintain routes, centers, groups, loan products, and lifecycle controls.</p>
             </div>
             <button
               onClick={() => router.push('/dashboard/microfinance')}
-              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-700"
+              className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-800"
             >
               Back
             </button>
@@ -653,12 +649,12 @@ export default function MicrofinanceSettingsPage() {
 
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             {visibleDashboardStats.map((stat) => (
-              <div key={stat.label} className={`relative rounded-2xl border border-white/80 bg-gradient-to-r ${stat.bg} p-4`}>
+              <div key={stat.label} className={`relative rounded-lg border border-slate-200 ${stat.bg} p-4`}>
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}stat_${String(stat.label).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`)}
-                    className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${stat.label} widget`}
                   >
                     ×
@@ -677,11 +673,11 @@ export default function MicrofinanceSettingsPage() {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key as TabType)}
-              className={`relative rounded-2xl border px-4 py-3 text-left transition-all ${
-                activeTab === tab.key
-                  ? 'border-cyan-300 bg-gradient-to-r from-cyan-600 to-sky-600 text-white shadow-xl shadow-cyan-700/30'
-                  : 'border-white/80 bg-white/80 text-slate-700 hover:bg-white hover:-translate-y-0.5'
-              }`}
+              className={`relative rounded-lg border px-4 py-3 text-left transition-all ${
+ activeTab === tab.key
+ ? 'border-cyan-300 bg-cyan-600 text-white shadow-sm'
+ : 'border-slate-200 bg-white text-slate-700 hover:bg-white hover:-translate-y-0.5'
+ }`}
             >
               <WidgetCloseGate>
                 <span
@@ -698,20 +694,20 @@ export default function MicrofinanceSettingsPage() {
                       void hideWidget(`${widgetPrefix}tab_${tab.key}`);
                     }
                   }}
-                  className="absolute right-2 top-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label={`Hide ${tab.label} tab widget`}
                 >
                   ×
                 </span>
               </WidgetCloseGate>
-              <p className="text-base">{tab.icon}</p>
+              <tab.icon className="h-4 w-4" aria-hidden="true" />
               <p className="mt-1 text-sm font-bold">{tab.label}</p>
               <p className={`text-xs mt-0.5 ${activeTab === tab.key ? 'text-white/85' : 'text-slate-500'}`}>{tab.desc}</p>
             </button>
           ))}
         </div>
         {visibleTabs.length === 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All tab widgets are hidden. Use Restore Hidden Widgets on dashboard to show them again.
           </div>
         )}
@@ -722,7 +718,7 @@ export default function MicrofinanceSettingsPage() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}tab_routes`)}
-                className="absolute right-2 -top-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-2 -top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide routes widget"
               >
                 ×
@@ -764,11 +760,11 @@ export default function MicrofinanceSettingsPage() {
                 Active
               </label>
               <div className="flex gap-2">
-                <button disabled={routeLoading} className="rounded-xl bg-gradient-to-r from-cyan-600 to-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:from-cyan-700 hover:to-sky-700 disabled:opacity-70 disabled:cursor-not-allowed inline-flex items-center gap-2">
+                <button disabled={routeLoading} className="rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700 disabled:opacity-70 disabled:cursor-not-allowed inline-flex items-center gap-2">
                   {routeLoading && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span>}
                   {routeLoading ? 'Saving...' : 'Save'}
                 </button>
-                <button type="button" onClick={resetRouteForm} className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">Clear</button>
+                <button type="button" onClick={resetRouteForm} className="rounded-lg bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">Clear</button>
               </div>
             </form>
 
@@ -776,7 +772,7 @@ export default function MicrofinanceSettingsPage() {
               <h2 className="text-lg font-bold text-slate-900 mb-4">Route List</h2>
               <div className="space-y-3 max-h-[420px] overflow-auto">
                 {routes.map((item) => (
-                  <div key={item.id} className="rounded-2xl border border-cyan-100/80 bg-white/90 p-4 shadow-sm transition hover:shadow-md hover:-translate-y-0.5 flex items-center justify-between gap-3">
+                  <div key={item.id} className="rounded-lg border border-cyan-100/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 flex items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-slate-900">{item.name}</p>
                       <div className="mt-1 flex items-center gap-2">
@@ -804,7 +800,7 @@ export default function MicrofinanceSettingsPage() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}tab_groups`)}
-                className="absolute right-2 -top-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-2 -top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide groups widget"
               >
                 ×
@@ -885,11 +881,11 @@ export default function MicrofinanceSettingsPage() {
                 Active
               </label>
               <div className="flex gap-2">
-                <button disabled={groupLoading} className="rounded-xl bg-gradient-to-r from-cyan-600 to-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:from-cyan-700 hover:to-sky-700 disabled:opacity-70 disabled:cursor-not-allowed inline-flex items-center gap-2">
+                <button disabled={groupLoading} className="rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700 disabled:opacity-70 disabled:cursor-not-allowed inline-flex items-center gap-2">
                   {groupLoading && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span>}
                   {groupLoading ? 'Saving...' : 'Save'}
                 </button>
-                <button type="button" onClick={resetGroupForm} className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">Clear</button>
+                <button type="button" onClick={resetGroupForm} className="rounded-lg bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">Clear</button>
               </div>
             </form>
 
@@ -897,7 +893,7 @@ export default function MicrofinanceSettingsPage() {
               <h2 className="text-lg font-bold text-slate-900 mb-4">Group List</h2>
               <div className="space-y-3 max-h-[420px] overflow-auto">
                 {groups.map((item) => (
-                  <div key={item.id} className="rounded-2xl border border-cyan-100/80 bg-white/90 p-4 shadow-sm transition hover:shadow-md hover:-translate-y-0.5 flex items-center justify-between gap-3">
+                  <div key={item.id} className="rounded-lg border border-cyan-100/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 flex items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-slate-900">{item.name}</p>
                       <p className="text-xs text-slate-500 mt-1">Code: {item.code} • Route: {item.route?.name ?? 'N/A'} • Center: {item.center?.name ?? 'N/A'}</p>
@@ -923,7 +919,7 @@ export default function MicrofinanceSettingsPage() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}tab_centers`)}
-                className="absolute right-2 -top-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-2 -top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide centers widget"
               >
                 ×
@@ -997,11 +993,11 @@ export default function MicrofinanceSettingsPage() {
                 Active
               </label>
               <div className="flex gap-2">
-                <button disabled={centerLoading} className="rounded-xl bg-gradient-to-r from-cyan-600 to-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:from-cyan-700 hover:to-sky-700 disabled:opacity-70 disabled:cursor-not-allowed inline-flex items-center gap-2">
+                <button disabled={centerLoading} className="rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700 disabled:opacity-70 disabled:cursor-not-allowed inline-flex items-center gap-2">
                   {centerLoading && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span>}
                   {centerLoading ? 'Saving...' : 'Save'}
                 </button>
-                <button type="button" onClick={resetCenterForm} className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">Clear</button>
+                <button type="button" onClick={resetCenterForm} className="rounded-lg bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">Clear</button>
               </div>
             </form>
 
@@ -1009,7 +1005,7 @@ export default function MicrofinanceSettingsPage() {
               <h2 className="text-lg font-bold text-slate-900 mb-4">Center List</h2>
               <div className="space-y-3 max-h-[420px] overflow-auto">
                 {centers.map((item) => (
-                  <div key={item.id} className="rounded-2xl border border-cyan-100/80 bg-white/90 p-4 shadow-sm transition hover:shadow-md hover:-translate-y-0.5 flex items-center justify-between gap-3">
+                  <div key={item.id} className="rounded-lg border border-cyan-100/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 flex items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-slate-900">{item.name}</p>
                       <p className="text-xs text-slate-500 mt-1">Code: {item.code} • Route: {item.route?.name ?? 'N/A'} • Day: {formatCenterDay(item.meeting_day)}</p>
@@ -1035,7 +1031,7 @@ export default function MicrofinanceSettingsPage() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}tab_loan_products`)}
-                className="absolute right-2 -top-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-2 -top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide loan products widget"
               >
                 ×
@@ -1287,11 +1283,11 @@ export default function MicrofinanceSettingsPage() {
               </label>
 
               <div className="flex gap-2">
-                <button disabled={loanProductLoading} className="rounded-xl bg-gradient-to-r from-cyan-600 to-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:from-cyan-700 hover:to-sky-700 disabled:opacity-70 disabled:cursor-not-allowed inline-flex items-center gap-2">
+                <button disabled={loanProductLoading} className="rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700 disabled:opacity-70 disabled:cursor-not-allowed inline-flex items-center gap-2">
                   {loanProductLoading && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span>}
                   {loanProductLoading ? 'Saving...' : 'Save'}
                 </button>
-                <button type="button" onClick={resetLoanProductForm} className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">Clear</button>
+                <button type="button" onClick={resetLoanProductForm} className="rounded-lg bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">Clear</button>
               </div>
             </form>
 
@@ -1299,7 +1295,7 @@ export default function MicrofinanceSettingsPage() {
               <h2 className="text-lg font-bold text-slate-900 mb-4">Loan Product List</h2>
               <div className="space-y-3 max-h-[420px] overflow-auto">
                 {loanProducts.map((item) => (
-                  <div key={item.id} className="rounded-2xl border border-cyan-100/80 bg-white/90 p-4 shadow-sm transition hover:shadow-md hover:-translate-y-0.5 flex items-center justify-between gap-3">
+                  <div key={item.id} className="rounded-lg border border-cyan-100/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 flex items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-slate-900">{item.name}</p>
                       <p className="text-xs text-slate-500 mt-1">
@@ -1389,7 +1385,7 @@ export default function MicrofinanceSettingsPage() {
               <button
                 type="button"
                 onClick={() => void hideWidget(`${widgetPrefix}tab_loan_lifecycle`)}
-                className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide loan lifecycle widget"
               >
                 ×
@@ -1405,18 +1401,18 @@ export default function MicrofinanceSettingsPage() {
               <button
                 type="button"
                 onClick={loadAll}
-                className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+                className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
               >
                 Refresh
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-2xl border border-cyan-100 bg-cyan-50/70 px-4 py-3">
+              <div className="rounded-lg border border-cyan-100 bg-cyan-50/70 px-4 py-3">
                 <p className="text-xs uppercase tracking-wide text-cyan-700 font-semibold">Visible Loans</p>
                 <p className="text-2xl font-black text-cyan-900">{filteredLoanLifecycleRows.length}</p>
               </div>
-              <div className="rounded-2xl border border-amber-100 bg-amber-50/70 px-4 py-3">
+              <div className="rounded-lg border border-amber-100 bg-amber-50/70 px-4 py-3">
                 <p className="text-xs uppercase tracking-wide text-amber-700 font-semibold">Can Hold</p>
                 <p className="text-2xl font-black text-amber-900">
                   {filteredLoanLifecycleRows.filter((loan) => {
@@ -1425,7 +1421,7 @@ export default function MicrofinanceSettingsPage() {
                   }).length}
                 </p>
               </div>
-              <div className="rounded-2xl border border-rose-100 bg-rose-50/70 px-4 py-3">
+              <div className="rounded-lg border border-rose-100 bg-rose-50/70 px-4 py-3">
                 <p className="text-xs uppercase tracking-wide text-rose-700 font-semibold">Can Close</p>
                 <p className="text-2xl font-black text-rose-900">
                   {filteredLoanLifecycleRows.filter((loan) => {
@@ -1477,7 +1473,7 @@ export default function MicrofinanceSettingsPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-cyan-100 bg-white">
+            <div className="overflow-x-auto rounded-lg border border-cyan-100 bg-white">
               <table className="min-w-full text-sm text-left text-slate-700">
                 <thead className="bg-cyan-50 text-slate-700">
                   <tr>
@@ -1485,7 +1481,7 @@ export default function MicrofinanceSettingsPage() {
                       <th className="relative px-3 py-2 pr-8 font-semibold">
                         Loan Code
                         <WidgetCloseGate>
-                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_loan_code`)} className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700">×</button>
+                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_loan_code`)} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600">×</button>
                         </WidgetCloseGate>
                       </th>
                     )}
@@ -1493,7 +1489,7 @@ export default function MicrofinanceSettingsPage() {
                       <th className="relative px-3 py-2 pr-8 font-semibold">
                         Customer No
                         <WidgetCloseGate>
-                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_customer_no`)} className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700">×</button>
+                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_customer_no`)} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600">×</button>
                         </WidgetCloseGate>
                       </th>
                     )}
@@ -1501,7 +1497,7 @@ export default function MicrofinanceSettingsPage() {
                       <th className="relative px-3 py-2 pr-8 font-semibold">
                         Customer
                         <WidgetCloseGate>
-                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_customer`)} className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700">×</button>
+                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_customer`)} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600">×</button>
                         </WidgetCloseGate>
                       </th>
                     )}
@@ -1509,7 +1505,7 @@ export default function MicrofinanceSettingsPage() {
                       <th className="relative px-3 py-2 pr-8 font-semibold">
                         Field Officer
                         <WidgetCloseGate>
-                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_field_officer`)} className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700">×</button>
+                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_field_officer`)} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600">×</button>
                         </WidgetCloseGate>
                       </th>
                     )}
@@ -1517,7 +1513,7 @@ export default function MicrofinanceSettingsPage() {
                       <th className="relative px-3 py-2 pr-8 font-semibold">
                         Status
                         <WidgetCloseGate>
-                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_status`)} className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700">×</button>
+                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_status`)} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600">×</button>
                         </WidgetCloseGate>
                       </th>
                     )}
@@ -1525,7 +1521,7 @@ export default function MicrofinanceSettingsPage() {
                       <th className="relative px-3 py-2 pr-8 font-semibold">
                         Due Date
                         <WidgetCloseGate>
-                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_due_date`)} className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700">×</button>
+                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_due_date`)} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600">×</button>
                         </WidgetCloseGate>
                       </th>
                     )}
@@ -1533,7 +1529,7 @@ export default function MicrofinanceSettingsPage() {
                       <th className="relative px-3 py-2 pr-8 font-semibold">
                         Next Payment
                         <WidgetCloseGate>
-                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_next_payment`)} className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700">×</button>
+                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_next_payment`)} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600">×</button>
                         </WidgetCloseGate>
                       </th>
                     )}
@@ -1541,7 +1537,7 @@ export default function MicrofinanceSettingsPage() {
                       <th className="relative px-3 py-2 pr-8 font-semibold">
                         Arrears
                         <WidgetCloseGate>
-                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_arrears`)} className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700">×</button>
+                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_arrears`)} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600">×</button>
                         </WidgetCloseGate>
                       </th>
                     )}
@@ -1549,7 +1545,7 @@ export default function MicrofinanceSettingsPage() {
                       <th className="relative px-3 py-2 pr-8 font-semibold">
                         Action
                         <WidgetCloseGate>
-                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_action`)} className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700">×</button>
+                          <button type="button" onClick={() => void hideWidget(`${widgetPrefix}lifecycle_col_action`)} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600">×</button>
                         </WidgetCloseGate>
                       </th>
                     )}
@@ -1680,14 +1676,14 @@ export default function MicrofinanceSettingsPage() {
         )}
 
         {modal.open && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-sm px-4">
-            <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-cyan-100">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 px-4">
+            <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl border border-cyan-100">
               <h3 className="text-lg font-bold text-slate-900">{modal.title}</h3>
               <p className="mt-2 text-sm text-slate-600">{modal.message}</p>
               <div className="mt-5 flex justify-end">
                 <button
                   onClick={closeModal}
-                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-sky-600 text-white text-sm font-semibold"
+                  className="px-4 py-2 rounded-lg bg-cyan-600 text-white text-sm font-semibold"
                 >
                   OK
                 </button>
@@ -1697,8 +1693,8 @@ export default function MicrofinanceSettingsPage() {
         )}
 
         {deleteConfirm.open && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-sm px-4">
-            <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-cyan-100">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 px-4">
+            <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl border border-cyan-100">
               <h3 className="text-lg font-bold text-slate-900">Confirm Delete</h3>
               <p className="mt-2 text-sm text-slate-600">Are you sure you want to delete this item?</p>
               <div className="mt-5 flex justify-end gap-2">
@@ -1720,8 +1716,8 @@ export default function MicrofinanceSettingsPage() {
         )}
 
         {lifecycleModal.open && lifecycleModal.loan && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-sm px-4">
-            <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-cyan-100">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 px-4">
+            <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl border border-cyan-100">
               <h3 className="text-lg font-bold text-slate-900">
                 {lifecycleModal.action === 'hold' ? 'Put Loan On Hold' : 'Close Loan'}
               </h3>
@@ -1734,7 +1730,7 @@ export default function MicrofinanceSettingsPage() {
                 </label>
                 <textarea
                   id="lifecycle_reason"
-                  className="w-full rounded-xl border border-cyan-100 bg-white px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  className="w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-200"
                   rows={4}
                   value={lifecycleModal.reason}
                   onChange={(e) => setLifecycleModal((prev) => ({ ...prev, reason: e.target.value }))}
@@ -1755,7 +1751,7 @@ export default function MicrofinanceSettingsPage() {
                 <button
                   onClick={submitLifecycleAction}
                   disabled={lifecycleActionLoading}
-                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-sky-600 text-white text-sm font-semibold disabled:opacity-70"
+                  className="px-4 py-2 rounded-lg bg-cyan-600 text-white text-sm font-semibold disabled:opacity-70"
                 >
                   {lifecycleActionLoading ? 'Saving...' : lifecycleModal.action === 'hold' ? 'Confirm Hold' : 'Confirm Close'}
                 </button>

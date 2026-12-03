@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios, { type AxiosError } from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -282,9 +283,7 @@ export default function LoanDisbursementReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -306,7 +305,7 @@ export default function LoanDisbursementReportPage() {
       <ReportFilters companies={companies} selectedCompanyId={selectedCompanyId} onCompanyChange={setSelectedCompanyId} fromDate={fromDate} toDate={toDate} onFromDateChange={setFromDate} onToDateChange={setToDate} onApply={() => fetchReport()} onReset={() => { const nextFrom = monthStartIso(); const nextTo = todayIso(); setFromDate(nextFrom); setToDate(nextTo); setProductType('all'); setRouteFilter('all'); setCenterFilter('all'); fetchReport({ from_date: nextFrom, to_date: nextTo, product_type: 'all' }); }} loadingCompanies={loadingCompanies}
         extraFilters={<><div><label className={accountingLabelClass}>Product</label><select value={productType} onChange={(e) => setProductType(e.target.value)} className={accountingInputClass}><option value="all">All products</option><option value="finance">Finance</option><option value="microfinance">Micro Credit</option><option value="mortgage">Mortgage</option><option value="instant">Instant Loan</option></select></div><div><label className={accountingLabelClass}>Route</label><select value={routeFilter} onChange={(e) => { setRouteFilter(e.target.value); setCenterFilter('all'); }} className={accountingInputClass}><option value="all">All routes</option>{routeOptions.map((route) => <option key={route} value={route}>{route}</option>)}</select></div><div><label className={accountingLabelClass}>Center</label><select value={centerFilter} onChange={(e) => setCenterFilter(e.target.value)} className={accountingInputClass}><option value="all">All centers</option>{centerOptions.map((center) => <option key={center} value={center}>{center}</option>)}</select></div></>}
       />
-      <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm chart-animate-panel">
+      <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm chart-animate-panel">
         <h2 className="text-lg font-bold text-black">Management Brief</h2>
         <p className="text-xs text-slate-600 mt-1">Executive view of concentration, team productivity, and channel-level disbursement performance.</p>
         <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-3">

@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -93,10 +95,10 @@ function formatAmount(value: unknown): string {
 }
 
 const inputClass =
-  'w-full rounded-xl border border-cyan-200/80 bg-white/90 px-3 py-2 text-[13px] font-medium text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition placeholder:text-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-cyan-200/80 [color-scheme:light]';
+  'w-full rounded-lg border border-cyan-200/80 bg-white px-3 py-2 text-[13px] font-medium text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-cyan-200/80 [color-scheme:light]';
 
 const inputClassSm =
-  'w-full rounded-lg border border-cyan-200/80 bg-white/90 px-2.5 py-1.5 text-[11px] font-medium text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition placeholder:text-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-cyan-200/80 [color-scheme:light]';
+  'w-full rounded-lg border border-cyan-200/80 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-cyan-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-cyan-200/80 [color-scheme:light]';
 
 function SectionHeader({
   title,
@@ -108,9 +110,9 @@ function SectionHeader({
   icon?: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-cyan-100/90 bg-gradient-to-r from-cyan-50 via-white to-blue-50/70 px-4 py-2.5 shadow-[0_8px_24px_rgba(8,145,178,0.08)]">
+    <div className="flex items-start gap-3 rounded-lg border border-cyan-100/90 bg-cyan-50 px-4 py-2.5 shadow-sm">
       {Icon ? (
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-100 bg-white/95 text-cyan-700 shadow-sm">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100 bg-white text-cyan-700 shadow-sm">
           <Icon className="h-4.5 w-4.5" />
         </div>
       ) : null}
@@ -130,17 +132,17 @@ function RatePeriodToggle({
   onChange: (period: InterestRatePeriod) => void;
 }) {
   return (
-    <div className="inline-flex w-full sm:w-auto rounded-xl border border-cyan-200 bg-cyan-50/60 p-1 shadow-inner">
+    <div className="inline-flex w-full sm:w-auto rounded-lg border border-cyan-200 bg-cyan-50/60 p-1 shadow-inner">
       {(['yearly', 'monthly'] as const).map((period) => (
         <button
           key={period}
           type="button"
           onClick={() => onChange(period)}
           className={`flex-1 sm:flex-none rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            value === period
-              ? 'bg-white text-cyan-900 shadow-sm border border-cyan-200'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
+ value === period
+ ? 'bg-white text-cyan-900 shadow-sm border border-cyan-200'
+ : 'text-slate-600 hover:text-slate-900'
+ }`}
         >
           {period === 'yearly' ? 'Yearly (%)' : 'Monthly (%)'}
         </button>
@@ -3113,101 +3115,53 @@ export default function IssueFinancePage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_12%_16%,rgba(14,165,233,0.18),transparent_30%),radial-gradient(circle_at_86%_12%,rgba(6,182,212,0.16),transparent_32%),radial-gradient(circle_at_52%_84%,rgba(45,212,191,0.15),transparent_30%),linear-gradient(135deg,#effbff_0%,#f3fcff_45%,#f6fdfb_100%)] p-4 sm:p-6 relative overflow-hidden">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300/80 blur-3xl" />
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300/75 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300/70 blur-3xl" />
+        
+        
+        
         <div className="absolute inset-0 bg-[linear-gradient(rgba(14,116,144,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(14,116,144,0.06)_1px,transparent_1px)] bg-[size:26px_26px]" />
       </div>
 
       <div className="relative z-10 max-w-none mx-auto space-y-5">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                  <span className="text-sm font-bold text-white">DOF</span>
-                </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/finance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Finance
-              </button>
-
-              <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <Bell className="h-4 w-4 text-amber-700" />
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                <div className="leading-tight">
-                  <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
+        <ModuleTopBar
+          title="Issue finance"
+          onBack={() => router.push('/dashboard/finance')}
+          backLabel="Back to Finance"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
         {widgetNotice ? (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             {widgetNotice}
           </div>
         ) : null}
 
         {loadingEditFinance ? (
-          <div className="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-900">
+          <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-900">
             Loading finance record into edit wizard...
           </div>
         ) : null}
 
-        <div className="rounded-3xl border border-white/80 bg-white/88 backdrop-blur-md shadow-[0_22px_40px_rgba(14,116,144,0.14)] overflow-hidden">
-          <div className="bg-gradient-to-r from-cyan-700 via-sky-700 to-teal-600 px-5 py-5 sm:px-6 sm:py-6">
+        <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="bg-cyan-700 px-5 py-5 sm:px-6 sm:py-6">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="flex items-start gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/35 bg-white/20 backdrop-blur">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-white/35 bg-white/20">
                   <Banknote className="h-6 w-6 text-white" />
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-100">Finance Module</p>
-                  <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">{isEditMode ? 'Edit Finance' : 'Issue Finance'}</h1>
+                  <h1 className="text-white text-xl font-semibold">{isEditMode ? 'Edit Finance' : 'Issue Finance'}</h1>
                   <p className="mt-1 max-w-xl text-xs text-cyan-50/95 sm:text-[13px]">
                     {isEditMode
                       ? 'Update finance using the same step-by-step workflow used at issue time.'
@@ -3218,7 +3172,7 @@ export default function IssueFinancePage() {
               <button
                 type="button"
                 onClick={() => router.push('/dashboard/finance')}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20 transition"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20 transition"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Finance Dashboard
@@ -3226,7 +3180,7 @@ export default function IssueFinancePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 divide-x divide-cyan-100 border-t border-cyan-100/80 bg-gradient-to-r from-cyan-50/70 via-white to-teal-50/60">
+          <div className="grid grid-cols-3 divide-x divide-cyan-100 border-t border-cyan-100/80 bg-cyan-50/70">
             <div className="px-4 py-3 text-center sm:text-left">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Product types</p>
               <p className="text-lg font-extrabold text-slate-900 tabular-nums">{productTypes.length}</p>
@@ -3245,8 +3199,8 @@ export default function IssueFinancePage() {
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5 items-start">
-          <div className="rounded-3xl border border-cyan-100/90 bg-white/88 backdrop-blur-md shadow-[0_18px_36px_rgba(14,116,144,0.12)] overflow-hidden flex flex-col">
-            <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-cyan-100 bg-gradient-to-r from-cyan-50/80 to-blue-50/50">
+          <div className="rounded-lg border border-cyan-100/90 bg-white shadow-sm overflow-hidden flex flex-col">
+            <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-cyan-100 bg-cyan-50/80">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-cyan-700">
@@ -3260,7 +3214,7 @@ export default function IssueFinancePage() {
               </div>
               <div className="h-2 rounded-full bg-cyan-100 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-300"
+                  className="h-full bg-cyan-500 transition"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -3276,21 +3230,21 @@ export default function IssueFinancePage() {
                     type="button"
                     onClick={() => { void goToStepWithValidation(step.id); }}
                     className={`min-w-[7.25rem] flex-1 px-2.5 py-2.5 text-center transition border-b-2 ${
-                      isActive
-                        ? 'border-cyan-500 bg-cyan-50/60'
-                        : isDone
-                          ? 'border-transparent text-emerald-700'
-                          : 'border-transparent text-slate-400'
-                    }`}
+ isActive
+ ? 'border-cyan-500 bg-cyan-50/60'
+ : isDone
+ ? 'border-transparent text-emerald-700'
+ : 'border-transparent text-slate-400'
+ }`}
                   >
                     <span
                       className={`mb-1 inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-[11px] font-bold ${
-                        isActive
-                          ? 'bg-cyan-600 text-white'
-                          : isDone
-                            ? 'bg-emerald-500 text-white'
-                            : 'bg-slate-200 text-slate-600'
-                      }`}
+ isActive
+ ? 'bg-cyan-600 text-white'
+ : isDone
+ ? 'bg-emerald-500 text-white'
+ : 'bg-slate-200 text-slate-600'
+ }`}
                     >
                       {isDone ? <Check className="h-3.5 w-3.5" /> : step.id}
                     </span>
@@ -3300,7 +3254,7 @@ export default function IssueFinancePage() {
               })}
             </div>
 
-          <div className="p-4 sm:p-5 space-y-4 overflow-y-auto bg-gradient-to-b from-slate-50/75 to-cyan-50/35 text-[13px] flex-1">
+          <div className="p-4 sm:p-5 space-y-4 overflow-y-auto bg-slate-50/75 text-[13px] flex-1">
             {registerStep === 1 && (
               <div className="space-y-4">
                 <SectionHeader
@@ -3308,7 +3262,7 @@ export default function IssueFinancePage() {
                   title="Basic details & finance terms"
                   description="Identify the customer, choose the product type, and set interest and tenure."
                 />
-                <div className="rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm space-y-4">
+                <div className="rounded-lg border border-cyan-100 bg-white p-4 shadow-sm space-y-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Find Existing Customer</label>
                     <div className="grid grid-cols-1 gap-2 md:grid-cols-[200px_1fr_auto_auto]">
@@ -3333,7 +3287,7 @@ export default function IssueFinancePage() {
                       />
                       {showCustomerSuggestions && (loadingCustomerSuggestions || customerSuggestions.length > 0) && (
                         <div className="relative md:col-start-2">
-                          <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-cyan-200 bg-white shadow-xl">
+                          <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-cyan-200 bg-white shadow-sm">
                             {loadingCustomerSuggestions ? (
                               <div className="px-3 py-2 text-xs text-slate-600">Searching customers...</div>
                             ) : (
@@ -3368,14 +3322,14 @@ export default function IssueFinancePage() {
                           }
                         }}
                         disabled={searchingCustomer}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 transition shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 transition shrink-0"
                       >
                         {searchingCustomer ? 'Searching…' : 'Search'}
                       </button>
                       <button
                         type="button"
                         onClick={() => { void goToStepWithValidation(2); }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-200 bg-white px-4 py-2.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-50 transition shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-cyan-200 bg-white px-4 py-2.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-50 transition shrink-0"
                       >
                         Open Step 2
                       </button>
@@ -3418,7 +3372,7 @@ export default function IssueFinancePage() {
                             <button
                               type="button"
                               onClick={() => void hideWidget(`${widgetPrefix}add_product_type`)}
-                              className="absolute -right-2 -top-2 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-600 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                              className="absolute -right-2 -top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                               aria-label="Hide add product type button"
                             >
                               ×
@@ -3427,7 +3381,7 @@ export default function IssueFinancePage() {
                           <button
                             type="button"
                             onClick={() => setShowProductTypeModal(true)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-50 transition"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-50 transition"
                           >
                             <Plus className="h-3.5 w-3.5" />
                             Add product type
@@ -3445,12 +3399,12 @@ export default function IssueFinancePage() {
                 </div>
 
                 {showInterestTermsWidget ? (
-                <div className="relative rounded-2xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+                <div className="relative rounded-lg border border-slate-200 bg-slate-50/60 overflow-hidden">
                   <WidgetCloseGate>
                     <button
                       type="button"
                       onClick={() => void hideWidget(`${widgetPrefix}interest_terms`)}
-                      className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+                      className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                       aria-label="Hide interest and repayment terms widget"
                     >
                       ×
@@ -3475,13 +3429,13 @@ export default function IssueFinancePage() {
                       aria-label="Show interest and repayment terms"
                       onClick={() => setShowInterestTerms((prev) => !prev)}
                       className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-cyan-200 focus:ring-offset-2 ${
-                        showInterestTerms ? 'border-cyan-500 bg-cyan-500' : 'border-slate-300 bg-slate-200'
-                      }`}
+ showInterestTerms ? 'border-cyan-500 bg-cyan-500' : 'border-slate-300 bg-slate-200'
+ }`}
                     >
                       <span
-                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                          showInterestTerms ? 'translate-x-6' : 'translate-x-1'
-                        }`}
+                        className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+ showInterestTerms ? 'translate-x-6' : 'translate-x-1'
+ }`}
                       />
                     </button>
                   </div>
@@ -3548,7 +3502,7 @@ export default function IssueFinancePage() {
                       </div>
 
                       {interestRateSummary && (
-                        <div className="rounded-xl border border-cyan-100 bg-cyan-50/50 px-4 py-3 text-xs text-slate-600">
+                        <div className="rounded-lg border border-cyan-100 bg-cyan-50/50 px-4 py-3 text-xs text-slate-600">
                           <p className="font-semibold text-cyan-900">How this rate is used in calculations</p>
                           <p className="mt-1">
                             Stored annual rate: <span className="font-semibold text-slate-900">{formatRatePercent(interestRateSummary.annual)}%</span>
@@ -3569,10 +3523,10 @@ export default function IssueFinancePage() {
                 </div>
                 ) : null}
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-xl border border-cyan-100 bg-white p-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-lg border border-cyan-100 bg-white p-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Auto Assigned Branch Manager</label>
-                    <div className="rounded-xl border border-cyan-100 bg-cyan-50/60 px-3 py-2.5 text-sm text-slate-900 min-h-[44px] flex items-center">
+                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/60 px-3 py-2.5 text-sm text-slate-900 min-h-[44px] flex items-center">
                       {branchManagerOption
                         ? `${branchManagerOption.name}${branchManagerOption.employee_code ? ` (${branchManagerOption.employee_code})` : ''}`
                         : 'No branch manager found for this branch.'}
@@ -3599,7 +3553,7 @@ export default function IssueFinancePage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-xl border border-cyan-100 bg-white p-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-lg border border-cyan-100 bg-white p-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Start Date</label>
                     <input type="date" value={regStartDate} onChange={(e) => setRegStartDate(e.target.value)} className={inputClass} />
@@ -3616,7 +3570,7 @@ export default function IssueFinancePage() {
                   description="Search and load an existing customer profile for finance issue."
                 />
 
-                <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                <div className="rounded-lg border border-cyan-100 bg-white p-4">
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-[200px_1fr_auto]">
                     <div>
                       <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Search By</label>
@@ -3644,7 +3598,7 @@ export default function IssueFinancePage() {
                       />
                       {showCustomerSuggestions && (loadingCustomerSuggestions || customerSuggestions.length > 0) && (
                         <div className="relative">
-                          <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-cyan-200 bg-white shadow-xl">
+                          <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-cyan-200 bg-white shadow-sm">
                             {loadingCustomerSuggestions ? (
                               <div className="px-3 py-2 text-xs text-slate-600">Searching customers...</div>
                             ) : (
@@ -3695,7 +3649,7 @@ export default function IssueFinancePage() {
                   </div>
 
                   {showAdvancedCustomerSearch && (
-                    <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/30 p-3">
+                    <div className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50/30 p-3">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700">Advanced Search Filters</p>
                       <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-3">
                         <input value={advancedSearchNic} onChange={(e) => setAdvancedSearchNic(e.target.value)} className={inputClassSm} placeholder="NIC / Old NIC" />
@@ -3735,7 +3689,7 @@ export default function IssueFinancePage() {
                       </div>
 
                       {advancedSearchMatches.length > 0 && (
-                        <div className="mt-3 overflow-x-auto rounded-xl border border-indigo-100 bg-white">
+                        <div className="mt-3 overflow-x-auto rounded-lg border border-indigo-100 bg-white">
                           <table className="min-w-full text-xs">
                             <thead className="bg-indigo-50/70">
                               <tr>
@@ -3773,7 +3727,7 @@ export default function IssueFinancePage() {
                 </div>
 
                 {regCustomerDetail ? (
-                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
+                  <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Selected Customer</p>
                     <div className="mt-3 grid grid-cols-1 gap-3 text-sm text-emerald-900 md:grid-cols-3">
                       <div>
@@ -3803,7 +3757,7 @@ export default function IssueFinancePage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                     Search and select an existing customer to continue. Customer profile editing is removed from this screen.
                   </div>
                 )}
@@ -3844,7 +3798,7 @@ export default function IssueFinancePage() {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border-2 border-dashed border-cyan-200 bg-white p-4">
+                    <div className="rounded-lg border-2 border-dashed border-cyan-200 bg-white p-4">
                       <p className="text-sm font-semibold text-slate-800">{collateralDocumentTitle}</p>
                       <p className="mt-1 text-xs text-slate-500">{collateralDocumentHint}</p>
                       <input
@@ -3873,7 +3827,7 @@ export default function IssueFinancePage() {
                       ) : null}
                     </div>
 
-                    <div className="rounded-2xl border-2 border-dashed border-cyan-200 bg-white p-4">
+                    <div className="rounded-lg border-2 border-dashed border-cyan-200 bg-white p-4">
                       <p className="text-sm font-semibold text-slate-800">{collateralImagesTitle}</p>
                       <p className="mt-1 text-xs text-slate-500">{collateralImagesHint}</p>
                       <input
@@ -3894,7 +3848,7 @@ export default function IssueFinancePage() {
                       />
 
                       {regVehicleImages.length > 0 ? (
-                        <div className="mt-3 space-y-2 rounded-xl border border-cyan-100 bg-cyan-50/40 p-3">
+                        <div className="mt-3 space-y-2 rounded-lg border border-cyan-100 bg-cyan-50/40 p-3">
                           {regVehicleImages.map((file, index) => (
                             <div key={`${file.name}-${file.size}-${index}`} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-700 border border-cyan-100">
                               <span className="truncate">{file.name}</span>
@@ -4002,7 +3956,7 @@ export default function IssueFinancePage() {
                   </>
                 )}
 
-                <div className="rounded-xl border border-cyan-100 bg-white p-4 space-y-3">
+                <div className="rounded-lg border border-cyan-100 bg-white p-4 space-y-3">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Penalty Scheme</label>
@@ -4078,7 +4032,7 @@ export default function IssueFinancePage() {
                   title="Guarantor profile"
                   description="Capture one or more guarantors for risk mitigation and security."
                 />
-                <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                <div className="rounded-lg border border-cyan-100 bg-white p-4">
                   <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800">
                     <input
                       type="checkbox"
@@ -4095,7 +4049,7 @@ export default function IssueFinancePage() {
                 {!regGuarantorNotRequired && (
                 <div className="space-y-3">
                   {regGuarantors.map((guarantor, index) => (
-                    <div key={`guarantor-${index}`} className="rounded-xl border border-cyan-100 bg-white p-4 space-y-3">
+                    <div key={`guarantor-${index}`} className="rounded-lg border border-cyan-100 bg-white p-4 space-y-3">
                       <div className="flex items-center justify-between">
                         <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Guarantor {index + 1}</p>
                         {regGuarantors.length > 1 && (
@@ -4119,7 +4073,7 @@ export default function IssueFinancePage() {
                         />
 
                         {activeGuarantorFinderIndex === index && (guarantorFinderQueryByIndex[index] || '').trim() !== '' && (
-                          <div className="absolute z-20 mt-1 w-full max-h-56 overflow-auto rounded-xl border border-cyan-100 bg-white shadow-xl">
+                          <div className="absolute z-20 mt-1 w-full max-h-56 overflow-auto rounded-lg border border-cyan-100 bg-white shadow-sm">
                             {loadingGuarantorFinder ? (
                               <p className="px-3 py-2 text-xs text-slate-500">Searching customers...</p>
                             ) : (guarantorFinderMatchesByIndex[index] || []).length === 0 ? (
@@ -4181,7 +4135,7 @@ export default function IssueFinancePage() {
                   description="Define installment mode, scheduling, and optional custom payment loops."
                 />
 
-                <div className="rounded-xl border border-cyan-100 bg-white p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-lg border border-cyan-100 bg-white p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Monthly Payment Mode</label>
                     <select
@@ -4312,7 +4266,7 @@ export default function IssueFinancePage() {
 
                 </div>
 
-                <div className="rounded-xl border border-amber-100 bg-amber-50/40 p-4 text-xs text-amber-900">
+                <div className="rounded-lg border border-amber-100 bg-amber-50/40 p-4 text-xs text-amber-900">
                   <p className="font-semibold">Penalty logic preview</p>
                   <p className="mt-1">Grace period is penalty-free. After grace, calculation follows the selected penalty scheme from rules.</p>
                   {penaltyComputation.penaltyType === 'one_time' ? (
@@ -4345,7 +4299,7 @@ export default function IssueFinancePage() {
                 </div>
 
                 {regInstallmentMode === 'manual' && (
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4 space-y-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4 space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <button type="button" onClick={applyEqualAmounts} className="rounded-lg border border-cyan-200 bg-white px-3 py-2 text-xs font-semibold text-cyan-800 hover:bg-cyan-50">Apply Same for All</button>
                       <div>
@@ -4370,7 +4324,7 @@ export default function IssueFinancePage() {
                       <button type="button" onClick={applyBulkLastPayment} className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100">Apply Bulk Last Payment</button>
                     </div>
 
-                    <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="rounded-lg border border-slate-200 overflow-hidden">
                       <div className="grid grid-cols-12 bg-slate-50 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-600">
                         <div className="col-span-2">Installment</div>
                         <div className="col-span-5">Payment Date</div>
@@ -4420,7 +4374,7 @@ export default function IssueFinancePage() {
                   description="Capture document, insurance, stamp, processing, and other charges for this finance issue."
                 />
 
-                <div className="rounded-xl border border-cyan-100 bg-white p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="rounded-lg border border-cyan-100 bg-white p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Document Charges</label>
                     <input value={regDocumentCharges} onChange={(e) => setRegDocumentCharges(e.target.value)} className={inputClass} placeholder="0.00" />
@@ -4453,7 +4407,7 @@ export default function IssueFinancePage() {
                   description="Capture household and financial profile similar to microfinance onboarding."
                 />
 
-                <div className="rounded-xl border border-cyan-100 bg-white p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="rounded-lg border border-cyan-100 bg-white p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Family Members Count</label>
                     <input value={regFamilyMembersCount} onChange={(e) => setRegFamilyMembersCount(e.target.value)} className={inputClass} placeholder="e.g. 4" />
@@ -4501,7 +4455,7 @@ export default function IssueFinancePage() {
                   title="Residence images"
                   description="Upload residence environment photos similar to microfinance loan request."
                 />
-                <div className="rounded-2xl border-2 border-dashed border-cyan-200 bg-white p-6 text-center">
+                <div className="rounded-lg border-2 border-dashed border-cyan-200 bg-white p-6 text-center">
                   <p className="text-sm font-semibold text-slate-800">Attach residence images</p>
                   <p className="text-xs text-slate-500 mt-1">House front, interior, environment, utilities, and related proof images.</p>
                   <input
@@ -4522,7 +4476,7 @@ export default function IssueFinancePage() {
                   />
                 </div>
                 {regResidenceImages.length > 0 && (
-                  <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-3 text-xs text-slate-700 space-y-2">
+                  <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-3 text-xs text-slate-700 space-y-2">
                     {regResidenceImages.map((f, index) => (
                       <div key={`${f.name}-${index}`} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 border border-cyan-100">
                         <span className="truncate">{f.name}</span>
@@ -4549,7 +4503,7 @@ export default function IssueFinancePage() {
                   description="Capture income activities, liabilities, household expenses, business flow, and recommendation."
                 />
 
-                <div className="rounded-xl border border-cyan-100 bg-white p-4 space-y-4">
+                <div className="rounded-lg border border-cyan-100 bg-white p-4 space-y-4">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">Income Generation Activities</p>
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
@@ -4703,7 +4657,7 @@ export default function IssueFinancePage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-cyan-50/30 p-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+                  <div className="rounded-lg border border-cyan-100 bg-cyan-50/30 p-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
                     <div className="rounded-lg bg-white border border-cyan-100 p-2">
                       <p className="font-semibold text-slate-600">Total Income with Business (C)</p>
                       <p className="text-sm font-bold text-slate-900">{formatAmount(totalIncomeWithBusiness)}</p>
@@ -4741,7 +4695,7 @@ export default function IssueFinancePage() {
                   title="Supporting documents"
                   description="Upload files now or add them later after registration."
                 />
-                <div className="rounded-2xl border-2 border-dashed border-cyan-200 bg-white p-6 text-center">
+                <div className="rounded-lg border-2 border-dashed border-cyan-200 bg-white p-6 text-center">
                   <FileText className="mx-auto h-10 w-10 text-cyan-400" />
                   <p className="mt-2 text-sm font-semibold text-slate-800">Attach finance documents</p>
                   <p className="text-xs text-slate-500 mt-1">NIC copies, valuation reports, agreements, etc.</p>
@@ -4753,7 +4707,7 @@ export default function IssueFinancePage() {
                   />
                 </div>
                 {regDocuments.length > 0 && (
-                  <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-3 text-xs text-slate-700 space-y-1">
+                  <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-3 text-xs text-slate-700 space-y-1">
                     {regDocuments.map((f, index) => (
                       <div key={`${f.name}-${index}`}>{f.name}</div>
                     ))}
@@ -4774,7 +4728,7 @@ export default function IssueFinancePage() {
                 <button
                   type="button"
                   onClick={saveCurrentDraft}
-                  className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-100 transition"
+                  className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-100 transition"
                 >
                   Save Draft
                 </button>
@@ -4788,7 +4742,7 @@ export default function IssueFinancePage() {
                       setRegisterStep(visibleWizardSteps[currentIndex - 1].id);
                     }
                   }}
-                  className="rounded-xl border border-cyan-200 bg-white px-4 py-2.5 text-sm font-semibold text-cyan-800 hover:bg-cyan-50 transition"
+                  className="rounded-lg border border-cyan-200 bg-white px-4 py-2.5 text-sm font-semibold text-cyan-800 hover:bg-cyan-50 transition"
                 >
                   Previous
                 </button>
@@ -4797,7 +4751,7 @@ export default function IssueFinancePage() {
                 <button
                   type="button"
                   onClick={goToNextStep}
-                  className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition"
+                  className="rounded-lg bg-cyan-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-cyan-800 transition"
                 >
                   Continue
                 </button>
@@ -4807,7 +4761,7 @@ export default function IssueFinancePage() {
                   type="button"
                   disabled={savingRegister}
                   onClick={requestSubmitRegister}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:from-cyan-700 hover:to-blue-700 disabled:opacity-60 transition"
+                  className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60 transition"
                 >
                   <Banknote className="h-4 w-4" />
                   {savingRegister ? 'Saving…' : (isEditMode ? 'Save finance changes' : 'Complete registration')}
@@ -4818,8 +4772,8 @@ export default function IssueFinancePage() {
         </div>
 
           <aside className="xl:sticky xl:top-6 space-y-4">
-            <div className="rounded-3xl border border-cyan-100 bg-white/88 backdrop-blur-md shadow-[0_16px_30px_rgba(14,116,144,0.12)] overflow-hidden">
-              <div className="bg-gradient-to-r from-cyan-700 to-blue-700 px-4 py-3">
+            <div className="rounded-lg border border-cyan-100 bg-white shadow-sm overflow-hidden">
+              <div className="bg-cyan-700 px-4 py-3">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-100">Application summary</p>
                 <p className="text-sm font-bold text-white mt-0.5">Live preview</p>
               </div>
@@ -4879,7 +4833,7 @@ export default function IssueFinancePage() {
               </div>
             </div>
 
-            <div className="rounded-3xl border border-cyan-100 bg-white/88 backdrop-blur-md shadow-[0_16px_30px_rgba(14,116,144,0.1)] p-4">
+            <div className="rounded-lg border border-cyan-100 bg-white shadow-sm p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-3">Step checklist</p>
               <ul className="space-y-2">
                 {visibleWizardSteps.map((step) => {
@@ -4888,22 +4842,22 @@ export default function IssueFinancePage() {
                   return (
                     <li
                       key={step.id}
-                      className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs ${
-                        isActive
-                          ? 'bg-cyan-50 border border-cyan-200 text-cyan-900 font-semibold'
-                          : isDone
-                            ? 'text-emerald-700'
-                            : 'text-slate-500'
-                      }`}
+                      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${
+ isActive
+ ? 'bg-cyan-50 border border-cyan-200 text-cyan-900 font-semibold'
+ : isDone
+ ? 'text-emerald-700'
+ : 'text-slate-500'
+ }`}
                     >
                       <span
                         className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                          isActive
-                            ? 'bg-cyan-600 text-white'
-                            : isDone
-                              ? 'bg-emerald-500 text-white'
-                              : 'bg-slate-200 text-slate-600'
-                        }`}
+ isActive
+ ? 'bg-cyan-600 text-white'
+ : isDone
+ ? 'bg-emerald-500 text-white'
+ : 'bg-slate-200 text-slate-600'
+ }`}
                       >
                         {isDone ? <Check className="h-3 w-3" /> : step.id}
                       </span>
@@ -4916,8 +4870,8 @@ export default function IssueFinancePage() {
           </aside>
         </div>
 
-        <div className="mt-6 rounded-3xl border border-amber-200 bg-white/88 backdrop-blur-md shadow-[0_18px_34px_rgba(217,119,6,0.16)] overflow-hidden">
-          <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-5 py-3">
+        <div className="mt-6 rounded-lg border border-amber-200 bg-white shadow-sm overflow-hidden">
+          <div className="bg-amber-500 px-5 py-3">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-100">Continue later</p>
             <h3 className="text-sm font-bold text-white">Started drafts</h3>
           </div>
@@ -4927,7 +4881,7 @@ export default function IssueFinancePage() {
             ) : (
               <div className="space-y-3">
                 {savedDrafts.map((draft) => (
-                  <div key={draft.id} className="rounded-xl border border-amber-100 bg-amber-50/50 p-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div key={draft.id} className="rounded-lg border border-amber-100 bg-amber-50/50 p-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-900 truncate">{draft.label}</p>
                       <p className="text-xs text-slate-500 mt-1">
@@ -4948,7 +4902,7 @@ export default function IssueFinancePage() {
                       <button
                         type="button"
                         onClick={() => loadDraftToForm(draft)}
-                        className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+                        className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-semibold text-white hover:bg-cyan-800 transition"
                       >
                         Resume
                       </button>
@@ -4974,9 +4928,9 @@ export default function IssueFinancePage() {
         </div>
 
         {showProductTypeModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4">
-            <div className="w-full max-w-2xl rounded-2xl border border-cyan-100 bg-white shadow-2xl overflow-hidden">
-              <div className="flex items-center justify-between bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
+            <div className="w-full max-w-2xl rounded-lg border border-cyan-100 bg-white shadow-xl overflow-hidden">
+              <div className="flex items-center justify-between bg-cyan-600 px-5 py-4">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-cyan-100">Finance setup</p>
                   <h3 className="text-lg font-bold text-white">Add product type</h3>
@@ -5012,7 +4966,7 @@ export default function IssueFinancePage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+                <div className="rounded-lg border border-slate-200 bg-slate-50/60 overflow-hidden">
                   <div className="flex items-center justify-between gap-4 px-4 py-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-800">Default interest & terms</p>
@@ -5034,13 +4988,13 @@ export default function IssueFinancePage() {
                       aria-label="Show product interest settings"
                       onClick={() => setShowNewProductInterestTerms((prev) => !prev)}
                       className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-cyan-200 focus:ring-offset-2 ${
-                        showNewProductInterestTerms ? 'border-cyan-500 bg-cyan-500' : 'border-slate-300 bg-slate-200'
-                      }`}
+ showNewProductInterestTerms ? 'border-cyan-500 bg-cyan-500' : 'border-slate-300 bg-slate-200'
+ }`}
                     >
                       <span
-                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                          showNewProductInterestTerms ? 'translate-x-6' : 'translate-x-1'
-                        }`}
+                        className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+ showNewProductInterestTerms ? 'translate-x-6' : 'translate-x-1'
+ }`}
                       />
                     </button>
                   </div>
@@ -5115,7 +5069,7 @@ export default function IssueFinancePage() {
                 <button
                   type="button"
                   onClick={resetProductTypeModal}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >
                   Cancel
                 </button>
@@ -5123,7 +5077,7 @@ export default function IssueFinancePage() {
                   type="button"
                   onClick={requestSaveProductType}
                   disabled={savingProductType}
-                  className="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:from-cyan-700 hover:to-blue-700 disabled:opacity-60 transition"
+                  className="rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60 transition"
                 >
                   {savingProductType ? 'Saving…' : 'Save product type'}
                 </button>
@@ -5133,8 +5087,8 @@ export default function IssueFinancePage() {
         )}
 
         {confirmModal.open && (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/55 px-4 backdrop-blur-sm">
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/55 px-4">
+            <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white shadow-xl overflow-hidden">
               <div className="border-b border-slate-100 bg-slate-50 px-5 py-4">
                 <h3 className="text-base font-bold text-slate-900">{confirmModal.title}</h3>
               </div>
@@ -5146,7 +5100,7 @@ export default function IssueFinancePage() {
                   type="button"
                   onClick={closeConfirmModal}
                   disabled={savingRegister || savingProductType}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                 >
                   Cancel
                 </button>
@@ -5154,7 +5108,7 @@ export default function IssueFinancePage() {
                   type="button"
                   onClick={() => void handleConfirmAction()}
                   disabled={savingRegister || savingProductType}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                  className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-60"
                 >
                   Confirm
                 </button>
@@ -5164,8 +5118,8 @@ export default function IssueFinancePage() {
         )}
 
         {alertModal.open && (
-          <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/55 px-4 backdrop-blur-sm">
-            <div className="w-full max-w-lg rounded-2xl border border-rose-200 bg-white shadow-2xl overflow-hidden">
+          <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/55 px-4">
+            <div className="w-full max-w-lg rounded-lg border border-rose-200 bg-white shadow-xl overflow-hidden">
               <div className="border-b border-rose-100 bg-rose-50 px-5 py-4">
                 <h3 className="text-base font-bold text-rose-900">{alertModal.title}</h3>
               </div>
@@ -5176,7 +5130,7 @@ export default function IssueFinancePage() {
                 <button
                   type="button"
                   onClick={closeAlertModal}
-                  className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+                  className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
                 >
                   Close
                 </button>

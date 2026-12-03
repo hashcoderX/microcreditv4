@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from "axios";
 import { getApiBaseUrl } from "@/lib/api";
@@ -100,12 +101,12 @@ type ConfirmationModalState = {
 };
 
 const PRODUCT_COLORS = [
-  "from-cyan-500 to-blue-500",
-  "from-teal-500 to-cyan-500",
-  "from-emerald-500 to-cyan-500",
-  "from-indigo-500 to-blue-500",
-  "from-orange-500 to-amber-500",
-  "from-violet-500 to-fuchsia-500",
+  "bg-cyan-500",
+  "bg-teal-500",
+  "bg-emerald-500",
+  "bg-indigo-500",
+  "bg-orange-500",
+  "bg-violet-500",
 ];
 
 const PRODUCT_ICONS = ["\ud83c\udfe2", "\ud83e\uddd1", "\ud83d\udecd", "\ud83d\ude9c", "\ud83c\udfe0", "\ud83d\ude97", "\ud83c\udf93", "\ud83d\udcb3", "\ud83d\udedf"];
@@ -143,7 +144,7 @@ function ProgressBar({ value }: { value: number }) {
   const safeValue = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-      <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all" style={{ width: `${safeValue}%` }}></div>
+      <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${safeValue}%` }}></div>
     </div>
   );
 }
@@ -1163,29 +1164,23 @@ export default function NewLoanRequestPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-35">
-        <div className="absolute -top-20 left-10 h-72 w-72 rounded-full bg-cyan-200 blur-3xl"></div>
-        <div className="absolute top-10 right-10 h-72 w-72 rounded-full bg-blue-200 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-200 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
+        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white p-3 shadow-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
+                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-cyan-700">
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
+                <h1 className="max-w-[220px] truncate text-base font-bold text-slate-900 sm:max-w-none sm:text-xl">
                   <CompanyNameText />
                 </h1>
               </div>
@@ -1217,7 +1212,7 @@ export default function NewLoanRequestPage() {
                 </span>
               </button>
 
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
+              <div className="hidden items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left sm:flex">
                 <div className="leading-tight">
                   <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
                   <p className="truncate text-[11px] text-slate-500">{roleName}</p>
@@ -1227,7 +1222,7 @@ export default function NewLoanRequestPage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
+                className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
               >
                 Logout
               </button>
@@ -1248,7 +1243,7 @@ export default function NewLoanRequestPage() {
         ) : null}
 
         {showHeaderWidget ? (
-          <div className="bg-white/90 rounded-3xl border border-cyan-100 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 relative">
+          <div className="bg-white rounded-xl border border-cyan-100 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 relative">
             <WidgetCloseGate>
               <button
                 type="button"
@@ -1275,7 +1270,7 @@ export default function NewLoanRequestPage() {
         ) : null}
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          <div className="xl:col-span-2 rounded-2xl border border-cyan-100 bg-white/90 p-6">
+          <div className="xl:col-span-2 rounded-2xl border border-cyan-100 bg-white p-6">
             {showStepNavigatorWidget ? (
               <div className="rounded-xl border border-cyan-100 bg-white p-4 relative">
                 <WidgetCloseGate>
@@ -1289,7 +1284,7 @@ export default function NewLoanRequestPage() {
                   </button>
                 </WidgetCloseGate>
                 <div className="h-2 rounded-full bg-cyan-100 overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-300" style={{ width: `${progressPercent}%` }}></div>
+                  <div className="h-full bg-cyan-500 transition" style={{ width: `${progressPercent}%` }}></div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 md:grid-cols-6 gap-2">
@@ -1375,7 +1370,7 @@ export default function NewLoanRequestPage() {
                           }`}
                         >
                           <div className="flex items-center gap-3">
-                            <div className={`w-11 h-11 bg-gradient-to-r ${item.color} rounded-lg flex items-center justify-center text-xl text-white`}>
+                            <div className={`w-11 h-11 ${item.color} rounded-lg flex items-center justify-center text-xl text-white`}>
                               {item.icon}
                             </div>
                             <div>
@@ -1504,7 +1499,7 @@ export default function NewLoanRequestPage() {
                           type="button"
                           onClick={addLoanProduct}
                           disabled={!newProductName.trim() || !newProductInterestRate.trim() || addProductLoading}
-                          className="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 text-white text-sm font-semibold hover:from-cyan-700 hover:to-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="px-4 py-2 rounded-lg bg-cyan-600 text-white text-sm font-semibold hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {addProductLoading ? "Saving..." : editingProductKey ? "Update product" : "Add product"}
                         </button>
@@ -1988,7 +1983,7 @@ export default function NewLoanRequestPage() {
                   <button
                     type="button"
                     onClick={handleNextStep}
-                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 text-white text-sm font-semibold hover:from-cyan-700 hover:to-blue-700"
+                    className="px-4 py-2 rounded-lg bg-cyan-600 text-white text-sm font-semibold hover:bg-cyan-700"
                   >
                     Next Step
                   </button>
@@ -2001,7 +1996,7 @@ export default function NewLoanRequestPage() {
                     type="button"
                     onClick={handleSubmitLoanRequest}
                     disabled={submitLoading}
-                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-semibold hover:from-emerald-700 hover:to-teal-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {submitLoading ? "Submitting..." : "Submit Loan Request"}
                   </button>
@@ -2015,7 +2010,7 @@ export default function NewLoanRequestPage() {
           </div>
 
           {showPreviewWidget ? (
-            <div className="rounded-2xl border border-cyan-100 bg-white/90 p-6 relative">
+            <div className="rounded-2xl border border-cyan-100 bg-white p-6 relative">
               <WidgetCloseGate>
                 <button
                   type="button"
@@ -2026,7 +2021,7 @@ export default function NewLoanRequestPage() {
                   ×
                 </button>
               </WidgetCloseGate>
-              <div className="rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-50 via-white to-emerald-50 px-4 py-4">
+              <div className="rounded-2xl border border-cyan-100 bg-cyan-50 px-4 py-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-cyan-800">Draft Dashboard</p>
@@ -2056,7 +2051,7 @@ export default function NewLoanRequestPage() {
                 <>
                   <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
                     {hasPrincipalAmount ? (
-                      <Card className="p-3 bg-gradient-to-br from-cyan-50 to-blue-50 border-cyan-200">
+                      <Card className="p-3 bg-cyan-50 border-cyan-200">
                         <div className="flex items-start justify-between">
                           <p className="text-xs font-semibold text-cyan-800">Loan Amount</p>
                           <CircleDollarSign className="h-4 w-4 text-cyan-700" />
@@ -2224,7 +2219,7 @@ export default function NewLoanRequestPage() {
                       type="button"
                       onClick={handleContinueApplication}
                       disabled={submitLoading}
-                      className="rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2 text-sm font-semibold text-white hover:from-cyan-700 hover:to-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       Continue Application
                     </button>

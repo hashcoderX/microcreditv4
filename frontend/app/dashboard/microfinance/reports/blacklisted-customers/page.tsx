@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { getApiBaseUrl, getBackendOrigin } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
@@ -583,33 +584,27 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
 
   if (!token || loading || loadingWidgets) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_8%_10%,rgba(251,113,133,0.22),transparent_35%),radial-gradient(circle_at_88%_12%,rgba(56,189,248,0.2),transparent_34%),radial-gradient(circle_at_78%_88%,rgba(16,185,129,0.18),transparent_32%),linear-gradient(150deg,#fff1f2_0%,#eff6ff_46%,#ecfdf5_100%)] p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-rose-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-sky-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-emerald-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <div className="bg-white/82 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(190,24,93,0.42)] p-6 md:p-7">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-6 md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-rose-700 border border-rose-100">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Risk Radar
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">Blacklisted Customer Report</h1>
+              <h1 className="text-slate-900 mt-3 text-xl font-semibold">Blacklisted Customer Report</h1>
               <p className="text-sm text-slate-600 mt-1">Analyze blacklisted customers with linked loan exposure and arrears risk profile.</p>
             </div>
             <button
               onClick={() => router.back()}
-              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-sm font-semibold border border-slate-800 shadow-sm"
+              className="px-4 py-2 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-sm font-semibold border border-slate-800 shadow-sm"
             >
               Back
             </button>
@@ -617,13 +612,13 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
 
           <div className="mt-5 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3">
             {visibleSummaryCards.map((card) => (
-              <div key={card.key} className="relative overflow-hidden rounded-xl bg-white/90 border border-rose-100 shadow-sm p-4">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-500 via-orange-400 to-emerald-400"></div>
+              <div key={card.key} className="relative overflow-hidden rounded-lg bg-white border border-rose-100 shadow-sm p-4">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-rose-500"></div>
                 <WidgetCloseGate>
 <button
                   type="button"
                   onClick={() => void hideWidget(card.key)}
-                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label={`Hide ${card.label} card`}
                 >
                   ×
@@ -635,19 +630,19 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
             ))}
           </div>
           {visibleSummaryCards.length === 0 && (
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               All summary cards are hidden. Restore from dashboard with admin approval.
             </div>
           )}
         </div>
 
         {showVisuals && (
-        <div className="relative bg-white/88 backdrop-blur-xl rounded-3xl border border-rose-100 shadow-[0_18px_44px_-24px_rgba(190,24,93,0.36)] p-4 md:p-5">
+        <div className="relative bg-white rounded-lg border border-rose-100 shadow-sm p-4 md:p-5">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget('mf_blacklisted_widget_visuals')}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide visual analytics widget"
             >
               ×
@@ -660,7 +655,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
           </div>
 
           <div className="mt-4 grid grid-cols-1 xl:grid-cols-3 gap-3">
-            <div className="rounded-2xl border border-rose-100 bg-white/90 p-4">
+            <div className="rounded-lg border border-rose-100 bg-white p-4">
               <h3 className="text-sm font-bold text-slate-900">Customer Risk Split</h3>
               <p className="mt-1 text-xs text-slate-500">Distribution by high, medium, and low risk levels.</p>
               <div className="mt-4 flex items-center gap-4 flex-wrap">
@@ -682,7 +677,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-rose-100 bg-white/90 p-4">
+            <div className="rounded-lg border border-rose-100 bg-white p-4">
               <h3 className="text-sm font-bold text-slate-900">Exposure Mix</h3>
               <p className="mt-1 text-xs text-slate-500">Pending versus arrears value contribution.</p>
               <div className="mt-4 flex items-center gap-4 flex-wrap">
@@ -704,7 +699,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-rose-100 bg-white/90 p-4">
+            <div className="rounded-lg border border-rose-100 bg-white p-4">
               <h3 className="text-sm font-bold text-slate-900">Top Officers by Exposure</h3>
               <p className="mt-1 text-xs text-slate-500">Pending + arrears concentration per officer.</p>
               <div className="mt-4 space-y-3">
@@ -719,7 +714,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
                       </div>
                       <div className="h-2.5 rounded-full bg-rose-100">
                         <div
-                          className="h-2.5 rounded-full bg-gradient-to-r from-rose-500 via-fuchsia-500 to-orange-500"
+                          className="h-2.5 rounded-full bg-rose-500"
                           style={{ width: `${item.widthPercent}%` }}
                         />
                       </div>
@@ -732,21 +727,21 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
         </div>
         )}
 
-        <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-4 md:p-5">
+        <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-4 md:p-5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900">Blacklisted Customers</h2>
             <div className="flex items-end gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
+                className="px-3 py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
               >
                 Download CSV
               </button>
               <button
                 type="button"
                 onClick={handleDownloadPdf}
-                className="px-3 py-2 rounded-xl bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
+                className="px-3 py-2 rounded-lg bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
               >
                 Download PDF
               </button>
@@ -755,7 +750,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
                 <select
                   value={riskFilter}
                   onChange={(e) => setRiskFilter(e.target.value as 'all' | 'high' | 'medium' | 'low')}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 >
                   <option value="all">All</option>
                   <option value="high">High</option>
@@ -769,7 +764,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
                   setRiskFilter('all');
                   setCurrentPage(1);
                 }}
-                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
+                className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
               >
                 Reset
               </button>
@@ -777,12 +772,12 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
           </div>
 
           {filteredRows.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               No blacklisted customers found for selected filters.
             </div>
           ) : (
             <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-cyan-100 bg-cyan-50/40 px-3 py-2">
+              <div className="flex items-center justify-between gap-3 flex-wrap rounded-lg border border-cyan-100 bg-cyan-50/40 px-3 py-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-cyan-900">
                   Showing {pageStart}-{pageEnd} of {filteredRows.length} blacklisted customers
                 </p>
@@ -804,7 +799,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-cyan-100">
+              <div className="overflow-x-auto rounded-lg border border-cyan-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 <thead className="bg-cyan-50/70 text-slate-700">
                   <tr>
@@ -836,12 +831,12 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
                       <td className="px-3 py-2 text-orange-700 font-semibold">{formatMoney(row.arrearsAmount)}</td>
                       <td className="px-3 py-2">
                         <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold capitalize ${
-                          row.riskLevel === 'high'
-                            ? 'border-red-200 bg-red-50 text-red-800'
-                            : row.riskLevel === 'medium'
-                            ? 'border-amber-200 bg-amber-50 text-amber-800'
-                            : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                        }`}>
+ row.riskLevel === 'high'
+ ? 'border-red-200 bg-red-50 text-red-800'
+ : row.riskLevel === 'medium'
+ ? 'border-amber-200 bg-amber-50 text-amber-800'
+ : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+ }`}>
                           {row.riskLevel}
                         </span>
                       </td>

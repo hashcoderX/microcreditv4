@@ -727,19 +727,19 @@ export default function WalletPage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_15%_20%,rgba(16,185,129,0.14),transparent_40%),radial-gradient(circle_at_85%_12%,rgba(6,182,212,0.16),transparent_42%),linear-gradient(120deg,#f8fafc_0%,#f0fdfa_55%,#ecfeff_100%)] p-4 sm:p-6 lg:p-8">
-      <div className="pointer-events-none absolute -left-24 top-14 h-72 w-72 rounded-full bg-emerald-200/40 blur-3xl" />
-      <div className="pointer-events-none absolute -right-20 bottom-8 h-80 w-80 rounded-full bg-cyan-200/40 blur-3xl" />
+      
+      
       <div className="pointer-events-none absolute inset-0 opacity-[0.16]" style={{ backgroundImage: 'linear-gradient(rgba(15,23,42,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(15,23,42,0.08) 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
 
-      <nav className="relative z-20 mb-6 rounded-2xl border border-white/70 bg-white/85 shadow-lg backdrop-blur-lg">
+      <nav className="relative z-20 mb-6 rounded-2xl border border-white/70 bg-white shadow-lg">
         <div className="mx-auto max-w-none px-4 sm:px-6">
           <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-red-500 to-pink-500">
+                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-cyan-700">
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
-                <h1 className="max-w-[180px] truncate bg-gradient-to-r from-red-600 to-pink-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
+                <h1 className="max-w-[180px] truncate text-base font-bold text-slate-900 sm:max-w-none sm:text-xl">
                   <CompanyNameText />
                 </h1>
               </div>
@@ -756,7 +756,7 @@ export default function WalletPage() {
                 {branchBadgeLabel}
               </div>
 
-              <div className="hidden items-center rounded-full border border-red-100 bg-white/80 px-3 py-1.5 text-left sm:flex">
+              <div className="hidden items-center rounded-full border border-red-100 bg-white px-3 py-1.5 text-left sm:flex">
                 <div className="leading-tight">
                   <p className="text-xs font-semibold text-slate-900">{displayName}</p>
                   <p className="text-[11px] font-medium text-slate-500">{primaryRoleName}</p>
@@ -789,7 +789,7 @@ export default function WalletPage() {
 
               <button
                 onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-red-500 to-pink-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-red-600 hover:to-pink-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
+                className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
               >
                 Logout
               </button>
@@ -799,12 +799,12 @@ export default function WalletPage() {
       </nav>
 
       <div className="relative mx-auto max-w-none space-y-6">
-        <div className="relative overflow-hidden rounded-3xl border border-white/80 bg-white/85 p-5 shadow-[0_24px_60px_-30px_rgba(15,23,42,0.55)] backdrop-blur sm:p-7">
-          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-gradient-to-br from-cyan-300/35 to-transparent blur-2xl" />
-          <div className="pointer-events-none absolute -left-20 -bottom-24 h-60 w-60 rounded-full bg-gradient-to-br from-emerald-300/30 to-transparent blur-2xl" />
+        <div className="relative overflow-hidden rounded-xl border border-white/80 bg-white p-5 shadow-md sm:p-7">
+          
+          
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="inline-flex rounded-full border border-emerald-200 bg-gradient-to-r from-emerald-50 to-cyan-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+              <p className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
                 Wallet Command Deck
               </p>
               <h1 className="mt-3 text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -836,7 +836,7 @@ export default function WalletPage() {
         </div>
 
         {loading ? (
-          <div className="rounded-2xl border border-white/80 bg-white/80 p-10 text-center text-slate-500 shadow-lg backdrop-blur">
+          <div className="rounded-2xl border border-white/80 bg-white p-10 text-center text-slate-500 shadow-lg">
             Loading wallet...
           </div>
         ) : !hasWallet ? (
@@ -846,26 +846,26 @@ export default function WalletPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-emerald-50 to-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <p className="text-xs uppercase tracking-wide text-emerald-700">Wallet No</p>
                 <p className="mt-2 text-sm font-semibold text-slate-900">{walletSummary?.wallet_no || '-'}</p>
               </div>
-              <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <p className="text-xs uppercase tracking-wide text-emerald-700">Cash In Hand</p>
                 <p className="mt-2 text-lg font-bold text-emerald-800">{formatLkr(cashInHand)}</p>
               </div>
-              <div className="rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-50 via-white to-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <div className="rounded-2xl border border-cyan-100 bg-cyan-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <p className="text-xs uppercase tracking-wide text-cyan-700">Total Deposited</p>
                 <p className="mt-2 text-lg font-bold text-cyan-800">{formatLkr(totalDeposited)}</p>
               </div>
-              <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50 via-white to-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <div className="rounded-2xl border border-amber-100 bg-amber-50 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <p className="text-xs uppercase tracking-wide text-amber-700">Total Handed Over</p>
                 <p className="mt-2 text-lg font-bold text-amber-800">{formatLkr(totalHandedOver)}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-              <div className="relative overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-800 p-6 text-white shadow-xl xl:col-span-2">
+              <div className="relative overflow-hidden rounded-xl border border-emerald-100 bg-emerald-900 p-6 text-white shadow-md xl:col-span-2">
                 <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-white/10" />
                 <div className="pointer-events-none absolute -left-10 bottom-6 h-24 w-24 rounded-full bg-white/10" />
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-100/90">Cash Vault</p>
@@ -885,7 +885,7 @@ export default function WalletPage() {
                 </div>
               </div>
 
-              <div className="rounded-3xl border border-cyan-100 bg-white/90 p-6 shadow-lg backdrop-blur xl:col-span-3">
+              <div className="rounded-xl border border-cyan-100 bg-white p-6 shadow-lg xl:col-span-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-base font-bold text-slate-900">Bank Accounts</h3>
@@ -906,7 +906,7 @@ export default function WalletPage() {
                     {walletBankAccounts.map((account) => (
                       <div
                         key={account.id}
-                        className="group rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 to-white px-4 py-3 transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-md"
+                        className="group rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-md"
                       >
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                           <div>
@@ -929,7 +929,7 @@ export default function WalletPage() {
 
             {walletMode === 'employee' && (
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-              <div className="rounded-2xl border border-white/80 bg-white/90 p-5 shadow-lg backdrop-blur xl:col-span-1">
+              <div className="rounded-2xl border border-white/80 bg-white p-5 shadow-lg xl:col-span-1">
                 <h3 className="text-sm font-semibold text-slate-900">Wallet Distribution</h3>
                 <p className="mt-1 text-xs text-slate-500">Visual split of current wallet movement.</p>
                 <div className="mt-5 space-y-4">
@@ -939,7 +939,7 @@ export default function WalletPage() {
                       <span>{cashShare.toFixed(1)}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-emerald-100">
-                      <div className="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style={{ width: `${cashShare}%` }} />
+                      <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${cashShare}%` }} />
                     </div>
                   </div>
                   <div>
@@ -948,7 +948,7 @@ export default function WalletPage() {
                       <span>{depositShare.toFixed(1)}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-cyan-100">
-                      <div className="h-2 rounded-full bg-gradient-to-r from-cyan-500 to-cyan-400" style={{ width: `${depositShare}%` }} />
+                      <div className="h-2 rounded-full bg-cyan-500" style={{ width: `${depositShare}%` }} />
                     </div>
                   </div>
                   <div>
@@ -957,13 +957,13 @@ export default function WalletPage() {
                       <span>{handoverShare.toFixed(1)}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-amber-100">
-                      <div className="h-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-400" style={{ width: `${handoverShare}%` }} />
+                      <div className="h-2 rounded-full bg-amber-500" style={{ width: `${handoverShare}%` }} />
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/80 bg-white/90 p-5 shadow-lg backdrop-blur xl:col-span-1">
+              <div className="rounded-2xl border border-white/80 bg-white p-5 shadow-lg xl:col-span-1">
                 <h3 className="text-sm font-semibold text-slate-900">Recent Deposits Graph</h3>
                 <p className="mt-1 text-xs text-slate-500">Last six deposit transactions.</p>
                 <div className="mt-4 flex h-36 items-end gap-2">
@@ -976,7 +976,7 @@ export default function WalletPage() {
                       return (
                         <div key={`dep-bar-${row.id}`} className="flex flex-1 flex-col items-center">
                           <div
-                            className="w-full rounded-t-md bg-gradient-to-t from-cyan-500 to-cyan-300"
+                            className="w-full rounded-t-md bg-cyan-500"
                             style={{ height: `${heightPct}%` }}
                             title={`${formatDate(row.deposit_date)} - ${formatLkr(value)}`}
                           />
@@ -988,7 +988,7 @@ export default function WalletPage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/80 bg-white/90 p-5 shadow-lg backdrop-blur xl:col-span-1">
+              <div className="rounded-2xl border border-white/80 bg-white p-5 shadow-lg xl:col-span-1">
                 <h3 className="text-sm font-semibold text-slate-900">Recent Handovers Graph</h3>
                 <p className="mt-1 text-xs text-slate-500">Last six cash handovers.</p>
                 <div className="mt-4 flex h-36 items-end gap-2">
@@ -1001,7 +1001,7 @@ export default function WalletPage() {
                       return (
                         <div key={`han-bar-${row.id}`} className="flex flex-1 flex-col items-center">
                           <div
-                            className="w-full rounded-t-md bg-gradient-to-t from-amber-500 to-amber-300"
+                            className="w-full rounded-t-md bg-amber-500"
                             style={{ height: `${heightPct}%` }}
                             title={`${formatDate(row.handover_date)} - ${formatLkr(value)}`}
                           />
@@ -1016,16 +1016,16 @@ export default function WalletPage() {
             )}
 
             {walletMode === 'employee' ? (
-              <div className="flex flex-wrap gap-3 rounded-2xl border border-white/80 bg-white/80 p-4 shadow-sm backdrop-blur">
+              <div className="flex flex-wrap gap-3 rounded-2xl border border-white/80 bg-white p-4 shadow-sm">
                 <button
                   onClick={openDepositModal}
-                  className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-semibold text-white shadow transition hover:-translate-y-0.5 hover:from-emerald-600 hover:to-teal-600"
+                  className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow transition hover:-translate-y-0.5 hover:bg-emerald-600"
                 >
                   Deposit to Bank
                 </button>
                 <button
                   onClick={openHandoverModal}
-                  className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-sm font-semibold text-white shadow transition hover:-translate-y-0.5 hover:from-amber-600 hover:to-orange-600"
+                  className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow transition hover:-translate-y-0.5 hover:bg-amber-600"
                 >
                   Cash Handover
                 </button>
@@ -1037,7 +1037,7 @@ export default function WalletPage() {
             )}
 
             {walletMode !== 'none' && canReviewPending && (
-              <div className="overflow-hidden rounded-2xl border border-amber-100 bg-white/95 shadow-lg backdrop-blur">
+              <div className="overflow-hidden rounded-2xl border border-amber-100 bg-white shadow-lg">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-amber-50/70 px-5 py-4">
                   <div>
                     <h4 className="text-sm font-semibold text-slate-900">Requests Waiting for Your Acceptance</h4>
@@ -1101,7 +1101,7 @@ export default function WalletPage() {
                                     type="button"
                                     onClick={() => void approvePendingHandover(row.id)}
                                     disabled={busy || rejectModal.saving}
-                                    className="rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1.5 text-xs font-semibold text-white shadow hover:from-amber-600 hover:to-orange-600 disabled:opacity-60"
+                                    className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-amber-600 disabled:opacity-60"
                                   >
                                     {busy ? 'Approving...' : 'Approve'}
                                   </button>
@@ -1119,7 +1119,7 @@ export default function WalletPage() {
 
             {walletMode === 'employee' && (
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-              <div className="overflow-hidden rounded-2xl border border-white/80 bg-white/90 shadow-lg backdrop-blur">
+              <div className="overflow-hidden rounded-2xl border border-white/80 bg-white shadow-lg">
                 <div className="border-b border-slate-100 bg-slate-50/90 px-5 py-4">
                   <h4 className="text-sm font-semibold text-slate-900">Recent Deposits</h4>
                 </div>
@@ -1154,8 +1154,8 @@ export default function WalletPage() {
                 )}
               </div>
 
-              <div className="overflow-hidden rounded-3xl border border-amber-100 bg-white/95 shadow-xl backdrop-blur">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-gradient-to-r from-amber-50 via-orange-50 to-white px-5 py-4">
+              <div className="overflow-hidden rounded-xl border border-amber-100 bg-white shadow-md">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-amber-50 px-5 py-4">
                   <div>
                     <h4 className="text-sm font-semibold text-slate-900">Recent Cash Handovers</h4>
                     <p className="mt-1 text-xs text-slate-500">Latest handover activity timeline with status and amounts.</p>
@@ -1245,7 +1245,7 @@ export default function WalletPage() {
 
       {walletMode === 'employee' && depositModal.open && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-sm" onClick={closeDepositModal} />
+          <div className="absolute inset-0 bg-slate-900/45" onClick={closeDepositModal} />
           <div className="relative w-full max-w-lg rounded-2xl border border-emerald-100 bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-emerald-100 px-6 py-4">
               <div>
@@ -1325,7 +1325,7 @@ export default function WalletPage() {
               <button
                 onClick={submitWalletDeposit}
                 disabled={depositModal.saving || walletBankAccounts.length === 0}
-                className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-semibold text-white shadow hover:from-emerald-600 hover:to-teal-600 disabled:opacity-60"
+                className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-emerald-600 disabled:opacity-60"
               >
                 {depositModal.saving ? 'Posting...' : 'Deposit'}
               </button>
@@ -1336,7 +1336,7 @@ export default function WalletPage() {
 
       {walletMode === 'employee' && handoverModal.open && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-sm" onClick={closeHandoverModal} />
+          <div className="absolute inset-0 bg-slate-900/45" onClick={closeHandoverModal} />
           <div className="relative w-full max-w-lg rounded-2xl border border-amber-100 bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-amber-100 px-6 py-4">
               <div>
@@ -1509,7 +1509,7 @@ export default function WalletPage() {
               <button
                 onClick={submitWalletHandover}
                 disabled={handoverModal.saving || availableHandoverManagers.length === 0}
-                className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-sm font-semibold text-white shadow hover:from-amber-600 hover:to-orange-600 disabled:opacity-60"
+                className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-amber-600 disabled:opacity-60"
               >
                 {handoverModal.saving ? 'Posting...' : 'Cash Handover'}
               </button>
@@ -1520,7 +1520,7 @@ export default function WalletPage() {
 
       {walletMode === 'employee' && rejectModal.open && (
         <div className="fixed inset-0 z-[94] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-sm" onClick={closeRejectModal} />
+          <div className="absolute inset-0 bg-slate-900/45" onClick={closeRejectModal} />
           <div className="relative w-full max-w-lg rounded-2xl border border-rose-100 bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-rose-100 px-6 py-4">
               <div>
@@ -1556,7 +1556,7 @@ export default function WalletPage() {
               <button
                 onClick={() => void rejectPendingHandover()}
                 disabled={rejectModal.saving}
-                className="rounded-xl bg-gradient-to-r from-rose-500 to-red-500 px-4 py-2 text-sm font-semibold text-white shadow hover:from-rose-600 hover:to-red-600 disabled:opacity-60"
+                className="rounded-xl bg-rose-500 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-rose-600 disabled:opacity-60"
               >
                 {rejectModal.saving ? 'Rejecting...' : 'Reject Request'}
               </button>
@@ -1567,7 +1567,7 @@ export default function WalletPage() {
 
       {walletNotice.open && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setWalletNotice({ open: false, title: '', message: '' })} />
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setWalletNotice({ open: false, title: '', message: '' })} />
           <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-2xl">
             <h3 className="text-lg font-bold text-slate-900">{walletNotice.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{walletNotice.message}</p>

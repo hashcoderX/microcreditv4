@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -304,22 +305,16 @@ export default function SavingsSettingsPage() {
 
   if (!token || loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-yellow-50 via-orange-50 to-amber-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-yellow-50 via-orange-50 to-amber-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-yellow-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-orange-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-amber-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <div className="rounded-3xl border border-white/80 bg-white/90 shadow-lg p-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="rounded-xl border border-white/80 bg-white shadow-lg p-6 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-700">Bank Operations</p>
             <h1 className="text-2xl font-extrabold text-slate-900 mt-1">Savings Settings</h1>
@@ -341,7 +336,7 @@ export default function SavingsSettingsPage() {
               type="button"
               onClick={() => void saveSettings()}
               disabled={saving}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-70"
+              className="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-70"
             >
               <Save className="h-4 w-4" />
               {saving ? 'Saving...' : 'Save Settings'}
@@ -362,7 +357,7 @@ export default function SavingsSettingsPage() {
         ) : null}
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <section className="rounded-2xl border border-amber-100 bg-white/90 p-5">
+          <section className="rounded-2xl border border-amber-100 bg-white p-5">
             <h2 className="text-lg font-bold text-slate-900 inline-flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-amber-600" />
               Withdrawal Controls
@@ -407,7 +402,7 @@ export default function SavingsSettingsPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-amber-100 bg-white/90 p-5">
+          <section className="rounded-2xl border border-amber-100 bg-white p-5">
             <h2 className="text-lg font-bold text-slate-900 inline-flex items-center gap-2">
               <SlidersHorizontal className="h-5 w-5 text-amber-600" />
               Account Opening Rules
@@ -484,7 +479,7 @@ export default function SavingsSettingsPage() {
           </section>
         </div>
 
-        <section className="rounded-2xl border border-amber-100 bg-white/90 p-5">
+        <section className="rounded-2xl border border-amber-100 bg-white p-5">
           <h2 className="text-lg font-bold text-slate-900">Default Interest Rates</h2>
           <p className="mt-1 mb-4 text-sm text-amber-800">Important: monthly interest posting uses <span className="font-semibold">these rates for every account of that type</span>. The rate typed on each individual account is not used for posting.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -525,7 +520,7 @@ export default function SavingsSettingsPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-amber-100 bg-white/90 p-5">
+        <section className="rounded-2xl border border-amber-100 bg-white p-5">
           <h2 className="text-lg font-bold text-slate-900 inline-flex items-center gap-2">
             <Zap className="h-5 w-5 text-amber-600" />
             Manual Interest Posting
@@ -571,7 +566,7 @@ export default function SavingsSettingsPage() {
               type="button"
               onClick={() => void applyInterestManual(false)}
               disabled={applyingInterest}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-70"
+              className="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-70"
             >
               <Zap className="h-4 w-4" />
               {applyingInterest ? 'Applying Interest...' : 'Apply Interest Now'}
@@ -607,7 +602,7 @@ export default function SavingsSettingsPage() {
                 type="button"
                 disabled={applyingInterest}
                 onClick={() => void applyInterestManual(true)}
-                className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                className="flex-1 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
               >
                 Yes, post interest
               </button>

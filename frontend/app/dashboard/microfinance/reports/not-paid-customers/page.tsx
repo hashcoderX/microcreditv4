@@ -507,21 +507,21 @@ export default function NotPaidCustomersReportPage() {
   const showTableSection = !hiddenWidgetKeys.has(`${widgetPrefix}table_section`);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-rose-50 via-orange-50 to-amber-100 p-5 md:p-7">
+    <div className="min-h-screen bg-slate-50 p-5 md:p-7">
       <div className="mx-auto max-w-none space-y-6">
-        <div className="rounded-3xl border border-rose-100 bg-white/85 p-5 shadow-[0_20px_50px_-30px_rgba(190,24,93,0.4)] backdrop-blur-xl">
+        <div className="rounded-lg border border-rose-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <p className="inline-flex rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-rose-700">
                 Report Center
               </p>
-              <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-slate-900">Not Paid Customer Report</h1>
+              <h1 className="mt-2 text-slate-900 text-xl font-semibold">Not Paid Customer Report</h1>
               <p className="mt-1 text-sm text-slate-600">Customers with unpaid loan balances and related loan details.</p>
             </div>
             <button
               type="button"
               onClick={() => router.back()}
-              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+              className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800"
             >
               Back
             </button>
@@ -529,12 +529,12 @@ export default function NotPaidCustomersReportPage() {
         </div>
 
         {showFilterSection && (
-        <div className="relative rounded-3xl border border-rose-100 bg-white/85 p-5 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(190,24,93,0.35)]">
+        <div className="relative rounded-lg border border-rose-100 bg-white p-5 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}filters_section`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide filters widget"
             >
               ×
@@ -547,7 +547,7 @@ export default function NotPaidCustomersReportPage() {
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder="Loan code, customer no, customer name"
-                className="mt-1 w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
               />
             </div>
             <div>
@@ -555,7 +555,7 @@ export default function NotPaidCustomersReportPage() {
               <select
                 value={officerFilter}
                 onChange={(e) => setOfficerFilter(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
               >
                 <option value="all">All Officers</option>
                 {officerOptions.map((officer) => (
@@ -570,7 +570,7 @@ export default function NotPaidCustomersReportPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'all' | 'approved' | 'released' | 'completed')}
-                className="mt-1 w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
               >
                 <option value="all">All Status</option>
                 <option value="approved">Approved</option>
@@ -583,7 +583,7 @@ export default function NotPaidCustomersReportPage() {
               <select
                 value={loanTypeFilter}
                 onChange={(e) => setLoanTypeFilter(e.target.value as 'all' | 'route_loan' | 'center_loan' | 'direct_loan')}
-                className="mt-1 w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
               >
                 <option value="all">All Loan Types</option>
                 <option value="route_loan">Route Loan</option>
@@ -597,14 +597,14 @@ export default function NotPaidCustomersReportPage() {
             <button
               type="button"
               onClick={handleDownloadCsv}
-              className="rounded-xl border border-emerald-200 bg-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-200"
+              className="rounded-lg border border-emerald-200 bg-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-200"
             >
               Download CSV
             </button>
             <button
               type="button"
               onClick={handleDownloadPdf}
-              className="rounded-xl border border-cyan-200 bg-cyan-100 px-4 py-2 text-sm font-semibold text-cyan-800 hover:bg-cyan-200"
+              className="rounded-lg border border-cyan-200 bg-cyan-100 px-4 py-2 text-sm font-semibold text-cyan-800 hover:bg-cyan-200"
             >
               Download PDF
             </button>
@@ -616,7 +616,7 @@ export default function NotPaidCustomersReportPage() {
                 setStatusFilter('all');
                 setLoanTypeFilter('all');
               }}
-              className="rounded-xl border border-rose-100 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-rose-50"
+              className="rounded-lg border border-rose-100 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-rose-50"
             >
               Reset Filters
             </button>
@@ -624,12 +624,12 @@ export default function NotPaidCustomersReportPage() {
 
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {visibleSummaryCards.map((card) => (
-              <div key={card.key} className={`relative rounded-xl border p-3 ${card.boxClass}`}>
+              <div key={card.key} className={`relative rounded-lg border p-3 ${card.boxClass}`}>
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(card.key)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${card.label} summary card`}
                   >
                     ×
@@ -642,7 +642,7 @@ export default function NotPaidCustomersReportPage() {
           </div>
 
           <div className="mt-4 grid grid-cols-1 xl:grid-cols-3 gap-3">
-            <div className="rounded-2xl border border-rose-100 bg-white/90 p-4 xl:col-span-1">
+            <div className="rounded-lg border border-rose-100 bg-white p-4 xl:col-span-1">
               <h3 className="text-sm font-bold text-slate-900">Amount Mix</h3>
               <p className="mt-1 text-xs text-slate-500">Outstanding vs arrears contribution.</p>
               <div className="mt-4 flex items-center gap-4 flex-wrap">
@@ -664,7 +664,7 @@ export default function NotPaidCustomersReportPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-rose-100 bg-white/90 p-4 xl:col-span-1">
+            <div className="rounded-lg border border-rose-100 bg-white p-4 xl:col-span-1">
               <h3 className="text-sm font-bold text-slate-900">Loan Status Split</h3>
               <p className="mt-1 text-xs text-slate-500">Customer loan records by status.</p>
               <div className="mt-4 flex items-center gap-4 flex-wrap">
@@ -690,7 +690,7 @@ export default function NotPaidCustomersReportPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-rose-100 bg-white/90 p-4 xl:col-span-1">
+            <div className="rounded-lg border border-rose-100 bg-white p-4 xl:col-span-1">
               <h3 className="text-sm font-bold text-slate-900">Top Officers by Outstanding</h3>
               <p className="mt-1 text-xs text-slate-500">Graph chart based on current filters.</p>
               <div className="mt-4 space-y-3">
@@ -705,7 +705,7 @@ export default function NotPaidCustomersReportPage() {
                       </div>
                       <div className="h-2.5 rounded-full bg-rose-100">
                         <div
-                          className="h-2.5 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-orange-500"
+                          className="h-2.5 rounded-full bg-rose-500"
                           style={{ width: `${item.widthPercent}%` }}
                         />
                       </div>
@@ -717,7 +717,7 @@ export default function NotPaidCustomersReportPage() {
           </div>
 
           {visibleSummaryCards.length === 0 && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               All summary widgets are hidden. Restore from dashboard with admin approval.
             </div>
           )}
@@ -725,12 +725,12 @@ export default function NotPaidCustomersReportPage() {
         )}
 
         {showTableSection && (
-        <div className="relative rounded-3xl border border-rose-100 bg-white/90 p-4 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(190,24,93,0.35)]">
+        <div className="relative rounded-lg border border-rose-100 bg-white p-4 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}table_section`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide table widget"
             >
               ×
@@ -760,7 +760,7 @@ export default function NotPaidCustomersReportPage() {
                 </select>
               </div>
             </div>
-            <div className="overflow-x-auto rounded-2xl border border-rose-100">
+            <div className="overflow-x-auto rounded-lg border border-rose-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 <thead className="bg-rose-50 text-slate-700">
                   <tr>
@@ -828,15 +828,15 @@ export default function NotPaidCustomersReportPage() {
         </div>
         )}
         {!showFilterSection && !showTableSection && visibleSummaryCards.length === 0 && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All widgets on this page are hidden. Use "Restore Hidden Widgets" on dashboard to show them again.
           </div>
         )}
       </div>
       {widgetNotice.open && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
-          <div className="relative w-full max-w-sm rounded-2xl border border-rose-100 bg-white p-5 shadow-xl">
+          <div className="absolute inset-0 bg-black/35" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
+          <div className="relative w-full max-w-sm rounded-lg border border-rose-100 bg-white p-5 shadow-sm">
             <h3 className="text-base font-bold text-slate-900">{widgetNotice.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{widgetNotice.message}</p>
             <div className="mt-4 flex justify-end">

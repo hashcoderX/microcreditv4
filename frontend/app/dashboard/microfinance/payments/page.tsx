@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
@@ -923,139 +924,80 @@ export default function MicrofinancePaymentsPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#eef8ff] via-[#ecfcf7] to-[#f2f9ff] flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="h-14 w-14 animate-spin rounded-full border-4 border-cyan-100 border-t-cyan-600" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#eef8ff] via-[#ecfcf7] to-[#f2f9ff] p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-55">
-        <div className="absolute -top-24 left-10 h-80 w-80 rounded-full bg-sky-300/75 blur-3xl"></div>
-        <div className="absolute top-16 right-8 h-[26rem] w-[26rem] rounded-full bg-cyan-300/65 blur-3xl"></div>
-        <div className="absolute -bottom-8 left-1/3 h-80 w-80 rounded-full bg-emerald-300/60 blur-3xl"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.65),transparent_45%),radial-gradient(circle_at_bottom_right,rgba(20,184,166,0.12),transparent_40%)]"></div>
-        <div
-          className="absolute inset-0 opacity-25"
-          style={{
-            backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(8,145,178,0.12) 1px, transparent 0)',
-            backgroundSize: '24px 24px',
-          }}
-        />
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                  <span className="text-sm font-bold text-white">DOF</span>
-                </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
+        <ModuleTopBar
+          title="Payments"
+          onBack={() => router.push('/dashboard/microfinance')}
+          backLabel="Back to Microfinance"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/microfinance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Microfinance
-              </button>
-
-              <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                <div className="leading-tight">
-                  <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
-
-        <div className="rounded-[2rem] border border-cyan-100/80 bg-gradient-to-br from-[#0b4f6c] via-[#0e7490] to-[#0f766e] p-6 text-white shadow-[0_26px_70px_-34px_rgba(8,47,73,0.65)] md:p-7">
+        <div className="rounded-lg border border-slate-200 bg-white p-6 text-slate-900 shadow-sm md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-100 shadow-sm">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Finance Collections Studio
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-white mt-3">Microfinance Payments</h1>
-              <p className="text-sm text-cyan-100/95 mt-1 max-w-2xl">Track received payments, methods, and transaction references with a richer real-time operations view.</p>
+              <h1 className="text-slate-900 mt-3 text-xl font-semibold">Microfinance Payments</h1>
+              <p className="text-sm text-slate-500 mt-1 max-w-2xl">Track received payments, methods, and transaction references with a richer real-time operations view.</p>
             </div>
             <button
               onClick={() => router.push('/dashboard/microfinance')}
-              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold border border-white/25 shadow-sm"
+              className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-900 text-sm font-semibold border border-slate-200 shadow-sm"
             >
               Back
             </button>
           </div>
 
           <div className="mt-5 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3">
-            <div className="rounded-2xl bg-white/10 border border-white/20 p-4 backdrop-blur">
-              <p className="text-xs uppercase tracking-wide text-cyan-100">Payments</p>
-              <p className="text-xl font-bold text-white mt-1">{totals.count}</p>
+            <div className="rounded-lg bg-white border border-slate-200 p-4">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Payments</p>
+              <p className="text-xl font-bold text-slate-900 mt-1">{totals.count}</p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-white to-cyan-50 border border-cyan-100 shadow-[0_12px_28px_-20px_rgba(6,182,212,0.35)] p-4">
+            <div className="rounded-lg bg-white border border-cyan-100 shadow-sm p-4">
               <p className="text-xs uppercase tracking-wide text-slate-500">Total Collection</p>
               <p className="text-lg md:text-xl font-bold text-slate-900 mt-1">
                 {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(totals.totalAmount)}
               </p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-white to-sky-50 border border-sky-100 shadow-[0_12px_28px_-20px_rgba(14,165,233,0.35)] p-4">
+            <div className="rounded-lg bg-white border border-sky-100 shadow-sm p-4">
               <p className="text-xs uppercase tracking-wide text-slate-500">Total Capital</p>
               <p className="text-lg md:text-xl font-bold text-slate-900 mt-1">
                 {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(totals.totalCapital)}
               </p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-white to-indigo-50 border border-indigo-100 shadow-[0_12px_28px_-20px_rgba(99,102,241,0.3)] p-4">
+            <div className="rounded-lg bg-white border border-indigo-100 shadow-sm p-4">
               <p className="text-xs uppercase tracking-wide text-slate-500">Total Interest</p>
               <p className="text-lg md:text-xl font-bold text-slate-900 mt-1">
                 {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(totals.totalInterest)}
               </p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-white to-emerald-50 border border-emerald-100 shadow-[0_12px_28px_-20px_rgba(16,185,129,0.4)] p-4">
+            <div className="rounded-lg bg-white border border-emerald-100 shadow-sm p-4">
               <p className="text-xs uppercase tracking-wide text-slate-500">Today Collected</p>
               <p className="text-lg md:text-xl font-bold text-emerald-700 mt-1">
                 {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(totals.todayAmount)}
               </p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-white to-amber-50 border border-amber-100 shadow-[0_12px_28px_-20px_rgba(245,158,11,0.35)] p-4">
+            <div className="rounded-lg bg-white border border-amber-100 shadow-sm p-4">
               <p className="text-xs uppercase tracking-wide text-slate-500">Cash / Bank</p>
               <p className="text-xl font-bold text-slate-900 mt-1">{totals.cashCount} / {totals.bankCount}</p>
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl border border-cyan-100/70 bg-white/10 px-3 py-2 text-xs text-cyan-50 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-4 rounded-lg border border-cyan-100/70 bg-white px-3 py-2 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
             <p>
               Data mode: <span className="font-bold uppercase">{datasetMode}</span>
               {datasetMode === 'fast' ? ' (loads latest 500 transactions first)' : ' (loads full transaction history)'}
@@ -1063,23 +1005,23 @@ export default function MicrofinancePaymentsPage() {
             <button
               type="button"
               onClick={() => setDatasetMode((prev) => (prev === 'fast' ? 'full' : 'fast'))}
-              className="rounded-lg border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/25"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
             >
               {datasetMode === 'fast' ? 'Load Full History' : 'Use Fast Mode'}
             </button>
           </div>
         </div>
 
-        <div className="bg-white/90 backdrop-blur-2xl rounded-3xl border border-cyan-100 shadow-[0_20px_46px_-26px_rgba(14,116,144,0.5)] p-4 md:p-5">
+        <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-4 md:p-5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <h2 className="text-xl font-black text-slate-900">
+            <h2 className="text-xl font-semibold text-slate-900">
               {selectedLoan
                 ? `Payment History - ${selectedLoan.customer_no} | ${selectedLoan.customer_name}`
                 : 'Payment Transactions'}
             </h2>
             <div className="relative min-w-[280px]">
               <input
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-black shadow-sm focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-black shadow-sm focus:outline-none focus:ring-2 focus:ring-cyan-200"
                 placeholder="Search by loan, customer, field officer, type, reference"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -1089,28 +1031,28 @@ export default function MicrofinancePaymentsPage() {
           </div>
 
           {(loading || isSyncingData) && (
-            <div className="mt-3 rounded-2xl border border-cyan-100 bg-gradient-to-r from-white via-cyan-50/70 to-emerald-50/60 px-3 py-2.5">
+            <div className="mt-3 rounded-lg border border-cyan-100 bg-white px-3 py-2.5">
               <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-cyan-900">
                 <span>{loadStage}</span>
                 <span>{Math.max(0, Math.min(100, Math.round(loadProgress)))}%</span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-cyan-100">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-sky-500 to-emerald-500 transition-all duration-300 ease-out"
+                  className="h-full rounded-full bg-cyan-500 transition ease-out"
                   style={{ width: `${Math.max(0, Math.min(100, loadProgress))}%` }}
                 />
               </div>
             </div>
           )}
 
-          <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-2 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-50/70 to-sky-50/60 p-3">
+          <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-2 rounded-lg border border-cyan-100 bg-cyan-50/70 p-3">
             <div>
               <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">From Date</label>
               <input
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
               />
             </div>
             <div>
@@ -1119,7 +1061,7 @@ export default function MicrofinancePaymentsPage() {
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
               />
             </div>
             <div>
@@ -1127,7 +1069,7 @@ export default function MicrofinancePaymentsPage() {
               <select
                 value={fieldOfficerFilter}
                 onChange={(e) => setFieldOfficerFilter(e.target.value)}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
               >
                 <option value="all">All Officers</option>
                 {officerOptions.map((officer) => (
@@ -1154,7 +1096,7 @@ export default function MicrofinancePaymentsPage() {
                   setQuery('');
                   setShowDeleted(false);
                 }}
-                className="w-full px-3 py-2 rounded-xl bg-gradient-to-r from-slate-100 to-cyan-50 hover:from-slate-200 hover:to-cyan-100 text-slate-700 text-sm font-semibold border border-slate-200"
+                className="w-full px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold border border-slate-200"
               >
                 Reset Filters
               </button>
@@ -1163,7 +1105,7 @@ export default function MicrofinancePaymentsPage() {
 
           {canDeletePayments && (
             <div className="mt-2 flex items-center justify-end">
-              <label className="inline-flex items-center gap-2 rounded-xl border border-cyan-100 bg-cyan-50/60 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-cyan-800">
+              <label className="inline-flex items-center gap-2 rounded-lg border border-cyan-100 bg-cyan-50/60 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-cyan-800">
                 <input
                   type="checkbox"
                   checked={showDeleted}
@@ -1175,7 +1117,7 @@ export default function MicrofinancePaymentsPage() {
             </div>
           )}
 
-          <div className="mt-2 grid grid-cols-1 md:grid-cols-5 gap-2 rounded-2xl border border-cyan-100 bg-gradient-to-br from-white to-cyan-50/30 p-3">
+          <div className="mt-2 grid grid-cols-1 md:grid-cols-5 gap-2 rounded-lg border border-cyan-100 bg-white p-3">
             <div>
               <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Loan ID</label>
               <input
@@ -1185,7 +1127,7 @@ export default function MicrofinancePaymentsPage() {
                   setIsHistoryModalOpen(false);
                   setLoanIdFilter(e.target.value);
                 }}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
                 placeholder="e.g. 120"
               />
             </div>
@@ -1198,7 +1140,7 @@ export default function MicrofinancePaymentsPage() {
                   setIsHistoryModalOpen(false);
                   setCustomerNoFilter(e.target.value);
                 }}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
                 placeholder="e.g. RL-001"
               />
             </div>
@@ -1211,7 +1153,7 @@ export default function MicrofinancePaymentsPage() {
                   setIsHistoryModalOpen(false);
                   setCustomerNicFilter(e.target.value);
                 }}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
                 placeholder="NIC / passport"
               />
             </div>
@@ -1224,7 +1166,7 @@ export default function MicrofinancePaymentsPage() {
                   setIsHistoryModalOpen(false);
                   setCustomerNameFilter(e.target.value);
                 }}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
                 placeholder="Customer name"
               />
             </div>
@@ -1237,7 +1179,7 @@ export default function MicrofinancePaymentsPage() {
                   setIsHistoryModalOpen(false);
                   setInvoiceNoFilter(e.target.value);
                 }}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
                 placeholder="e.g. INV-MF-000123"
               />
             </div>
@@ -1250,7 +1192,7 @@ export default function MicrofinancePaymentsPage() {
           )}
 
           {showLoanLookup && (
-            <div className="mt-3 rounded-2xl border border-cyan-100 bg-cyan-50/60 p-3">
+            <div className="mt-3 rounded-lg border border-cyan-100 bg-cyan-50/60 p-3">
               <p className="text-xs font-semibold text-cyan-800 uppercase tracking-wide mb-2">Matching Loans</p>
               {matchingLoans.length === 0 ? (
                 <p className="text-sm text-slate-600">No matching loans found.</p>
@@ -1268,11 +1210,11 @@ export default function MicrofinancePaymentsPage() {
                         setCustomerNameFilter(loan.customer_name === '-' ? '' : loan.customer_name);
                         setIsHistoryModalOpen(true);
                       }}
-                      className={`text-left rounded-xl border px-3 py-2 transition-colors ${
-                        selectedLoanId === loan.id
-                          ? 'border-cyan-300 bg-white text-cyan-900'
-                          : 'border-cyan-100 bg-white/80 hover:bg-white text-slate-700'
-                      }`}
+                      className={`text-left rounded-lg border px-3 py-2 transition-colors ${
+ selectedLoanId === loan.id
+ ? 'border-cyan-300 bg-white text-cyan-900'
+ : 'border-cyan-100 bg-white hover:bg-white text-slate-700'
+ }`}
                     >
                       <p className="text-sm font-semibold">{loan.loan_code || '-'} | {loan.customer_no}</p>
                       <p className="text-xs text-slate-600">{loan.customer_name} | NIC: {loan.customer_nic}</p>
@@ -1284,18 +1226,18 @@ export default function MicrofinancePaymentsPage() {
           )}
 
           {loading ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               Loading payment records...
             </div>
           ) : filteredPayments.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               No payment records found.
             </div>
           ) : (
             <>
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-cyan-100 shadow-[0_18px_34px_-24px_rgba(8,47,73,0.45)]">
+              <div className="mt-4 overflow-x-auto rounded-lg border border-cyan-100 shadow-sm">
                 <table className="min-w-full text-sm text-left text-slate-700 bg-white">
-                  <thead className="bg-gradient-to-r from-cyan-50 via-sky-50 to-emerald-50/60 text-slate-700">
+                  <thead className="bg-cyan-50 text-slate-700">
                     <tr>
                       <th className="px-3 py-2 font-semibold">Date & Time</th>
                       <th className="px-3 py-2 font-semibold">Invoice No</th>
@@ -1416,18 +1358,18 @@ export default function MicrofinancePaymentsPage() {
           <button
             type="button"
             aria-label="Close payment history modal"
-            className="absolute inset-0 bg-gradient-to-br from-slate-900/60 via-cyan-950/45 to-slate-900/60 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-slate-900/60-[2px]"
             onClick={() => setIsHistoryModalOpen(false)}
           />
 
-          <div className="relative z-10 w-full max-w-6xl max-h-[90vh] overflow-hidden rounded-[28px] border border-white/50 bg-white/85 shadow-[0_40px_110px_-35px_rgba(8,47,73,0.8)] backdrop-blur-xl">
-            <div className="pointer-events-none absolute -top-16 -left-10 h-52 w-52 rounded-full bg-cyan-300/40 blur-3xl"></div>
-            <div className="pointer-events-none absolute -bottom-20 right-0 h-60 w-60 rounded-full bg-emerald-300/30 blur-3xl"></div>
+          <div className="relative z-10 w-full max-w-6xl max-h-[90vh] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+            
+            
 
-            <div className="relative border-b border-cyan-100/80 px-5 py-5 md:px-6 bg-gradient-to-r from-cyan-100/80 via-sky-100/70 to-emerald-100/70">
+            <div className="relative border-b border-cyan-100/80 px-5 py-5 md:px-6 bg-cyan-100/80">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="inline-flex rounded-full border border-cyan-200 bg-white/70 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-cyan-700">
+                  <p className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                     Loan Payment History
                   </p>
                   <h3 className="text-xl font-extrabold text-slate-900 mt-3">
@@ -1440,30 +1382,30 @@ export default function MicrofinancePaymentsPage() {
                 <button
                   type="button"
                   onClick={() => setIsHistoryModalOpen(false)}
-                  className="shrink-0 rounded-xl border border-cyan-200 bg-white/90 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-white transition-colors"
+                  className="shrink-0 rounded-lg border border-cyan-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-white transition-colors"
                 >
                   Close
                 </button>
               </div>
 
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-                <div className="rounded-xl border border-white/80 bg-white/75 px-3 py-3 sm:px-4 sm:py-3.5 min-h-[84px] flex flex-col justify-between">
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-h-[84px] flex flex-col justify-between">
                   <p className="text-[10px] sm:text-[11px] uppercase tracking-wide text-slate-500">Payments</p>
                   <p className="text-base sm:text-lg lg:text-xl leading-tight font-extrabold text-slate-900 break-words">{selectedLoanHistoryStats.count}</p>
                 </div>
-                <div className="rounded-xl border border-white/80 bg-white/75 px-3 py-3 sm:px-4 sm:py-3.5 min-h-[84px] flex flex-col justify-between">
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-h-[84px] flex flex-col justify-between">
                   <p className="text-[10px] sm:text-[11px] uppercase tracking-wide text-slate-500">Collected</p>
                   <p className="text-base sm:text-lg lg:text-xl leading-tight font-extrabold text-emerald-700 break-words [overflow-wrap:anywhere]">
                     {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(selectedLoanHistoryStats.collected)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/80 bg-white/75 px-3 py-3 sm:px-4 sm:py-3.5 min-h-[84px] flex flex-col justify-between">
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-h-[84px] flex flex-col justify-between">
                   <p className="text-[10px] sm:text-[11px] uppercase tracking-wide text-slate-500">Capital</p>
                   <p className="text-base sm:text-lg lg:text-xl leading-tight font-extrabold text-slate-900 break-words [overflow-wrap:anywhere]">
                     {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(selectedLoanHistoryStats.capital)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/80 bg-white/75 px-3 py-3 sm:px-4 sm:py-3.5 min-h-[84px] flex flex-col justify-between">
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-3 sm:px-4 sm:py-3.5 min-h-[84px] flex flex-col justify-between">
                   <p className="text-[10px] sm:text-[11px] uppercase tracking-wide text-slate-500">Interest</p>
                   <p className="text-base sm:text-lg lg:text-xl leading-tight font-extrabold text-slate-900 break-words [overflow-wrap:anywhere]">
                     {new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(selectedLoanHistoryStats.interest)}
@@ -1474,13 +1416,13 @@ export default function MicrofinancePaymentsPage() {
 
             <div className="relative p-5 md:p-6 overflow-auto max-h-[72vh]">
               {selectedLoanTimeline.length === 0 ? (
-                <div className="rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-50/80 to-emerald-50/70 p-10 text-sm text-slate-700 text-center">
+                <div className="rounded-lg border border-cyan-100 bg-cyan-50/80 p-10 text-sm text-slate-700 text-center">
                   No payment records found for this loan.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-cyan-100 shadow-[0_12px_30px_-20px_rgba(8,47,73,0.5)]">
+                <div className="overflow-x-auto rounded-lg border border-cyan-100 shadow-sm">
                   <table className="min-w-full text-sm text-left text-slate-700 bg-white">
-                    <thead className="sticky top-0 z-10 bg-gradient-to-r from-cyan-50 to-sky-50 text-slate-700">
+                    <thead className="sticky top-0 z-10 bg-cyan-50 text-slate-700">
                       <tr>
                         <th className="px-3 py-2 font-semibold">Date & Time</th>
                         <th className="px-3 py-2 font-semibold">Invoice No</th>
@@ -1510,10 +1452,10 @@ export default function MicrofinancePaymentsPage() {
                           <td className="px-3 py-2">{row.field_officer}</td>
                           <td className="px-3 py-2">
                             <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold capitalize ${
-                              row.kind === 'issue'
-                                ? 'border-violet-200 bg-violet-50 text-violet-800'
-                                : 'border-cyan-200 bg-cyan-50 text-cyan-800'
-                            }`}>
+ row.kind === 'issue'
+ ? 'border-violet-200 bg-violet-50 text-violet-800'
+ : 'border-cyan-200 bg-cyan-50 text-cyan-800'
+ }`}>
                               {String(row.payment_type || '-').replace('_', ' ')}
                             </span>
                           </td>
@@ -1568,10 +1510,10 @@ export default function MicrofinancePaymentsPage() {
           <button
             type="button"
             aria-label="Close delete confirmation"
-            className="absolute inset-0 bg-slate-900/55 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-slate-900/55-[2px]"
             onClick={closeDeleteConfirm}
           />
-          <div className="relative z-10 w-full max-w-md rounded-2xl border border-rose-100 bg-white p-5 shadow-2xl">
+          <div className="relative z-10 w-full max-w-md rounded-lg border border-rose-100 bg-white p-5 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900">Delete Invoice</h3>
             <p className="mt-2 text-sm text-slate-600">
               Deleting this invoice will reverse the loan balance and related repayment values. This action keeps the deleted record for audit history.
@@ -1581,7 +1523,7 @@ export default function MicrofinancePaymentsPage() {
               value={deleteReason}
               onChange={(e) => setDeleteReason(e.target.value)}
               rows={3}
-              className="mt-1 w-full rounded-xl border border-rose-100 bg-white px-3 py-2 text-sm text-slate-900"
+              className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2 text-sm text-slate-900"
               placeholder="Reason for deletion"
             />
             <div className="mt-4 flex justify-end gap-2">
@@ -1610,17 +1552,17 @@ export default function MicrofinancePaymentsPage() {
           <button
             type="button"
             aria-label="Close alert"
-            className="absolute inset-0 bg-slate-900/55 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-slate-900/55-[2px]"
             onClick={closeAlert}
           />
-          <div className="relative z-10 w-full max-w-sm rounded-2xl border border-cyan-100 bg-white p-5 shadow-2xl">
+          <div className="relative z-10 w-full max-w-sm rounded-lg border border-cyan-100 bg-white p-5 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900">{alertModal.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{alertModal.message}</p>
             <div className="mt-4 flex justify-end">
               <button
                 type="button"
                 onClick={closeAlert}
-                className="rounded-lg bg-gradient-to-r from-cyan-600 to-sky-600 px-3.5 py-2 text-sm font-semibold text-white hover:from-cyan-700 hover:to-sky-700"
+                className="rounded-lg bg-cyan-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
               >
                 OK
               </button>

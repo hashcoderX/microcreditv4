@@ -427,12 +427,12 @@ export default function RepaymentReportPage() {
   const showRepaymentAccountsSection = !hiddenWidgetKeys.has(`${widgetPrefix}accounts_section`);
   const showCenterRepaymentSection = !hiddenWidgetKeys.has(`${widgetPrefix}center_section`);
   const summaryCardStyles = [
-    'border-cyan-100 bg-gradient-to-br from-white via-cyan-50/30 to-cyan-100/40',
-    'border-slate-100 bg-gradient-to-br from-white via-slate-50 to-slate-100/70',
-    'border-emerald-100 bg-gradient-to-br from-white via-emerald-50/40 to-emerald-100/50',
-    'border-rose-100 bg-gradient-to-br from-white via-rose-50/35 to-rose-100/45',
-    'border-indigo-100 bg-gradient-to-br from-white via-indigo-50/35 to-indigo-100/45',
-    'border-amber-100 bg-gradient-to-br from-white via-amber-50/35 to-amber-100/45',
+    'border-cyan-100 bg-white',
+    'border-slate-100 bg-white',
+    'border-emerald-100 bg-white',
+    'border-rose-100 bg-white',
+    'border-indigo-100 bg-white',
+    'border-amber-100 bg-white',
   ];
 
   const dateColumnMonthYear = useMemo(() => {
@@ -486,14 +486,14 @@ export default function RepaymentReportPage() {
       label: 'Repayment Status',
       render: (row) => (
         <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold capitalize ${
-          row.repaymentStatus === 'excellent'
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-            : row.repaymentStatus === 'good'
-            ? 'border-cyan-200 bg-cyan-50 text-cyan-800'
-            : row.repaymentStatus === 'watch'
-            ? 'border-amber-200 bg-amber-50 text-amber-800'
-            : 'border-rose-200 bg-rose-50 text-rose-800'
-        }`}>
+ row.repaymentStatus === 'excellent'
+ ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+ : row.repaymentStatus === 'good'
+ ? 'border-cyan-200 bg-cyan-50 text-cyan-800'
+ : row.repaymentStatus === 'watch'
+ ? 'border-amber-200 bg-amber-50 text-amber-800'
+ : 'border-rose-200 bg-rose-50 text-rose-800'
+ }`}>
           {row.repaymentStatus}
         </span>
       ),
@@ -797,8 +797,8 @@ export default function RepaymentReportPage() {
 
   if (!token || loading || loadingWidgets) {
     return (
-      <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_#e0f2fe_0%,_#eef2ff_38%,_#ecfeff_70%,_#f0fdfa_100%)] flex items-center justify-center">
-        <div className="rounded-2xl border border-cyan-100/80 bg-white/85 px-8 py-6 shadow-[0_22px_55px_-30px_rgba(8,145,178,0.55)] backdrop-blur-xl">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="rounded-lg border border-cyan-100/80 bg-white px-8 py-6 shadow-sm">
           <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-cyan-100 border-t-cyan-600"></div>
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.16em] text-cyan-700">Building Repayment Analytics</p>
         </div>
@@ -807,23 +807,19 @@ export default function RepaymentReportPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_15%_0%,_#dbeafe_0,_#ecfeff_40%,_#f8fafc_100%)] p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-55">
-        <div className="absolute -top-24 left-10 h-80 w-80 rounded-full bg-sky-300/80 blur-3xl"></div>
-        <div className="absolute top-16 right-0 h-96 w-96 rounded-full bg-cyan-300/70 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-teal-200/80 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
       <div className="pointer-events-none absolute inset-0 opacity-[0.18]" style={{ backgroundImage: 'linear-gradient(rgba(14,116,144,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(14,116,144,0.15) 1px, transparent 1px)', backgroundSize: '34px 34px' }}>
       </div>
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <div className="bg-white/80 backdrop-blur-2xl rounded-[1.7rem] border border-white/80 shadow-[0_30px_85px_-35px_rgba(6,182,212,0.55)] p-6 md:p-7">
+        <div className="bg-white rounded-[1.7rem] border border-slate-200 shadow-sm p-6 md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full bg-gradient-to-r from-cyan-600 to-blue-600 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-white shadow-sm">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Reports Desk
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3 leading-tight">Re-Payment Report</h1>
+              <h1 className="text-slate-900 mt-3 leading-tight text-xl font-semibold">Re-Payment Report</h1>
               <p className="text-sm text-slate-600 mt-1">Review repayment performance, overdue pressure, and recovery progress by account.</p>
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 font-semibold text-cyan-800">Accounts: {summary.count}</span>
@@ -833,7 +829,7 @@ export default function RepaymentReportPage() {
             </div>
             <button
               onClick={() => router.back()}
-              className="px-4 py-2 rounded-xl bg-white/95 hover:bg-white text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
+              className="px-4 py-2 rounded-lg bg-white hover:bg-white text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
             >
               Back
             </button>
@@ -841,12 +837,12 @@ export default function RepaymentReportPage() {
 
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
             {visibleSummaryCards.map((card, cardIndex) => (
-              <div key={card.key} className={`relative min-h-[108px] rounded-2xl border p-4 sm:p-5 shadow-[0_15px_35px_-28px_rgba(14,116,144,0.55)] ${summaryCardStyles[cardIndex % summaryCardStyles.length]}`}>
+              <div key={card.key} className={`relative min-h-[108px] rounded-lg border p-4 sm:p-5 shadow-sm ${summaryCardStyles[cardIndex % summaryCardStyles.length]}`}>
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(card.key)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${card.label} summary card`}
                   >
                     ×
@@ -858,19 +854,19 @@ export default function RepaymentReportPage() {
             ))}
           </div>
           {visibleSummaryCards.length === 0 && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               All summary widgets are hidden. Restore from dashboard with admin approval.
             </div>
           )}
         </div>
 
         {showRepaymentAccountsSection && (
-        <div className="relative bg-white/84 backdrop-blur-2xl rounded-3xl border border-cyan-100/80 shadow-[0_24px_55px_-30px_rgba(14,116,144,0.52)] p-4 md:p-5">
+        <div className="relative bg-white rounded-lg border border-cyan-100/80 shadow-sm p-4 md:p-5">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}accounts_section`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide repayment accounts widget"
             >
               ×
@@ -878,18 +874,18 @@ export default function RepaymentReportPage() {
           </WidgetCloseGate>
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900">Repayment Accounts</h2>
-            <div className="flex items-end gap-2.5 flex-wrap rounded-2xl border border-cyan-100/80 bg-gradient-to-r from-cyan-50/70 to-sky-50/70 p-2.5">
+            <div className="flex items-end gap-2.5 flex-wrap rounded-lg border border-cyan-100/80 bg-cyan-50/70 p-2.5">
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
+                className="px-3 py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
               >
                 Download CSV
               </button>
               <button
                 type="button"
                 onClick={handleDownloadPdf}
-                className="px-3 py-2 rounded-xl bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
+                className="px-3 py-2 rounded-lg bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
               >
                 Download PDF
               </button>
@@ -898,7 +894,7 @@ export default function RepaymentReportPage() {
                 <select
                   value={officerFilter}
                   onChange={(e) => setOfficerFilter(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
                 >
                   <option value="all">All Officers</option>
                   {officerOptions.map((officer) => (
@@ -913,7 +909,7 @@ export default function RepaymentReportPage() {
                 <select
                   value={repaymentFilter}
                   onChange={(e) => setRepaymentFilter(e.target.value as 'all' | 'excellent' | 'good' | 'watch' | 'critical')}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
                 >
                   <option value="all">All</option>
                   <option value="excellent">Excellent</option>
@@ -928,7 +924,7 @@ export default function RepaymentReportPage() {
                   setOfficerFilter('all');
                   setRepaymentFilter('all');
                 }}
-                className="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-sm font-semibold border border-slate-200"
+                className="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-700 text-sm font-semibold border border-slate-200"
               >
                 Reset
               </button>
@@ -936,17 +932,17 @@ export default function RepaymentReportPage() {
           </div>
 
           {filteredRows.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               No repayment data found for selected filters.
             </div>
           ) : visibleTableColumns.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-8 text-sm text-amber-800 text-center">
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-8 text-sm text-amber-800 text-center">
               All table columns are hidden. Restore from dashboard with admin approval.
             </div>
           ) : (
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-cyan-100 bg-white shadow-inner">
+            <div className="mt-4 overflow-x-auto rounded-lg border border-cyan-100 bg-white shadow-inner">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
-                <thead className="bg-gradient-to-r from-cyan-100/70 via-sky-100/60 to-blue-100/60 text-slate-700">
+                <thead className="bg-cyan-100/70 text-slate-700">
                   <tr>
                     {visibleTableColumns.map((column) => (
                       <th key={column.key} className="relative px-3 py-2.5 font-semibold whitespace-nowrap">
@@ -955,7 +951,7 @@ export default function RepaymentReportPage() {
                           <button
                             type="button"
                             onClick={() => void hideWidget(`${widgetPrefix}table_col_${column.key}`)}
-                            className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                            className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                             aria-label={`Hide ${column.label} column`}
                           >
                             ×
@@ -983,12 +979,12 @@ export default function RepaymentReportPage() {
         )}
 
         {showCenterRepaymentSection && (
-        <div className="relative bg-white/84 backdrop-blur-2xl rounded-3xl border border-cyan-100/80 shadow-[0_24px_55px_-30px_rgba(14,116,144,0.52)] p-4 md:p-5">
+        <div className="relative bg-white rounded-lg border border-cyan-100/80 shadow-sm p-4 md:p-5">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}center_section`)}
-              className="absolute right-4 top-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide center repayment widget"
             >
               ×
@@ -997,18 +993,18 @@ export default function RepaymentReportPage() {
 
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900">Center-Based Repayment</h2>
-            <div className="flex items-end gap-2.5 flex-wrap rounded-2xl border border-cyan-100/80 bg-gradient-to-r from-cyan-50/70 to-sky-50/70 p-2.5">
+            <div className="flex items-end gap-2.5 flex-wrap rounded-lg border border-cyan-100/80 bg-cyan-50/70 p-2.5">
               <button
                 type="button"
                 onClick={handleDownloadCenterCsv}
-                className="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
+                className="px-3 py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
               >
                 Download CSV
               </button>
               <button
                 type="button"
                 onClick={handleDownloadCenterPdf}
-                className="px-3 py-2 rounded-xl bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
+                className="px-3 py-2 rounded-lg bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
               >
                 Download PDF
               </button>
@@ -1017,7 +1013,7 @@ export default function RepaymentReportPage() {
                 <select
                   value={centerFilter}
                   onChange={(e) => setCenterFilter(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
                 >
                   <option value="all">All Centers</option>
                   {centerOptions.map((center) => (
@@ -1033,47 +1029,47 @@ export default function RepaymentReportPage() {
                   type="month"
                   value={reportMonth}
                   onChange={(e) => setReportMonth(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900 shadow-sm"
                 />
               </div>
             </div>
           </div>
 
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3">
-            <div className="rounded-2xl bg-gradient-to-br from-cyan-50 to-cyan-100/60 border border-cyan-100 p-3">
+            <div className="rounded-lg bg-cyan-50 border border-cyan-100 p-3">
               <p className="text-xs uppercase tracking-wide text-cyan-700">Members</p>
               <p className="text-xl font-extrabold text-slate-900">{centerSectionSummary.members}</p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100 border border-slate-200 p-3">
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
               <p className="text-xs uppercase tracking-wide text-cyan-700">Loan Amount</p>
               <p className="text-xl font-extrabold text-slate-900">{formatMoney(centerSectionSummary.loanAmount)}</p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-blue-50 to-blue-100/70 border border-blue-100 p-3">
+            <div className="rounded-lg bg-blue-50 border border-blue-100 p-3">
               <p className="text-xs uppercase tracking-wide text-cyan-700">Due Amount</p>
               <p className="text-xl font-extrabold text-slate-900">{formatMoney(centerSectionSummary.dueAmount)}</p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-rose-50 to-rose-100/70 border border-rose-100 p-3">
+            <div className="rounded-lg bg-rose-50 border border-rose-100 p-3">
               <p className="text-xs uppercase tracking-wide text-cyan-700">Outstanding</p>
               <p className="text-xl font-extrabold text-rose-700">{formatMoney(centerSectionSummary.balance)}</p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/70 border border-amber-100 p-3">
+            <div className="rounded-lg bg-amber-50 border border-amber-100 p-3">
               <p className="text-xs uppercase tracking-wide text-cyan-700">Arrears</p>
               <p className="text-xl font-extrabold text-amber-700">{formatMoney(centerSectionSummary.arrears)}</p>
             </div>
-            <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100/70 border border-emerald-100 p-3">
+            <div className="rounded-lg bg-emerald-50 border border-emerald-100 p-3">
               <p className="text-xs uppercase tracking-wide text-cyan-700">Paid ({reportMonth || 'All'})</p>
               <p className="text-xl font-extrabold text-emerald-700">{formatMoney(centerSectionSummary.monthPaid)}</p>
             </div>
           </div>
 
           {centerGroupedRows.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               No center-based repayment data found.
             </div>
           ) : (
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-cyan-100 bg-white shadow-inner">
+            <div className="mt-4 overflow-x-auto rounded-lg border border-cyan-100 bg-white shadow-inner">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
-                <thead className="bg-gradient-to-r from-cyan-100/75 via-sky-100/65 to-blue-100/65 text-slate-700">
+                <thead className="bg-cyan-100/75 text-slate-700">
                   <tr>
                     <th rowSpan={2} className="px-3 py-2.5 font-semibold">Member No</th>
                     <th rowSpan={2} className="px-3 py-2.5 font-semibold">Member Name</th>
@@ -1202,15 +1198,15 @@ export default function RepaymentReportPage() {
         </div>
         )}
         {!showRepaymentAccountsSection && visibleSummaryCards.length === 0 && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All widgets on this page are hidden. Use "Restore Hidden Widgets" on dashboard to show them again.
           </div>
         )}
       </div>
       {widgetNotice.open && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
-          <div className="relative w-full max-w-sm rounded-2xl border border-cyan-100 bg-white p-5 shadow-xl">
+          <div className="absolute inset-0 bg-black/35" onClick={() => setWidgetNotice({ open: false, title: '', message: '' })} />
+          <div className="relative w-full max-w-sm rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
             <h3 className="text-base font-bold text-slate-900">{widgetNotice.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{widgetNotice.message}</p>
             <div className="mt-4 flex justify-end">

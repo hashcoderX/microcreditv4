@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
@@ -456,71 +458,32 @@ export default function MicrofinanceActiveMembersReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_8%_12%,rgba(14,165,233,0.2),transparent_36%),radial-gradient(circle_at_88%_14%,rgba(16,185,129,0.2),transparent_34%),linear-gradient(155deg,#ecfeff_0%,#eff6ff_45%,#f0fdfa_100%)] p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                <span className="text-sm font-bold text-white">DOF</span>
-              </div>
-              <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                <CompanyNameText />
-              </h1>
-            </div>
+        <ModuleTopBar
+          title="Active members report"
+          onBack={() => router.push('/dashboard/microfinance')}
+          backLabel="Back to Microfinance"
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/microfinance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Microfinance
-              </button>
-
-              <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                <span>System Online</span>
-              </div>
-
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                <div className="leading-tight">
-                  <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
-
-        <div className="bg-white/82 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(14,116,144,0.45)] p-6 md:p-7">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-6 md:p-7">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700 border border-cyan-100">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Reports Desk
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">Active Member Report</h1>
+              <h1 className="text-slate-900 mt-3 text-xl font-semibold">Active Member Report</h1>
               <p className="text-sm text-slate-600 mt-1">View active members with loan exposure, collected amount, and pending balance profile.</p>
               {loadingWidgets ? (
                 <p className="mt-2 text-xs font-semibold text-cyan-700">Syncing widget preferences...</p>
@@ -528,7 +491,7 @@ export default function MicrofinanceActiveMembersReportPage() {
             </div>
             <button
               onClick={() => router.back()}
-              className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
+              className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-200 shadow-sm"
             >
               Back
             </button>
@@ -538,14 +501,14 @@ export default function MicrofinanceActiveMembersReportPage() {
             {visibleSummaryCards.map((card) => (
               <div
                 key={card.key}
-                className="group relative overflow-hidden rounded-2xl border border-cyan-100/80 bg-gradient-to-br from-white via-cyan-50/35 to-white p-3.5 shadow-[0_10px_25px_-18px_rgba(6,95,70,0.5)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-20px_rgba(14,116,144,0.45)] sm:p-4"
+                className="group relative overflow-hidden rounded-lg border border-cyan-100/80 bg-white p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 sm:p-4"
               >
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-400 via-emerald-400 to-sky-500 opacity-70"></div>
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-cyan-400 opacity-70"></div>
                 <WidgetCloseGate>
 <button
                   type="button"
                   onClick={() => void hideWidget(card.key)}
-                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label={`Hide ${card.label} card`}
                 >
                   ×
@@ -561,13 +524,13 @@ export default function MicrofinanceActiveMembersReportPage() {
             ))}
           </div>
           {visibleSummaryCards.length === 0 && (
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               All summary cards are hidden. Restore from dashboard with admin approval.
             </div>
           )}
         </div>
 
-        <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-4 md:p-5">
+        <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-4 md:p-5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900">Active Member Accounts</h2>
             {showActionToolbar && (
@@ -576,7 +539,7 @@ export default function MicrofinanceActiveMembersReportPage() {
 <button
                 type="button"
                 onClick={() => void hideWidget('mf_active_members_widget_action_toolbar')}
-                className="absolute -top-2 -left-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                className="absolute -top-2 -left-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide action toolbar"
               >
                 ×
@@ -585,14 +548,14 @@ export default function MicrofinanceActiveMembersReportPage() {
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
+                className="px-3 py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-sm font-semibold border border-emerald-200"
               >
                 Download CSV
               </button>
               <button
                 type="button"
                 onClick={handleDownloadPdf}
-                className="px-3 py-2 rounded-xl bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
+                className="px-3 py-2 rounded-lg bg-cyan-100 hover:bg-cyan-200 text-cyan-800 text-sm font-semibold border border-cyan-200"
               >
                 Download PDF
               </button>
@@ -601,7 +564,7 @@ export default function MicrofinanceActiveMembersReportPage() {
                 <select
                   value={officerFilter}
                   onChange={(e) => setOfficerFilter(e.target.value)}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 >
                   <option value="all">All Officers</option>
                   {officerOptions.map((officer) => (
@@ -616,7 +579,7 @@ export default function MicrofinanceActiveMembersReportPage() {
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as 'all' | 'approved' | 'released')}
-                  className="mt-1 px-3 py-2 rounded-xl border border-cyan-100 bg-white text-sm text-slate-900"
+                  className="mt-1 px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
                 >
                   <option value="all">All</option>
                   <option value="approved">Approved</option>
@@ -629,7 +592,7 @@ export default function MicrofinanceActiveMembersReportPage() {
                   setOfficerFilter('all');
                   setStatusFilter('all');
                 }}
-                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
+                className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
               >
                 Reset
               </button>
@@ -637,22 +600,22 @@ export default function MicrofinanceActiveMembersReportPage() {
             )}
           </div>
           {!showActionToolbar && (
-            <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               Toolbar controls are hidden. Restore from dashboard with admin approval.
             </div>
           )}
 
           {loading ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               Loading active member data...
             </div>
           ) : filteredRows.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-100/60 to-teal-100/40 p-8 text-sm text-slate-700 text-center">
+            <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-100/60 p-8 text-sm text-slate-700 text-center">
               No active member data found for selected filters.
             </div>
           ) : (
             <>
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-cyan-100 bg-cyan-50/40 px-3 py-2 text-xs text-slate-700">
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-cyan-100 bg-cyan-50/40 px-3 py-2 text-xs text-slate-700">
                 <p>
                   Showing {pageStart} to {pageEnd} of {filteredRows.length} records
                 </p>
@@ -671,7 +634,7 @@ export default function MicrofinanceActiveMembersReportPage() {
                 </div>
               </div>
 
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-cyan-100">
+              <div className="mt-4 overflow-x-auto rounded-lg border border-cyan-100">
                 <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                   <thead className="bg-cyan-50/70 text-slate-700">
                     <tr>
@@ -683,7 +646,7 @@ export default function MicrofinanceActiveMembersReportPage() {
 <button
                               type="button"
                               onClick={() => void hideWidget(`mf_active_members_widget_col_${column.key}`)}
-                              className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 transition hover:bg-rose-50 hover:text-rose-700"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                               aria-label={`Hide ${column.label} column`}
                             >
                               ×
@@ -715,10 +678,10 @@ export default function MicrofinanceActiveMembersReportPage() {
                             return (
                               <td key={column.key} className="px-3 py-2">
                                 <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold capitalize ${
-                                  String(row.status).toLowerCase() === 'released'
-                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                    : 'border-blue-200 bg-blue-50 text-blue-800'
-                                }`}>
+ String(row.status).toLowerCase() === 'released'
+ ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+ : 'border-blue-200 bg-blue-50 text-blue-800'
+ }`}>
                                   {row.status}
                                 </span>
                               </td>
@@ -737,7 +700,7 @@ export default function MicrofinanceActiveMembersReportPage() {
                 </table>
               </div>
 
-              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-cyan-100 bg-white/80 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-3 flex flex-col gap-2 rounded-lg border border-cyan-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-slate-600">
                   Page {currentPage} of {totalPages}
                 </p>
@@ -762,10 +725,10 @@ export default function MicrofinanceActiveMembersReportPage() {
                             type="button"
                             onClick={() => setCurrentPage(page)}
                             className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                              page === currentPage
-                                ? 'bg-cyan-600 text-white shadow-sm'
-                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-cyan-50'
-                            }`}
+ page === currentPage
+ ? 'bg-cyan-600 text-white shadow-sm'
+ : 'border border-slate-200 bg-white text-slate-700 hover:bg-cyan-50'
+ }`}
                           >
                             {page}
                           </button>
@@ -786,16 +749,16 @@ export default function MicrofinanceActiveMembersReportPage() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-cyan-100 bg-gradient-to-r from-cyan-50/70 via-white to-emerald-50/70 p-4">
+        <div className="rounded-lg border border-cyan-100 bg-cyan-50/70 p-4">
           <h3 className="text-sm font-bold text-slate-900">Count Definition</h3>
           <div className="mt-2 grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-cyan-100 bg-white/90 p-3">
+            <div className="rounded-lg border border-cyan-100 bg-white p-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-cyan-800">Active Member Report</p>
               <p className="mt-1 text-sm text-slate-700">
                 ණය වාර්තා මට්ටමින් ගණනය කරනවා. සක්රීයව පවතින ණය වාර්තා කිහිපයක් එකම පාරිභෝගිකයෙකුට තිබිය හැකියි.
               </p>
             </div>
-            <div className="rounded-xl border border-emerald-100 bg-white/90 p-3">
+            <div className="rounded-lg border border-emerald-100 bg-white p-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Active Loan Customers</p>
               <p className="mt-1 text-sm text-slate-700">
                 සක්රීය ණය ඇති වෙනස් පාරිභෝගිකයන් පමණක් ගණන් කරනවා. එකම පාරිභෝගිකයා දෙවරක් ගණන් කරන්නේ නැහැ.
@@ -807,10 +770,10 @@ export default function MicrofinanceActiveMembersReportPage() {
         {widgetNotice.open && (
           <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
             <div
-              className="absolute inset-0 bg-black/35 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/35"
               onClick={() => setWidgetNotice({ open: false, title: '', message: '' })}
             />
-            <div className="relative w-full max-w-sm rounded-2xl border border-cyan-100 bg-white p-5 shadow-xl">
+            <div className="relative w-full max-w-sm rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
               <h3 className="text-base font-bold text-slate-900">{widgetNotice.title}</h3>
               <p className="mt-2 text-sm text-slate-600">{widgetNotice.message}</p>
               <div className="mt-4 flex justify-end">

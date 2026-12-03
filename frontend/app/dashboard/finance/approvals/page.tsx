@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import { InlineSkeleton } from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -2615,9 +2617,9 @@ export default function FinanceApprovalsPage() {
 
   if (!token || loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
+          <InlineSkeleton />
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-700">Loading approvals</p>
         </div>
       </div>
@@ -2625,85 +2627,35 @@ export default function FinanceApprovalsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-24 left-10 h-80 w-80 rounded-full bg-blue-300 blur-3xl"></div>
-        <div className="absolute top-24 right-8 h-96 w-96 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute -bottom-10 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-5">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
-                  <span className="text-sm font-bold text-white">DOF</span>
-                </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/finance')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Finance
-              </button>
-
-              <div className="hidden items-center space-x-2 text-xs text-gray-600 sm:flex sm:text-sm">
-                <div className="h-2 w-2 animate-pulse rounded-full bg-green-500"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
-                <div className="leading-tight">
-                  <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] text-slate-500">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
+        <ModuleTopBar
+          title="Finance approvals"
+          onBack={() => router.push('/dashboard/finance')}
+          backLabel="Back to Finance"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
         {widgetNotice ? (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800">
             {widgetNotice}
           </div>
         ) : null}
 
         {!showAnyWidget ? (
-          <div className="rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-5 text-sm font-semibold text-cyan-900">
+          <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-5 text-sm font-semibold text-cyan-900">
             All widgets are currently hidden. Use `Restore Hidden Widgets` from the main dashboard to show them again.
           </div>
         ) : null}
 
         {showHeaderWidget ? (
-        <div className="relative bg-white/90 rounded-3xl border border-cyan-100 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-[0_24px_50px_-28px_rgba(8,145,178,0.45)]">
+        <div className="relative bg-white rounded-lg border border-cyan-100 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-sm">
           <WidgetCloseGate>
             <button
               type="button"
@@ -2715,18 +2667,17 @@ export default function FinanceApprovalsPage() {
             </button>
           </WidgetCloseGate>
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
               Finance Section
             </div>
-            <h1 className="text-2xl font-extrabold text-slate-900 mt-3">Finance Approvals</h1>
+            <h1 className="text-slate-900 mt-3 text-xl font-semibold">Finance Approvals</h1>
             <p className="text-sm text-slate-600 mt-1">Review every application with decision confidence before activation.</p>
           </div>
 
           <button
             type="button"
             onClick={() => router.push('/dashboard/finance')}
-            className="px-4 py-2 rounded-xl bg-white border border-cyan-200 text-cyan-800 text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-cyan-50"
+            className="px-4 py-2 rounded-lg bg-white border border-cyan-200 text-cyan-800 text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-cyan-50"
           >
             <ArrowLeft className="h-4 w-4" />
             Back
@@ -2749,7 +2700,7 @@ export default function FinanceApprovalsPage() {
             {visibleStatsCards.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {visibleStatsCards.map((card) => (
-                  <div key={card.key} className="relative rounded-2xl border border-cyan-100 bg-white/90 backdrop-blur-xl p-4">
+                  <div key={card.key} className="relative rounded-lg border border-cyan-100 bg-white p-4">
                     <WidgetCloseGate>
                       <button
                         type="button"
@@ -2770,7 +2721,7 @@ export default function FinanceApprovalsPage() {
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-4 text-sm font-medium text-cyan-900">
+              <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-4 text-sm font-medium text-cyan-900">
                 All stats widgets are hidden.
               </div>
             )}
@@ -2778,7 +2729,7 @@ export default function FinanceApprovalsPage() {
         ) : null}
 
         {showQueueWidget ? (
-          <div className="relative bg-white/90 rounded-3xl border border-cyan-100 p-5 shadow-[0_24px_50px_-28px_rgba(8,145,178,0.35)]">
+          <div className="relative bg-white rounded-lg border border-cyan-100 p-5 shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
@@ -2798,7 +2749,7 @@ export default function FinanceApprovalsPage() {
             </div>
 
             {rows.length === 0 ? (
-              <div className="rounded-2xl border border-cyan-100 bg-cyan-50/40 p-6 text-center">
+              <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-6 text-center">
                 <div className="mx-auto h-10 w-10 rounded-full bg-white border border-cyan-100 flex items-center justify-center">
                   <CheckCircle2 className="h-5 w-5 text-cyan-700" />
                 </div>
@@ -2848,10 +2799,10 @@ export default function FinanceApprovalsPage() {
                   const customerPhoto = resolveFinanceCustomerPhotoUrl(row);
 
                   return (
-                    <div key={row.id} className="rounded-2xl border border-amber-200/80 bg-[#fffdf7] p-4 shadow-[0_20px_40px_-30px_rgba(217,119,6,0.45)]">
+                    <div key={row.id} className="rounded-lg border border-amber-200/80 bg-[#fffdf7] p-4 shadow-sm">
                       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                         <div className="flex items-start gap-3">
-                          <div className="h-12 w-12 rounded-xl border border-amber-300 bg-amber-50 overflow-hidden flex items-center justify-center text-[9px] font-bold uppercase text-amber-700">
+                          <div className="h-12 w-12 rounded-lg border border-amber-300 bg-amber-50 overflow-hidden flex items-center justify-center text-[9px] font-bold uppercase text-amber-700">
                             {customerPhoto ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={customerPhoto} alt="Customer" className="h-full w-full object-cover" />
@@ -2992,9 +2943,9 @@ export default function FinanceApprovalsPage() {
       </div>
 
       {detailOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-md flex items-center justify-center px-4 py-4 md:py-6">
-          <div className="w-full max-w-7xl h-[94vh] rounded-3xl bg-white/95 border border-cyan-200 shadow-[0_28px_80px_-32px_rgba(2,132,199,0.45)] overflow-hidden flex flex-col">
-            <div className="px-6 py-5 border-b border-cyan-100 bg-gradient-to-r from-cyan-50 via-sky-50 to-blue-50 flex items-start justify-between gap-3">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center px-4 py-4 md:py-6">
+          <div className="w-full max-w-7xl h-[94vh] rounded-lg bg-white border border-cyan-200 shadow-sm overflow-hidden flex flex-col">
+            <div className="px-6 py-5 border-b border-cyan-100 bg-cyan-50 flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">
                   {currentWorkflowStep === 3 ? 'Branch Manager Approval Review' : 'Approval Review'}
@@ -3008,7 +2959,7 @@ export default function FinanceApprovalsPage() {
                     : 'Review full application details before taking action.'}
                 </p>
                 {selectedFinance && (
-                  <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-white/80 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-cyan-800">
+                  <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                     Step {currentWorkflowStep}/{FINANCE_WORKFLOW_STEPS.length}: {currentWorkflowLabel}
                   </div>
                 )}
@@ -3043,17 +2994,17 @@ export default function FinanceApprovalsPage() {
                   setLoanSignatureModalOpen(false);
                   setDocumentFilingModalOpen(false);
                 }}
-                className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50"
+                className="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50"
               >
                 Close
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-gradient-to-b from-slate-50 to-cyan-50/20 space-y-4">
+            <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 space-y-4">
               {detailLoading && (
                 <div className="h-full min-h-[260px] flex items-center justify-center">
                   <div className="flex flex-col items-center gap-3">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-600"></div>
+                    <InlineSkeleton />
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-700">Loading details</p>
                   </div>
                 </div>
@@ -3061,19 +3012,19 @@ export default function FinanceApprovalsPage() {
 
               {!detailLoading && !detailError && selectedFinance && (
                 <>
-                  <div className="rounded-2xl border border-cyan-200 bg-white p-4 md:p-5 shadow-[0_24px_50px_-32px_rgba(8,145,178,0.45)]">
+                  <div className="rounded-lg border border-cyan-200 bg-white p-4 md:p-5 shadow-sm">
                     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                       <div>
                         <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Approval Review Navigator</p>
                         <h4 className="mt-1 text-base font-extrabold text-slate-900">Structured Preview</h4>
                         <p className="text-xs text-slate-500 mt-1">Preview key sections before taking approval action. Collateral panel only shows the chosen asset category.</p>
                       </div>
-                      <div className="rounded-xl border border-cyan-100 bg-cyan-50 px-3 py-2 text-xs text-cyan-900">
+                      <div className="rounded-lg border border-cyan-100 bg-cyan-50 px-3 py-2 text-xs text-cyan-900">
                         Current Asset Type: <span className="font-bold">{selectedCollateralPreview.label}</span>
                       </div>
                     </div>
 
-                    <div className="mt-4 sticky top-0 z-10 -mx-2 px-2 py-2 bg-white/90 backdrop-blur-sm rounded-xl border border-cyan-100 flex flex-wrap gap-2">
+                    <div className="mt-4 sticky top-0 z-10 -mx-2 px-2 py-2 bg-white rounded-lg border border-cyan-100 flex flex-wrap gap-2">
                       {reviewSectionTabs.map((tab) => (
                         <button
                           key={tab.key}
@@ -3086,7 +3037,7 @@ export default function FinanceApprovalsPage() {
                       ))}
                     </div>
 
-                    <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 md:p-5">
+                    <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/80 p-4 md:p-5">
                       {activeReviewSection === 'basic' && (
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
                           <div><span className="text-slate-500">Finance ID: </span><span className="font-semibold text-slate-900">#{selectedFinance.id}</span></div>
@@ -3414,7 +3365,7 @@ export default function FinanceApprovalsPage() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Customer</p>
                       <p className="mt-2 text-sm font-semibold text-slate-900">
                         {`${selectedFinance.customer?.first_name || ''} ${selectedFinance.customer?.last_name || ''}`.trim() || '-'}
@@ -3424,14 +3375,14 @@ export default function FinanceApprovalsPage() {
                       <p className="text-xs text-slate-500">Phone: {selectedFinance.customer?.phone || '-'}</p>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Finance Type</p>
                       <p className="mt-2 text-sm font-semibold text-slate-900 capitalize">{selectedFinance.finance_type || '-'}</p>
                       <p className="text-xs text-slate-500 mt-1">Product: {selectedFinance.product_type || '-'}</p>
                       <p className="text-xs text-slate-500">Status: {selectedFinance.status || '-'}</p>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Timeline</p>
                       <p className="mt-2 text-xs text-slate-500">Start: {formatDate(selectedFinance.start_date)}</p>
                       <p className="text-xs text-slate-500">Created: {formatDate(selectedFinance.created_at)}</p>
@@ -3439,7 +3390,7 @@ export default function FinanceApprovalsPage() {
                     </div>
                   </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Workflow Step Summaries</p>
                         <span className="rounded-full border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[10px] font-bold text-cyan-800">
@@ -3471,7 +3422,7 @@ export default function FinanceApprovalsPage() {
                       )}
                     </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Financial Terms</p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
                       <div><span className="text-slate-500">Asset Value: </span><span className="font-semibold text-slate-900">{formatAmount(selectedFinance.amount)}</span></div>
@@ -3495,7 +3446,7 @@ export default function FinanceApprovalsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4 space-y-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4 space-y-4">
                     <div>
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700">Deduction Order Preview</p>
                       <p className="text-xs text-slate-500 mt-1">Read-only preview from the loan request. Approval review does not edit these values.</p>
@@ -3610,7 +3561,7 @@ export default function FinanceApprovalsPage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Repayment Plan</p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm mb-3">
                       <div><span className="text-slate-500">Installment Mode: </span><span className="font-semibold text-slate-900 capitalize">{selectedFinance.repayment_plan?.installment_mode || 'auto'}</span></div>
@@ -3668,7 +3619,7 @@ export default function FinanceApprovalsPage() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Vehicle Details</p>
                       <div className="space-y-1 text-sm">
                         <p><span className="text-slate-500">Vehicle No: </span><span className="text-slate-900 font-semibold">{selectedFinance.vehicle_details?.vehicle_no || '-'}</span></p>
@@ -3679,7 +3630,7 @@ export default function FinanceApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Valuation Details</p>
                       <div className="space-y-1 text-sm">
                         <p><span className="text-slate-500">Amount: </span><span className="text-slate-900 font-semibold">{formatAmount(selectedFinance.valuation_details?.valuation_amount)}</span></p>
@@ -3689,7 +3640,7 @@ export default function FinanceApprovalsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Guarantors</p>
                     {Array.isArray(selectedFinance.guarantor_details) && selectedFinance.guarantor_details.length > 0 ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -3707,7 +3658,7 @@ export default function FinanceApprovalsPage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-white p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-white p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-cyan-700 mb-3">Documents</p>
                     {Array.isArray(selectedFinance.documents) && selectedFinance.documents.length > 0 ? (
                       <div className="space-y-2">
@@ -3723,7 +3674,7 @@ export default function FinanceApprovalsPage() {
                     )}
                   </div>
 
-                  <div className="rounded-2xl border border-cyan-200 bg-white p-4 md:p-5 shadow-[0_22px_40px_-34px_rgba(8,145,178,0.45)]">
+                  <div className="rounded-lg border border-cyan-200 bg-white p-4 md:p-5 shadow-sm">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Process History</p>
                       <span className="rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-0.5 text-[10px] font-bold text-cyan-800">Step-wise Order</span>
@@ -3732,7 +3683,7 @@ export default function FinanceApprovalsPage() {
 
                     <div className="mt-3 space-y-3">
                   {selectedFinance.repayment_plan?.call_confirmation_payload && (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 mb-3">Call Confirmation Details (Step 2)</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
                         <div><span className="text-slate-500">Times Called: </span><span className="font-semibold text-slate-900">{String(selectedFinance.repayment_plan.call_confirmation_payload.no_of_times_called ?? '-')}</span></div>
@@ -3748,7 +3699,7 @@ export default function FinanceApprovalsPage() {
                   )}
 
                   {selectedFinance.repayment_plan?.bm_approval_payload && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700 mb-3">Branch Manager Approval Details (Step 3)</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
                         <div className="md:col-span-2"><span className="text-slate-500">BM Comments: </span><span className="font-semibold text-slate-900">{String(selectedFinance.repayment_plan.bm_approval_payload.bm_comments ?? '-')}</span></div>
@@ -3759,7 +3710,7 @@ export default function FinanceApprovalsPage() {
                   )}
 
                   {selectedFinance.repayment_plan?.ho_approval_payload && (
-                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
+                    <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700 mb-3">Head Office Verification Details (Step 4)</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
                         <div><span className="text-slate-500">Photo Verified: </span><span className="font-semibold text-slate-900">{selectedFinance.repayment_plan.ho_approval_payload.confirm_customer_photo ? 'Yes' : 'No'}</span></div>
@@ -3771,7 +3722,7 @@ export default function FinanceApprovalsPage() {
                   )}
 
                   {selectedFinance.repayment_plan?.cash_allocation_payload && (
-                    <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-4">
+                    <div className="rounded-lg border border-sky-200 bg-sky-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-sky-700 mb-3">HO Cash Allocation Details (Step 5)</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
                         <div><span className="text-slate-500">Branch: </span><span className="font-semibold text-slate-900">{String(selectedFinance.repayment_plan.cash_allocation_payload.branch_name ?? '-')}</span></div>
@@ -3784,7 +3735,7 @@ export default function FinanceApprovalsPage() {
                   )}
 
                   {selectedFinance.repayment_plan?.cash_request_payload && (
-                    <div className="rounded-xl border border-orange-200 bg-orange-50/50 p-4">
+                    <div className="rounded-lg border border-orange-200 bg-orange-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-orange-700 mb-3">Cash Request Details (Step 6)</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
                         <div><span className="text-slate-500">Customer: </span><span className="font-semibold text-slate-900">{String(selectedFinance.repayment_plan.cash_request_payload.customer_name ?? '-')}</span></div>
@@ -3796,7 +3747,7 @@ export default function FinanceApprovalsPage() {
                   )}
 
                   {selectedFinance.repayment_plan?.cash_withdrawal_payload && (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 mb-3">Cash Withdrawal Details (Step 7)</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
                         <div><span className="text-slate-500">Customer: </span><span className="font-semibold text-slate-900">{String(selectedFinance.repayment_plan.cash_withdrawal_payload.customer_name ?? '-')}</span></div>
@@ -3808,7 +3759,7 @@ export default function FinanceApprovalsPage() {
                   )}
 
                   {selectedFinance.repayment_plan?.second_call_confirmation_payload && (
-                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
+                    <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700 mb-3">Second Call Confirmation Details (Step 8)</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
                         <div><span className="text-slate-500">Customer: </span><span className="font-semibold text-slate-900">{String(selectedFinance.repayment_plan.second_call_confirmation_payload.customer_full_name ?? '-')}</span></div>
@@ -3822,7 +3773,7 @@ export default function FinanceApprovalsPage() {
                   )}
 
                   {selectedFinance.repayment_plan?.loan_signature_check_payload && (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 mb-3">Loan Signature Check Details (Step 9)</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
                         <div><span className="text-slate-500">Photo Confirmed: </span><span className="font-semibold text-slate-900">{selectedFinance.repayment_plan.loan_signature_check_payload.confirm_customer_photo ? 'Yes' : 'No'}</span></div>
@@ -3833,7 +3784,7 @@ export default function FinanceApprovalsPage() {
                   )}
 
                   {selectedFinance.repayment_plan?.document_filing_payload && (
-                    <div className="rounded-xl border border-orange-200 bg-orange-50/50 p-4">
+                    <div className="rounded-lg border border-orange-200 bg-orange-50/50 p-4">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-orange-700 mb-3">Document Verification Details (Step 10)</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
                         <div>
@@ -4014,7 +3965,7 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && sendBackModal.open && selectedFinance && (
         <div className="fixed inset-0 z-[73] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl border border-rose-100 max-h-[92vh] overflow-auto">
+          <div className="w-full max-w-2xl rounded-lg bg-white p-5 shadow-xl border border-rose-100 max-h-[92vh] overflow-auto">
             {(() => {
               const customerName = `${selectedFinance.customer?.first_name || ''} ${selectedFinance.customer?.last_name || ''}`.trim() || 'Customer';
               const customerRef = selectedFinance.customer?.customer_code || `FIN-${String(selectedFinance.id).padStart(6, '0')}`;
@@ -4122,7 +4073,7 @@ export default function FinanceApprovalsPage() {
                     <button
                       type="button"
                       onClick={() => void submitSendBack()}
-                      className="rounded-lg bg-gradient-to-r from-rose-500 to-pink-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
+                      className="rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
                       disabled={processingId === selectedFinance.id}
                     >
                       {processingId === selectedFinance.id ? 'Sending...' : 'Send Back With Note'}
@@ -4137,7 +4088,7 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && stepTwoModalOpen && selectedFinance && (
         <div className="fixed inset-0 z-[73] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-4xl rounded-2xl bg-white p-5 shadow-2xl border border-emerald-100 max-h-[92vh] overflow-auto">
+          <div className="w-full max-w-4xl rounded-lg bg-white p-5 shadow-xl border border-emerald-100 max-h-[92vh] overflow-auto">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Call Confirmation - Step 2</h3>
@@ -4317,7 +4268,7 @@ export default function FinanceApprovalsPage() {
               <button
                 type="button"
                 onClick={() => void submitStepTwoCallConfirmation()}
-                className="rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
+                className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
                 disabled={processingId === selectedFinance.id}
               >
                 {processingId === selectedFinance.id ? 'Saving...' : 'Save & Move Next Step'}
@@ -4329,7 +4280,7 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && bmApprovalModalOpen && selectedFinance && (
         <div className="fixed inset-0 z-[74] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-3xl rounded-2xl bg-white p-5 shadow-2xl border border-amber-100 max-h-[92vh] overflow-auto">
+          <div className="w-full max-w-3xl rounded-lg bg-white p-5 shadow-xl border border-amber-100 max-h-[92vh] overflow-auto">
             {(() => {
               const customerPhotoUrl = resolveFinanceCustomerPhotoUrl(selectedFinance);
               const customerSignatureUrl = resolveFinanceCustomerSignatureUrl(selectedFinance);
@@ -4358,7 +4309,7 @@ export default function FinanceApprovalsPage() {
               </button>
             </div>
 
-            <div className="rounded-xl border border-sky-100 bg-sky-50/35 p-4 mb-4">
+            <div className="rounded-lg border border-sky-100 bg-sky-50/35 p-4 mb-4">
               <p className="text-xs font-bold uppercase tracking-wide text-sky-700 mb-3">Customer Profile</p>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="rounded-lg border border-sky-100 bg-white p-3">
@@ -4396,7 +4347,7 @@ export default function FinanceApprovalsPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-amber-100 bg-amber-50/40 p-4">
+            <div className="rounded-lg border border-amber-100 bg-amber-50/40 p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Branch Manager Approval Comments</p>
               <div className="mt-3 grid grid-cols-1 gap-3">
                 <div>
@@ -4453,7 +4404,7 @@ export default function FinanceApprovalsPage() {
               <button
                 type="button"
                 onClick={() => void submitBmApprovalAndMoveNext()}
-                className="rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
+                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
                 disabled={processingId === selectedFinance.id || isBmLockedForCurrentUser}
               >
                 {isBmLockedForCurrentUser
@@ -4472,7 +4423,7 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && hoApprovalModalOpen && selectedFinance && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-4xl rounded-2xl bg-white p-5 shadow-2xl border border-indigo-100 max-h-[92vh] overflow-auto">
+          <div className="w-full max-w-4xl rounded-lg bg-white p-5 shadow-xl border border-indigo-100 max-h-[92vh] overflow-auto">
             {(() => {
               const customerPhotoUrl = resolveFinanceCustomerPhotoUrl(selectedFinance);
               const customerSignatureUrl = resolveFinanceCustomerSignatureUrl(selectedFinance);
@@ -4499,7 +4450,7 @@ export default function FinanceApprovalsPage() {
                     </button>
                   </div>
 
-                  <div className="rounded-xl border border-sky-100 bg-sky-50/35 p-4 mb-4">
+                  <div className="rounded-lg border border-sky-100 bg-sky-50/35 p-4 mb-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-sky-700 mb-3">Customer Profile Verification</p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div className="rounded-lg border border-sky-100 bg-white p-3">
@@ -4554,7 +4505,7 @@ export default function FinanceApprovalsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
+                  <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-4">
                     <label className="text-xs font-bold uppercase tracking-wide text-slate-600">Head Office Notes</label>
                     <textarea
                       rows={3}
@@ -4578,7 +4529,7 @@ export default function FinanceApprovalsPage() {
                     <button
                       type="button"
                       onClick={() => void submitHoApprovalAndMoveNext()}
-                      className="rounded-lg bg-gradient-to-r from-indigo-500 to-blue-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
+                      className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white shadow disabled:opacity-70"
                       disabled={processingId === selectedFinance.id}
                     >
                       {processingId === selectedFinance.id ? 'Saving...' : 'Approve at Head Office & Move to Cash Allocation'}
@@ -4593,12 +4544,12 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && cashAllocationModalOpen && selectedFinance && (
         <div className="fixed inset-0 z-[76] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-4xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl max-h-[92vh] overflow-auto">
-            <div className="rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 px-4 py-3 text-white text-3xl font-bold">
+          <div className="w-full max-w-4xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl max-h-[92vh] overflow-auto">
+            <div className="rounded-lg bg-cyan-500 px-4 py-3 text-white text-3xl font-bold">
               HO Cash Allocations
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/40 p-4">
               <p className="text-2xl font-bold text-slate-700 mb-4">Account Journal Entry</p>
 
               <div className="space-y-3">
@@ -4701,22 +4652,22 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && cashRequestModalOpen && selectedFinance && (
         <div className="fixed inset-0 z-[77] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
-            <div className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-white text-3xl font-bold">
+          <div className="w-full max-w-3xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+            <div className="rounded-lg bg-amber-500 px-4 py-3 text-white text-3xl font-bold">
               Cash Request
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/40 p-4">
               <p className="text-sm text-slate-700 mb-4">
                 Click Request to submit this loan for cash request processing and move workflow to Step 7.
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Customer</p>
                   <p className="mt-1 text-lg font-bold text-slate-900">{cashRequestForm.customer_name || '-'}</p>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Loan Amount</p>
                   <p className="mt-1 text-lg font-bold text-slate-900">LKR {formatAmount(cashRequestForm.loan_amount)}</p>
                 </div>
@@ -4747,22 +4698,22 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && cashWithdrawalModalOpen && selectedFinance && (
         <div className="fixed inset-0 z-[78] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
-            <div className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-3 text-white text-3xl font-bold">
+          <div className="w-full max-w-3xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+            <div className="rounded-lg bg-emerald-500 px-4 py-3 text-white text-3xl font-bold">
               Cash Withdrawal
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/40 p-4">
               <p className="text-sm text-slate-700 mb-4">
                 Click Withdraw Cash to complete cash withdrawal, update the Branch Main Account balance, and move to the next step.
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Customer</p>
                   <p className="mt-1 text-lg font-bold text-slate-900">{cashWithdrawalForm.customer_name || '-'}</p>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+                <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Loan Amount</p>
                   <p className="mt-1 text-lg font-bold text-slate-900">LKR {formatAmount(cashWithdrawalForm.loan_amount)}</p>
                 </div>
@@ -4793,12 +4744,12 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && secondCallModalOpen && selectedFinance && (
         <div className="fixed inset-0 z-[79] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-5xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl max-h-[92vh] overflow-auto">
-            <div className="rounded-xl bg-gradient-to-r from-indigo-500 to-blue-500 px-4 py-3 text-white text-3xl font-bold">
+          <div className="w-full max-w-5xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl max-h-[92vh] overflow-auto">
+            <div className="rounded-lg bg-indigo-500 px-4 py-3 text-white text-3xl font-bold">
               Second Call Confirmation
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/40 p-4">
               <p className="text-sm text-slate-700 mb-4">Confirm each detail after customer verification on second call.</p>
 
               {[
@@ -4816,7 +4767,7 @@ export default function FinanceApprovalsPage() {
                 { key: 'confirm_first_payment_date', label: 'First Payment Date', value: secondCallForm.first_payment_date },
                 { key: 'confirm_number_of_installments', label: 'Number of Installments', value: secondCallForm.number_of_installments },
               ].map((item) => (
-                <div key={item.key} className="mb-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                <div key={item.key} className="mb-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
                   <div className="flex items-start gap-3">
                     <input
                       type="checkbox"
@@ -4864,16 +4815,16 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && loanSignatureModalOpen && selectedFinance && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-5xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl max-h-[92vh] overflow-auto">
-            <div className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-3 text-white text-3xl font-bold">
+          <div className="w-full max-w-5xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl max-h-[92vh] overflow-auto">
+            <div className="rounded-lg bg-emerald-500 px-4 py-3 text-white text-3xl font-bold">
               Loan Signature Check
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/40 p-4">
               <p className="text-sm text-slate-700 mb-4">Verify customer photo and customer signature before moving to Step 10: Document Filing.</p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Customer Photo</p>
                   <div className="mt-2 flex h-64 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 overflow-hidden">
                     {loanSignatureForm.customer_photo_url ? (
@@ -4893,7 +4844,7 @@ export default function FinanceApprovalsPage() {
                   </label>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Customer Signature</p>
                   <div className="mt-2 flex h-64 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 overflow-hidden">
                     {loanSignatureForm.customer_signature_url ? (
@@ -4939,19 +4890,19 @@ export default function FinanceApprovalsPage() {
 
       {detailOpen && documentFilingModalOpen && selectedFinance && (
         <div className="fixed inset-0 z-[81] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-6xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl max-h-[92vh] overflow-auto">
-            <div className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-white text-3xl font-bold">
+          <div className="w-full max-w-6xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl max-h-[92vh] overflow-auto">
+            <div className="rounded-lg bg-amber-500 px-4 py-3 text-white text-3xl font-bold">
               Document Verification
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/40 p-4">
               <p className="text-sm text-slate-700 mb-4">
                 Verify required documents: Customer National ID, Passport, Driving License, Bank Statements, EPF Reports, Tax Returns, Paysheets, Business Documents, Guarantor Image, and Guarantor Signature.
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {documentFilingForm.documents.map((row, index) => (
-                  <div key={row.key} className="rounded-xl border border-slate-200 bg-white px-3 py-3">
+                  <div key={row.key} className="rounded-lg border border-slate-200 bg-white px-3 py-3">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{row.label}</p>
                     <p className={`mt-1 text-sm font-bold ${row.document_available ? 'text-emerald-600' : 'text-rose-600'}`}>
                       {row.document_available ? 'Document Available' : 'Document Not Available'}
@@ -5033,7 +4984,7 @@ export default function FinanceApprovalsPage() {
 
       {alertModal.open && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-md rounded-2xl border border-cyan-100 bg-white p-5 shadow-2xl">
+          <div className="w-full max-w-md rounded-lg border border-cyan-100 bg-white p-5 shadow-xl">
             <div className="mb-3 flex items-start justify-between gap-3">
               <h3 className="text-lg font-bold text-slate-900">{alertModal.title || 'Notice'}</h3>
               <button
@@ -5060,7 +5011,7 @@ export default function FinanceApprovalsPage() {
 
       {confirmModal.open && (
         <div className="fixed inset-0 z-[91] flex items-center justify-center bg-slate-900/70 px-4 py-8">
-          <div className="w-full max-w-md rounded-2xl border border-rose-100 bg-white p-5 shadow-2xl">
+          <div className="w-full max-w-md rounded-lg border border-rose-100 bg-white p-5 shadow-xl">
             <div className="mb-3 flex items-start justify-between gap-3">
               <h3 className="text-lg font-bold text-slate-900">{confirmModal.title || 'Confirmation'}</h3>
               <button

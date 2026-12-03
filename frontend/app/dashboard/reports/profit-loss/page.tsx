@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -120,7 +121,7 @@ export default function ProfitLossReportPage() {
 
   const section = (title: string, rows: Array<{ label: string; key: string; total?: boolean }>, data: Record<string, number>, accent: string) => (
     <div className="rounded-2xl border border-violet-100 overflow-hidden">
-      <div className={`bg-gradient-to-r ${accent} px-4 py-3 text-white font-bold text-sm`}>{title}</div>
+      <div className={`${accent} px-4 py-3 text-white font-bold text-sm`}>{title}</div>
       <div className="divide-y divide-violet-50">
         {rows.map((row) => (
           <div key={row.key} className={`flex items-center justify-between px-4 py-3 text-black ${row.total ? 'bg-violet-50/60 font-bold' : ''}`}>
@@ -134,9 +135,7 @@ export default function ProfitLossReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -198,7 +197,7 @@ export default function ProfitLossReportPage() {
             { label: 'Processing Fees', key: 'processing_fees' },
             { label: 'Other Income', key: 'other_income' },
             { label: 'Total Income', key: 'total_income', total: true },
-          ], income, 'from-cyan-600 to-blue-600')}
+          ], income, 'bg-cyan-600')}
           <div className="space-y-4">
             {section('Expenses', [
               { label: 'Salaries', key: 'salaries' },
@@ -207,8 +206,8 @@ export default function ProfitLossReportPage() {
               { label: 'Marketing', key: 'marketing_expenses' },
               { label: 'Refund Expenses', key: 'refund_expenses' },
               { label: 'Total Expenses', key: 'total_expenses', total: true },
-            ], expenses, 'from-rose-600 to-red-600')}
-            {section('Net Profit', [{ label: 'Period Net Profit', key: 'period_profit', total: true }], profit, 'from-violet-600 to-purple-600')}
+            ], expenses, 'bg-rose-600')}
+            {section('Net Profit', [{ label: 'Period Net Profit', key: 'period_profit', total: true }], profit, 'bg-violet-600')}
           </div>
         </div>
       </ReportTable>

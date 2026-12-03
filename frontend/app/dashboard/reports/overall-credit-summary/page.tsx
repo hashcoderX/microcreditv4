@@ -206,17 +206,17 @@ export default function OverallCreditSummaryPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-blue-50 to-cyan-50">
+      <div className="min-h-screen flex items-center justify-center bg-indigo-50">
         <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-indigo-700" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-blue-50/30 to-cyan-50 p-4 sm:p-6">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
       <div className="max-w-none mx-auto space-y-6">
-        <section className="rounded-3xl border border-white/80 bg-white/90 shadow-xl overflow-hidden">
-          <div className="bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-700 px-6 py-6">
+        <section className="rounded-xl border border-white/80 bg-white shadow-md overflow-hidden">
+          <div className="bg-indigo-700 px-6 py-6">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-indigo-100">Business Owner View</p>
@@ -303,7 +303,7 @@ export default function OverallCreditSummaryPage() {
 
           {!loading && sections.length > 0 ? (
             <div className="grid grid-cols-1 xl:grid-cols-5 gap-4 p-4 sm:p-6 border-b border-indigo-100">
-              <div className="xl:col-span-3 rounded-2xl border border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40 p-4">
+              <div className="xl:col-span-3 rounded-2xl border border-indigo-100 bg-white p-4">
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Line Graph</p>
@@ -359,7 +359,7 @@ export default function OverallCreditSummaryPage() {
                 </div>
               </div>
 
-              <div className="xl:col-span-2 rounded-2xl border border-indigo-100 bg-gradient-to-br from-white to-cyan-50/40 p-4">
+              <div className="xl:col-span-2 rounded-2xl border border-indigo-100 bg-white p-4">
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Donut Chart</p>
@@ -400,7 +400,7 @@ export default function OverallCreditSummaryPage() {
 
                   <div className="w-full space-y-2">
                     {donutData.map((segment) => (
-                      <div key={`legend-${segment.key}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-white/80 px-3 py-2">
+                      <div key={`legend-${segment.key}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-white px-3 py-2">
                         <div className="flex items-center gap-2">
                           <span className="h-3 w-3 rounded-full" style={{ backgroundColor: segment.color }} />
                           <span className="text-sm font-semibold text-slate-800">{segment.label}</span>

@@ -739,11 +739,11 @@ export default function CustomerPaymentHistoryReportPage() {
 
   const chartData = useMemo(() => {
     const componentRows = [
-      { key: 'collected', label: 'Collected', value: historySummary.collected, color: 'from-cyan-600 to-cyan-400' },
-      { key: 'capital', label: 'Capital', value: historySummary.capital, color: 'from-emerald-600 to-emerald-400' },
-      { key: 'interest', label: 'Interest', value: historySummary.interest, color: 'from-indigo-600 to-indigo-400' },
-      { key: 'penalty', label: 'Penalty', value: historySummary.penalty, color: 'from-rose-600 to-rose-400' },
-      { key: 'extraCharges', label: 'Extra Charges', value: historySummary.extraCharges, color: 'from-violet-600 to-violet-400' },
+      { key: 'collected', label: 'Collected', value: historySummary.collected, color: 'bg-cyan-600' },
+      { key: 'capital', label: 'Capital', value: historySummary.capital, color: 'bg-emerald-600' },
+      { key: 'interest', label: 'Interest', value: historySummary.interest, color: 'bg-indigo-600' },
+      { key: 'penalty', label: 'Penalty', value: historySummary.penalty, color: 'bg-rose-600' },
+      { key: 'extraCharges', label: 'Extra Charges', value: historySummary.extraCharges, color: 'bg-violet-600' },
     ];
 
     const maxComponent = componentRows.reduce((max, row) => Math.max(max, row.value), 0) || 1;
@@ -800,15 +800,15 @@ export default function CustomerPaymentHistoryReportPage() {
   }, [chartData]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-fuchsia-50 via-pink-50 to-rose-100 p-5 md:p-7">
+    <div className="min-h-screen bg-slate-50 p-5 md:p-7">
       <div className="mx-auto max-w-none space-y-6">
-        <div className="rounded-3xl border border-fuchsia-100 bg-white/85 p-5 shadow-[0_20px_50px_-30px_rgba(217,70,239,0.45)] backdrop-blur-xl">
+        <div className="rounded-lg border border-fuchsia-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <p className="inline-flex rounded-full bg-fuchsia-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-fuchsia-700">
                 Report Center
               </p>
-              <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-slate-900">Customer Payment History Report</h1>
+              <h1 className="mt-2 text-slate-900 text-xl font-semibold">Customer Payment History Report</h1>
               <p className="mt-1 text-sm text-slate-600">
                 Select an issued loan to load its full payment history.
               </p>
@@ -816,14 +816,14 @@ export default function CustomerPaymentHistoryReportPage() {
             <button
               type="button"
               onClick={() => router.back()}
-              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+              className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800"
             >
               Back
             </button>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-fuchsia-100 bg-white/90 p-5 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(217,70,239,0.4)]">
+        <div className="rounded-lg border border-fuchsia-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900">Issued Loans</h2>
             <p className="text-sm text-slate-600">{filteredLoans.length} loan(s)</p>
@@ -835,19 +835,19 @@ export default function CustomerPaymentHistoryReportPage() {
               value={loanSearch}
               onChange={(e) => setLoanSearch(e.target.value)}
               placeholder="Loan code, customer no, name, field officer"
-              className="mt-1 w-full rounded-xl border border-fuchsia-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-fuchsia-200"
+              className="mt-1 w-full rounded-lg border border-fuchsia-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-fuchsia-200"
             />
           </div>
 
           {loansProgressVisible && (
-            <div className="mt-3 rounded-xl border border-fuchsia-100 bg-fuchsia-50/40 p-3">
+            <div className="mt-3 rounded-lg border border-fuchsia-100 bg-fuchsia-50/40 p-3">
               <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-fuchsia-700">
                 <span>Loading issued loans data...</span>
                 <span>{Math.round(loansProgress)}%</span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-fuchsia-100">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-fuchsia-500 to-rose-500 transition-all duration-200"
+                  className="h-full rounded-full bg-fuchsia-500 transition-all duration-200"
                   style={{ width: `${Math.max(0, Math.min(100, loansProgress))}%` }}
                 />
               </div>
@@ -879,7 +879,7 @@ export default function CustomerPaymentHistoryReportPage() {
                 </div>
               </div>
 
-              <div className="mt-2 overflow-x-auto rounded-2xl border border-fuchsia-100">
+              <div className="mt-2 overflow-x-auto rounded-lg border border-fuchsia-100">
                 <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                   <thead className="bg-fuchsia-50 text-slate-700">
                     <tr>
@@ -909,8 +909,8 @@ export default function CustomerPaymentHistoryReportPage() {
                           key={loan.id}
                           onClick={() => loadPaymentHistory(loan)}
                           className={`border-b border-fuchsia-100 last:border-b-0 cursor-pointer transition-colors ${
-                            isSelected ? 'bg-fuchsia-100/70' : 'hover:bg-fuchsia-50/50'
-                          }`}
+ isSelected ? 'bg-fuchsia-100/70' : 'hover:bg-fuchsia-50/50'
+ }`}
                         >
                           <td className="px-3 py-2 font-semibold text-slate-900">{loan.loanCode}</td>
                           <td className="px-3 py-2">{loan.customerNo}</td>
@@ -933,7 +933,7 @@ export default function CustomerPaymentHistoryReportPage() {
                                 e.stopPropagation();
                                 loadPaymentHistory(loan);
                               }}
-                              className="rounded-lg bg-gradient-to-r from-fuchsia-500 to-rose-500 px-3 py-1.5 text-xs font-semibold text-white hover:from-fuchsia-600 hover:to-rose-600"
+                              className="rounded-lg bg-fuchsia-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-fuchsia-600"
                             >
                               Preview History
                             </button>
@@ -972,24 +972,24 @@ export default function CustomerPaymentHistoryReportPage() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-fuchsia-100 bg-white/80 p-4 text-sm text-slate-600 shadow-[0_12px_30px_-20px_rgba(217,70,239,0.35)]">
+        <div className="rounded-lg border border-fuchsia-100 bg-white p-4 text-sm text-slate-600 shadow-sm">
           Click a loan row or the Preview History button to open payment history in a modal.
         </div>
 
         {isHistoryModalOpen && (
           <div className="fixed inset-0 z-[95] flex items-start justify-center p-4 md:p-6">
-            <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-sm" onClick={closeHistoryModal} />
-            <div className="relative w-full max-w-7xl max-h-[92vh] overflow-y-auto rounded-3xl border border-fuchsia-200 bg-white/95 p-5 shadow-[0_28px_70px_-30px_rgba(217,70,239,0.6)] backdrop-blur-xl">
+            <div className="absolute inset-0 bg-slate-900/45" onClick={closeHistoryModal} />
+            <div className="relative w-full max-w-7xl max-h-[92vh] overflow-y-auto rounded-lg border border-fuchsia-200 bg-white p-5 shadow-sm">
               <button
                 type="button"
                 onClick={closeHistoryModal}
-                className="absolute right-4 top-4 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-lg font-bold text-slate-600 shadow-sm transition hover:bg-fuchsia-50 hover:text-fuchsia-700"
+                className="absolute right-4 top-4 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-lg font-bold text-slate-600 shadow-sm transition hover:bg-fuchsia-50 hover:text-fuchsia-700"
                 aria-label="Close history preview"
               >
                 ×
               </button>
 
-              <div className="rounded-3xl border border-fuchsia-100 bg-white/90 p-5 backdrop-blur-xl shadow-[0_18px_45px_-28px_rgba(217,70,239,0.4)]">
+              <div className="rounded-lg border border-fuchsia-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Payment History</h2>
@@ -1026,14 +1026,14 @@ export default function CustomerPaymentHistoryReportPage() {
           {selectedLoan && (
             <>
               {historyProgressVisible && (
-                <div className="mt-4 rounded-xl border border-cyan-100 bg-cyan-50/40 p-3">
+                <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-50/40 p-3">
                   <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-cyan-700">
                     <span>{historyRefreshing ? 'Refreshing payment history...' : 'Loading payment history...'}</span>
                     <span>{Math.round(historyProgress)}%</span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-cyan-100">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-200"
+                      className="h-full rounded-full bg-cyan-500 transition-all duration-200"
                       style={{ width: `${Math.max(0, Math.min(100, historyProgress))}%` }}
                     />
                   </div>
@@ -1051,7 +1051,7 @@ export default function CustomerPaymentHistoryReportPage() {
                     value={historySearch}
                     onChange={(e) => setHistorySearch(e.target.value)}
                     placeholder="Invoice no, reference, pay type, officer"
-                    className="mt-1 w-full rounded-xl border border-fuchsia-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-fuchsia-200"
+                    className="mt-1 w-full rounded-lg border border-fuchsia-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-fuchsia-200"
                   />
                 </div>
                 <div>
@@ -1060,7 +1060,7 @@ export default function CustomerPaymentHistoryReportPage() {
                     type="date"
                     value={fromDate}
                     onChange={(e) => setFromDate(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-fuchsia-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-fuchsia-200"
+                    className="mt-1 w-full rounded-lg border border-fuchsia-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-fuchsia-200"
                   />
                 </div>
                 <div>
@@ -1069,47 +1069,47 @@ export default function CustomerPaymentHistoryReportPage() {
                     type="date"
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-fuchsia-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-fuchsia-200"
+                    className="mt-1 w-full rounded-lg border border-fuchsia-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-fuchsia-200"
                   />
                 </div>
               </div>
 
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-                <div className="rounded-xl border border-fuchsia-100 bg-fuchsia-50/70 p-3">
+                <div className="rounded-lg border border-fuchsia-100 bg-fuchsia-50/70 p-3">
                   <p className="text-xs text-fuchsia-700 uppercase tracking-wide">Transactions</p>
                   <p className="mt-1 text-xl font-extrabold text-fuchsia-700">{historySummary.transactions}</p>
                 </div>
-                <div className="rounded-xl border border-cyan-100 bg-cyan-50/70 p-3">
+                <div className="rounded-lg border border-cyan-100 bg-cyan-50/70 p-3">
                   <p className="text-xs text-cyan-700 uppercase tracking-wide">Collected</p>
                   <p className="mt-1 text-xl font-extrabold text-cyan-700">{formatMoney(historySummary.collected)}</p>
                 </div>
-                <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+                <div className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-3">
                   <p className="text-xs text-emerald-700 uppercase tracking-wide">Capital</p>
                   <p className="mt-1 text-xl font-extrabold text-emerald-700">{formatMoney(historySummary.capital)}</p>
                 </div>
-                <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-3">
+                <div className="rounded-lg border border-indigo-100 bg-indigo-50/70 p-3">
                   <p className="text-xs text-indigo-700 uppercase tracking-wide">Interest</p>
                   <p className="mt-1 text-xl font-extrabold text-indigo-700">{formatMoney(historySummary.interest)}</p>
                 </div>
-                <div className="rounded-xl border border-rose-100 bg-rose-50/70 p-3">
+                <div className="rounded-lg border border-rose-100 bg-rose-50/70 p-3">
                   <p className="text-xs text-rose-700 uppercase tracking-wide">Penalty</p>
                   <p className="mt-1 text-xl font-extrabold text-rose-700">{formatMoney(historySummary.penalty)}</p>
                 </div>
-                <div className="rounded-xl border border-violet-100 bg-violet-50/70 p-3">
+                <div className="rounded-lg border border-violet-100 bg-violet-50/70 p-3">
                   <p className="text-xs text-violet-700 uppercase tracking-wide">Extra Charges</p>
                   <p className="mt-1 text-xl font-extrabold text-violet-700">{formatMoney(historySummary.extraCharges)}</p>
                 </div>
               </div>
 
               {filteredHistory.length > 0 && (
-                <div className="mt-4 rounded-2xl border border-fuchsia-100 bg-white">
-                  <div className="border-b border-fuchsia-100 bg-gradient-to-r from-fuchsia-50/80 via-pink-50/80 to-rose-50/80 px-4 py-3">
+                <div className="mt-4 rounded-lg border border-fuchsia-100 bg-white">
+                  <div className="border-b border-fuchsia-100 bg-fuchsia-50/80 px-4 py-3">
                     <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">Graphical Preview</h3>
                     <p className="mt-1 text-xs text-slate-500">Compare payment components and review collected amount trend for latest transactions.</p>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-2">
-                    <div className="rounded-xl border border-fuchsia-100 bg-fuchsia-50/40 p-3">
+                    <div className="rounded-lg border border-fuchsia-100 bg-fuchsia-50/40 p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-fuchsia-700">Amount Components</p>
                       <div className="mt-3 space-y-3">
                         {chartData.componentRows.map((row) => {
@@ -1121,7 +1121,7 @@ export default function CustomerPaymentHistoryReportPage() {
                                 <span>{formatMoney(row.value)}</span>
                               </div>
                               <div className="h-3 rounded-full bg-white">
-                                <div className={`h-3 rounded-full bg-gradient-to-r ${row.color}`} style={{ width: `${width}%` }} />
+                                <div className={`h-3 rounded-full ${row.color}`} style={{ width: `${width}%` }} />
                               </div>
                             </div>
                           );
@@ -1129,7 +1129,7 @@ export default function CustomerPaymentHistoryReportPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-100 bg-cyan-50/35 p-3">
+                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/35 p-3">
                       <div className="mb-2 flex items-center justify-between">
                         <p className="text-xs font-semibold uppercase tracking-wide text-cyan-700">Collected Trend</p>
                         <p className="text-xs text-slate-500">Latest {chartData.timelineRows.length} payments</p>
@@ -1175,7 +1175,7 @@ export default function CustomerPaymentHistoryReportPage() {
           ) : filteredHistory.length === 0 ? (
             <p className="py-8 text-center text-slate-600">No payment history found for this loan.</p>
           ) : (
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-fuchsia-100">
+            <div className="mt-4 overflow-x-auto rounded-lg border border-fuchsia-100">
               <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                 <thead className="bg-fuchsia-50 text-slate-700">
                   <tr>

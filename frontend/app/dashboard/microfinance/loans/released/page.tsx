@@ -1,5 +1,7 @@
 'use client';
 
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import { InlineSkeleton } from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1992,7 +1994,7 @@ export default function ReleasedLoansPage() {
       key: 'txn_card_transactions',
       title: 'Transactions',
       value: String(transactionSummary.transactionCount),
-      cardClass: 'rounded-xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50 p-3 shadow-sm',
+      cardClass: 'rounded-xl border border-slate-200/80 bg-white p-3 shadow-sm',
       titleClass: 'text-[0.68rem] font-bold uppercase tracking-wide text-slate-500',
       valueClass: 'mt-1 text-lg font-extrabold text-slate-900',
     },
@@ -2000,7 +2002,7 @@ export default function ReleasedLoansPage() {
       key: 'txn_card_total_collected',
       title: 'Total Collected',
       value: formatMoney(transactionSummary.totalCollected),
-      cardClass: 'rounded-xl border border-emerald-200/80 bg-gradient-to-br from-white to-emerald-50/60 p-3 shadow-sm',
+      cardClass: 'rounded-xl border border-emerald-200/80 bg-white p-3 shadow-sm',
       titleClass: 'text-[0.68rem] font-bold uppercase tracking-wide text-emerald-700',
       valueClass: 'mt-1 text-sm sm:text-base font-extrabold text-emerald-800',
     },
@@ -2008,7 +2010,7 @@ export default function ReleasedLoansPage() {
       key: 'txn_card_capital',
       title: 'Capital',
       value: formatMoney(transactionSummary.totalCapital),
-      cardClass: 'rounded-xl border border-blue-200/80 bg-gradient-to-br from-white to-blue-50/60 p-3 shadow-sm',
+      cardClass: 'rounded-xl border border-blue-200/80 bg-white p-3 shadow-sm',
       titleClass: 'text-[0.68rem] font-bold uppercase tracking-wide text-blue-700',
       valueClass: 'mt-1 text-sm sm:text-base font-extrabold text-blue-800',
     },
@@ -2016,7 +2018,7 @@ export default function ReleasedLoansPage() {
       key: 'txn_card_profit',
       title: 'Profit (Interest)',
       value: formatMoney(transactionSummary.totalProfit),
-      cardClass: 'rounded-xl border border-violet-200/80 bg-gradient-to-br from-white to-violet-50/60 p-3 shadow-sm',
+      cardClass: 'rounded-xl border border-violet-200/80 bg-white p-3 shadow-sm',
       titleClass: 'text-[0.68rem] font-bold uppercase tracking-wide text-violet-700',
       valueClass: 'mt-1 text-sm sm:text-base font-extrabold text-violet-800',
     },
@@ -2024,7 +2026,7 @@ export default function ReleasedLoansPage() {
       key: 'txn_card_penalty',
       title: 'Penalty',
       value: formatMoney(transactionSummary.totalPenalty),
-      cardClass: 'rounded-xl border border-amber-200/80 bg-gradient-to-br from-white to-amber-50/60 p-3 shadow-sm',
+      cardClass: 'rounded-xl border border-amber-200/80 bg-white p-3 shadow-sm',
       titleClass: 'text-[0.68rem] font-bold uppercase tracking-wide text-amber-700',
       valueClass: 'mt-1 text-sm sm:text-base font-extrabold text-amber-800',
     },
@@ -2033,7 +2035,7 @@ export default function ReleasedLoansPage() {
       title: 'Today / Officers',
       value: formatMoney(transactionSummary.todayCollected),
       note: `${transactionSummary.officerCount} officer(s)`,
-      cardClass: 'rounded-xl border border-cyan-200/80 bg-gradient-to-br from-white to-cyan-50/60 p-3 shadow-sm sm:col-span-2 xl:col-span-1',
+      cardClass: 'rounded-xl border border-cyan-200/80 bg-white p-3 shadow-sm sm:col-span-2 xl:col-span-1',
       titleClass: 'text-[0.68rem] font-bold uppercase tracking-wide text-cyan-700',
       valueClass: 'mt-1 text-sm sm:text-base font-extrabold text-cyan-800',
       noteClass: 'text-xs text-slate-500 mt-0.5',
@@ -2115,91 +2117,46 @@ export default function ReleasedLoansPage() {
 
   if (!token || loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-cyan-100 p-6 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
+      <div className="min-h-screen bg-slate-50 p-6 flex items-center justify-center">
+        <InlineSkeleton />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-cyan-100 p-6">
+    <div className="min-h-screen bg-slate-50 p-6">
       <div className="max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border border-white/20 rounded-2xl p-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <div className="flex-shrink-0 flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-r from-cyan-500 to-blue-500 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">DOF</span>
-                </div>
-                <h1 className="text-gray-900 text-base sm:text-xl font-bold bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent truncate max-w-[220px] sm:max-w-none">
-                  <CompanyNameText />
-                </h1>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/microfinance/loans')}
-                className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                Back to Loans
-              </button>
-
-              <div className="hidden sm:flex items-center space-x-2 text-xs sm:text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>System Online</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="flex w-full items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100 sm:w-auto"
-              >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-
-              <div className="hidden sm:flex items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left">
-                <div className="leading-tight">
-                  <p className="text-xs font-semibold text-slate-900 max-w-[220px] truncate">{displayName}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{roleName}</p>
-                </div>
-              </div>
-
-              <button
-                onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-cyan-600 hover:to-blue-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </nav>
+        <ModuleTopBar
+          title="Released loans"
+          onBack={() => router.push('/dashboard/microfinance/loans')}
+          backLabel="Back to Loans"
+          actionCenterCount={actionCenterTotalCount}
+          displayName={displayName}
+          roleName={roleName}
+          onLogout={handleLogout}
+          inset
+        />
 
         {widgetNotice && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             {widgetNotice}
           </div>
         )}
 
         {showHeaderWidget && (
-        <div className="bg-white/80 backdrop-blur-lg rounded-2xl shadow-lg border border-white/20 p-6 flex items-center justify-between relative">
+        <div className="bg-white rounded-lg shadow-sm border border-white/20 p-6 flex items-center justify-between relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}header`)}
-              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide header widget"
             >
               ×
             </button>
           </WidgetCloseGate>
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Approved Loans</h1>
+            <h1 className="text-gray-900 text-xl font-semibold">Approved Loans</h1>
             <p className="text-sm text-gray-600 mt-1">View all approved loan records and filter quickly.</p>
           </div>
           <button
@@ -2212,12 +2169,12 @@ export default function ReleasedLoansPage() {
         )}
 
         {showFiltersWidget && (
-        <div className="bg-white/90 rounded-2xl shadow-lg border border-cyan-100 p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-9 gap-3 text-black relative">
+        <div className="bg-white rounded-lg shadow-sm border border-cyan-100 p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-9 gap-3 text-black relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}filters`)}
-              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide filters widget"
             >
               ×
@@ -2309,12 +2266,12 @@ export default function ReleasedLoansPage() {
         )}
 
         {showTransactionsWidget && (
-        <div className="bg-white/95 rounded-2xl shadow-lg border border-cyan-100 p-4 sm:p-5 space-y-4 relative">
+        <div className="bg-white rounded-lg shadow-sm border border-cyan-100 p-4 sm:p-5 space-y-4 relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}transactions`)}
-              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide transactions widget"
             >
               ×
@@ -2342,7 +2299,7 @@ export default function ReleasedLoansPage() {
           </div>
 
           {transactionsCollapsed ? (
-            <div className="rounded-xl border border-cyan-100 bg-cyan-50/70 p-4 text-sm text-cyan-900">
+            <div className="rounded-lg border border-cyan-100 bg-cyan-50/70 p-4 text-sm text-cyan-900">
               Transaction table is collapsed. Expand to view recent transaction pages.
             </div>
           ) : (
@@ -2353,7 +2310,7 @@ export default function ReleasedLoansPage() {
               ) : null}
 
               {visibleTransactionCards.length === 0 ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                   All transaction summary cards are hidden. Restore hidden widgets from dashboard.
                 </div>
               ) : (
@@ -2364,7 +2321,7 @@ export default function ReleasedLoansPage() {
                         <button
                           type="button"
                           onClick={() => void hideWidget(`${widgetPrefix}${card.key}`)}
-                          className="absolute right-2 top-2 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-[10px] font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                          className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                           aria-label={`Hide ${card.title} summary widget`}
                         >
                           ×
@@ -2379,12 +2336,12 @@ export default function ReleasedLoansPage() {
               )}
 
               {visibleTransactionColumns.length === 0 ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                   All transaction table columns are hidden. Restore hidden widgets from dashboard.
                 </div>
               ) : (
                 <>
-                  <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <div className="overflow-x-auto rounded-lg border border-slate-200">
                     <table className="min-w-full text-sm">
                       <thead>
                         <tr className="bg-red-700 text-left text-white">
@@ -2399,7 +2356,7 @@ export default function ReleasedLoansPage() {
                                     event.stopPropagation();
                                     void hideWidget(`${widgetPrefix}txn_col_${column.key}`);
                                   }}
-                                  className="absolute right-1 top-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-white/70 bg-white/20 text-[10px] font-bold text-white transition hover:bg-white hover:text-rose-700"
+                                  className="absolute right-1 top-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-slate-200 bg-white/20 text-[10px] font-bold text-white transition hover:bg-white hover:text-rose-700"
                                   aria-label={`Hide ${column.label} column`}
                                 >
                                   ×
@@ -2478,12 +2435,12 @@ export default function ReleasedLoansPage() {
         )}
 
         {showResultsMetaWidget && (
-        <div className="flex items-center justify-between gap-3 relative rounded-xl p-2">
+        <div className="flex items-center justify-between gap-3 relative rounded-lg p-2">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}results_meta`)}
-              className="absolute -right-1 -top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute -right-1 -top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide results meta widget"
             >
               ×
@@ -2509,32 +2466,32 @@ export default function ReleasedLoansPage() {
         )}
 
         {filteredLoans.length === 0 ? (
-          <div className="bg-white rounded-2xl shadow-lg p-8 text-center text-gray-600">
+          <div className="bg-white rounded-lg shadow-sm p-8 text-center text-gray-600">
             No approved loans found for selected filters.
           </div>
         ) : visiblePaginatedLoans.length === 0 ? (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl shadow-lg p-8 text-center text-amber-800">
+          <div className="bg-amber-50 border border-amber-200 rounded-lg shadow-sm p-8 text-center text-amber-800">
             All released loan widgets are hidden for this page. Restore hidden widgets from dashboard to show them.
           </div>
         ) : (
           <div className="space-y-4">
             {visiblePaginatedLoans.map((loan) => (
-              <div key={loan.id} className="bg-white/90 rounded-2xl shadow-lg border border-cyan-100 p-4 sm:p-5 relative">
+              <div key={loan.id} className="bg-white rounded-lg shadow-sm border border-cyan-100 p-4 sm:p-5 relative">
                 <WidgetCloseGate>
                   <button
                     type="button"
                     onClick={() => void hideWidget(`${widgetPrefix}loan_card_${loan.id}`)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide released loan widget ${loan.customer_no}`}
                   >
                     ×
                   </button>
                 </WidgetCloseGate>
-                <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-r from-cyan-200/35 via-sky-100/30 to-blue-100/20 pointer-events-none"></div>
+                <div className="absolute inset-x-0 top-0 h-16 bg-cyan-200/35 pointer-events-none"></div>
                 <div className="relative grid grid-cols-1 gap-4 xl:grid-cols-[1.25fr,1fr]">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-start gap-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-sm font-extrabold text-white shadow-sm">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-cyan-500 text-sm font-extrabold text-white shadow-sm">
                         {String(loan.customer_name || 'C').trim().charAt(0).toUpperCase() || 'C'}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -2566,7 +2523,7 @@ export default function ReleasedLoansPage() {
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr,auto]">
-                    <div className="rounded-xl border border-sky-100 bg-gradient-to-br from-white to-sky-50/50 p-3">
+                    <div className="rounded-lg border border-sky-100 bg-white p-3">
                       <p className="text-xs uppercase tracking-wide text-slate-500">Loan Amount</p>
                       <p className="mt-1 text-2xl font-extrabold text-cyan-700">{Number(loan.loan_amount || 0).toFixed(2)}</p>
                       <p className="mt-1 text-xs text-slate-600">
@@ -2574,7 +2531,7 @@ export default function ReleasedLoansPage() {
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 p-2.5">
+                    <div className="rounded-lg border border-cyan-200 bg-cyan-50/70 p-2.5">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-cyan-800 text-center">Loan QR</p>
                       {loanQrByLoanId[loan.id] ? (
                         <img
@@ -2663,31 +2620,31 @@ export default function ReleasedLoansPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-7 gap-3 mt-4">
-                  <div className="rounded-xl bg-cyan-50/80 border border-cyan-100 p-3">
+                  <div className="rounded-lg bg-cyan-50/80 border border-cyan-100 p-3">
                     <p className="text-xs uppercase tracking-wide text-gray-500">Refundable</p>
                     <p className="text-sm font-bold text-gray-900">{Number(loan.refundable_amount || 0).toFixed(2)}</p>
                   </div>
-                  <div className="rounded-xl bg-cyan-50/80 border border-cyan-100 p-3">
+                  <div className="rounded-lg bg-cyan-50/80 border border-cyan-100 p-3">
                     <p className="text-xs uppercase tracking-wide text-gray-500">Installment</p>
                     <p className="text-sm font-bold text-gray-900">{Number(loan.installment_amount || 0).toFixed(2)}</p>
                   </div>
-                  <div className="rounded-xl bg-cyan-50/80 border border-cyan-100 p-3">
+                  <div className="rounded-lg bg-cyan-50/80 border border-cyan-100 p-3">
                     <p className="text-xs uppercase tracking-wide text-gray-500">Loan Request Date</p>
                     <p className="text-sm font-bold text-gray-900">{formatDisplayDate(loan.loan_request_date)}</p>
                   </div>
-                  <div className="rounded-xl bg-cyan-50/80 border border-cyan-100 p-3">
+                  <div className="rounded-lg bg-cyan-50/80 border border-cyan-100 p-3">
                     <p className="text-xs uppercase tracking-wide text-gray-500">Next Payment Date</p>
                     <p className="text-sm font-bold text-gray-900">{formatDisplayDate(loan.next_payment_date)}</p>
                   </div>
-                  <div className="rounded-xl bg-cyan-50/80 border border-cyan-100 p-3">
+                  <div className="rounded-lg bg-cyan-50/80 border border-cyan-100 p-3">
                     <p className="text-xs uppercase tracking-wide text-gray-500">Due Date</p>
                     <p className="text-sm font-bold text-gray-900">{formatDisplayDate(loan.due_date)}</p>
                   </div>
-                  <div className="rounded-xl bg-cyan-50/80 border border-cyan-100 p-3">
+                  <div className="rounded-lg bg-cyan-50/80 border border-cyan-100 p-3">
                     <p className="text-xs uppercase tracking-wide text-gray-500">Loan End Date</p>
                     <p className="text-sm font-bold text-gray-900">{formatDisplayDate(loan.loan_end_date)}</p>
                   </div>
-                  <div className="rounded-xl bg-cyan-50/80 border border-cyan-100 p-3">
+                  <div className="rounded-lg bg-cyan-50/80 border border-cyan-100 p-3">
                     <p className="text-xs uppercase tracking-wide text-gray-500">Approved Status</p>
                     <p className="text-sm font-bold text-emerald-700 capitalize">{loan.status}</p>
                   </div>
@@ -2701,7 +2658,7 @@ export default function ReleasedLoansPage() {
                 <button
                   type="button"
                   onClick={() => void hideWidget(`${widgetPrefix}pagination`)}
-                  className="absolute -right-1 -top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute -right-1 -top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide pagination widget"
                 >
                   ×
@@ -2727,10 +2684,10 @@ export default function ReleasedLoansPage() {
                       <button
                         onClick={() => setCurrentPage(page)}
                         className={`px-3 py-1.5 rounded-lg text-sm ${
-                          safePage === page
-                            ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white'
-                            : 'border border-cyan-100 bg-white text-gray-700'
-                        }`}
+ safePage === page
+ ? 'bg-blue-500 text-white'
+ : 'border border-cyan-100 bg-white text-gray-700'
+ }`}
                       >
                         {page}
                       </button>
@@ -2752,7 +2709,7 @@ export default function ReleasedLoansPage() {
 
         {removeConfirmModal.open && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-red-100">
+            <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl border border-red-100">
               <h3 className="text-lg font-bold text-slate-900">Remove Loan</h3>
               <p className="mt-2 text-sm text-slate-600">
                 Are you sure you want to remove this loan? This action cannot be undone.
@@ -2784,13 +2741,13 @@ export default function ReleasedLoansPage() {
 
         {modal.open && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-cyan-100">
+            <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl border border-cyan-100">
               <h3 className="text-lg font-bold text-slate-900">{modal.title}</h3>
               <p className="mt-2 text-sm text-slate-600">{modal.message}</p>
               <div className="mt-5 flex justify-end">
                 <button
                   onClick={closeModal}
-                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold"
+                  className="px-4 py-2 rounded-lg bg-blue-500 text-white text-sm font-semibold"
                 >
                   OK
                 </button>
@@ -2801,7 +2758,7 @@ export default function ReleasedLoansPage() {
 
         {editModal.open && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-            <div className="w-full max-w-5xl rounded-2xl bg-white p-5 shadow-2xl border border-cyan-100 max-h-[90vh] overflow-auto">
+            <div className="w-full max-w-5xl rounded-lg bg-white p-5 shadow-xl border border-cyan-100 max-h-[90vh] overflow-auto">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">Edit Loan Details</h3>
@@ -3293,7 +3250,7 @@ export default function ReleasedLoansPage() {
                   <button
                     type="button"
                     onClick={() => setEditStep((prev) => Math.min(prev + 1, editSteps.length))}
-                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-sm font-semibold"
+                    className="px-4 py-2 rounded-lg bg-cyan-500 text-white text-sm font-semibold"
                   >
                     Continue
                   </button>
@@ -3302,7 +3259,7 @@ export default function ReleasedLoansPage() {
                     type="button"
                     onClick={saveLoanEdit}
                     disabled={savingEdit}
-                    className="px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold disabled:opacity-60"
+                    className="px-4 py-2 rounded-lg bg-blue-500 text-white text-sm font-semibold disabled:opacity-60"
                   >
                     {savingEdit ? 'Saving...' : 'Save Changes'}
                   </button>
@@ -3315,7 +3272,7 @@ export default function ReleasedLoansPage() {
 
         {documentsModal.open && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-            <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl border border-cyan-100">
+            <div className="w-full max-w-2xl rounded-lg bg-white p-5 shadow-xl border border-cyan-100">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">Loan Documents</h3>
@@ -3343,7 +3300,7 @@ export default function ReleasedLoansPage() {
                       href={buildDocumentUrl(doc.file_path)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-500 text-white text-xs font-semibold"
                     >
                       <EyeIcon className="h-3.5 w-3.5" />
                       <span>Open</span>
@@ -3357,7 +3314,7 @@ export default function ReleasedLoansPage() {
 
         {detailsModal.open && detailsModal.loan && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/65 px-3 py-5">
-            <div className="w-full max-w-[96rem] rounded-2xl bg-white p-5 shadow-2xl border border-cyan-100 max-h-[95vh] overflow-auto">
+            <div className="w-full max-w-[96rem] rounded-lg bg-white p-5 shadow-xl border border-cyan-100 max-h-[95vh] overflow-auto">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">Loan and Customer Full Details</h3>
@@ -3400,7 +3357,7 @@ export default function ReleasedLoansPage() {
 
               {detailsModal.activeTab === 'customer' && (
                 <div className="mt-4 space-y-4">
-                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
+                  <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Customer Full Record (customers table)</p>
                     {detailsModal.customerLoading ? (
                       <p className="mt-3 text-sm text-slate-600">Loading customer profile...</p>
@@ -3432,7 +3389,7 @@ export default function ReleasedLoansPage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Customer Uploaded Documents (customer_documents table)</p>
                     {detailsModal.customerDocuments.length > 0 ? (
                       <div className="mt-3 grid grid-cols-1 xl:grid-cols-3 gap-3">
@@ -3468,7 +3425,7 @@ export default function ReleasedLoansPage() {
                                     }
                                     void openDocumentInNewTab(resolveDocumentUrl(selectedCustomerDocument));
                                   }}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-xs font-semibold"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-500 text-white text-xs font-semibold"
                                 >
                                   <EyeIcon className="h-3.5 w-3.5" />
                                   <span>Open in new tab</span>
@@ -3525,7 +3482,7 @@ export default function ReleasedLoansPage() {
 
               {detailsModal.activeTab === 'loan' && (
                 <div className="mt-4 space-y-4">
-                  <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Loan Details</p>
                     <div className="mt-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 text-slate-800 text-sm">
                       <p><span className="font-semibold">Status:</span> <span className="capitalize">{detailsModal.loan.status || '-'}</span></p>
@@ -3558,7 +3515,7 @@ export default function ReleasedLoansPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
+                  <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Selected Loan Product</p>
                     {(() => {
                       const product = detailsModal.loan.loan_product;
@@ -3597,7 +3554,7 @@ export default function ReleasedLoansPage() {
                     })()}
                   </div>
 
-                  <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-4">
+                  <div className="rounded-lg border border-violet-100 bg-violet-50/40 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-violet-700">Extra Charges Preview</p>
 
                     {detailsModal.extraChargesLoading ? (
@@ -3634,7 +3591,7 @@ export default function ReleasedLoansPage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-4">
+                  <div className="rounded-lg border border-violet-100 bg-violet-50/40 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-violet-700">Loan Process and Verification Details</p>
                     {(() => {
                       const workflowStep = Number(detailsModal.loan.workflow_step || 0);
@@ -3712,7 +3669,7 @@ export default function ReleasedLoansPage() {
                                 <div className="mt-2 overflow-x-auto">
                                   <table className="min-w-full text-xs">
                                     <thead>
-                                      <tr className="bg-white/70">
+                                      <tr className="bg-white">
                                         <th className="px-2 py-1 text-left font-semibold text-slate-700">Document</th>
                                         <th className="px-2 py-1 text-left font-semibold text-slate-700">Available</th>
                                         <th className="px-2 py-1 text-left font-semibold text-slate-700">Verified</th>
@@ -3752,7 +3709,7 @@ export default function ReleasedLoansPage() {
                     })()}
                   </div>
 
-                  <div className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-4">
+                  <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-cyan-700">Loan Request Uploaded Documents</p>
                     {detailsModalDocuments.length > 0 ? (
                       <div className="mt-3 grid grid-cols-1 xl:grid-cols-3 gap-3">
@@ -3786,7 +3743,7 @@ export default function ReleasedLoansPage() {
                                       void openDocumentInNewTab(selectedDetailsDocument.access_url);
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-xs font-semibold"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-500 text-white text-xs font-semibold"
                                 >
                                   <EyeIcon className="h-3.5 w-3.5" />
                                   <span>Open in new tab</span>
@@ -3836,12 +3793,12 @@ export default function ReleasedLoansPage() {
               )}
 
               {detailsModal.activeTab === 'guarantor' && (
-                <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50/40 p-4">
+                <div className="mt-4 rounded-lg border border-amber-100 bg-amber-50/40 p-4">
                   <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Guarantor Details</p>
                   {Array.isArray(detailsModal.loan.guarantors) && detailsModal.loan.guarantors.length > 0 ? (
                     <div className="mt-3 overflow-x-auto">
                       <table className="min-w-full text-sm">
-                        <thead className="bg-white/70">
+                        <thead className="bg-white">
                           <tr>
                             <th className="px-2 py-1.5 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Name</th>
                             <th className="px-2 py-1.5 text-left text-xs font-bold uppercase tracking-wide text-slate-600">NIC</th>

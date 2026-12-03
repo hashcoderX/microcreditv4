@@ -1,5 +1,7 @@
 'use client';
 
+import HrmPageHeader from '@/app/components/hrm/HrmPageHeader';
+import PageSkeleton from '@/app/components/PageSkeleton';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -514,90 +516,26 @@ export default function AttendancePage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-orange-50 via-red-50 to-rose-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-red-50 to-rose-50 relative overflow-hidden">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-30">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-orange-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-red-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-rose-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
+      
 
       {widgetNotice && (
         <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
         </div>
       )}
 
-      {/* Navigation */}
-      {!hiddenWidgetKeys.includes(`${widgetPrefix}top_nav`) && (
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <WidgetCloseGate>
-          <button
-            type="button"
-            onClick={() => hideWidget(`${widgetPrefix}top_nav`)}
-            className="absolute top-3 right-3 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-20"
-            aria-label="Hide attendance top navigation widget"
-            title="Hide widget"
-          >
-            ×
-          </button>
-        </WidgetCloseGate>
-        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center h-auto sm:h-16 py-3 sm:py-0 gap-3 sm:gap-0">
-            <div className="flex items-center justify-between sm:justify-start">
-              <button onClick={() => router.push('/dashboard/hrm')} className="flex items-center space-x-2 text-gray-700 hover:text-orange-600 transition-colors duration-300">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                <span className="font-medium">Back to HRM</span>
-              </button>
-            </div>
-            <div className="flex items-center justify-between sm:justify-end space-x-2">
-              <div className="w-8 h-8 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center text-white text-sm font-bold">
-                AT
-              </div>
-              <span className="font-medium text-gray-900 text-sm sm:text-base">Attendance</span>
-            </div>
-          </div>
-        </div>
-      </nav>
-      )}
+      <HrmPageHeader
+        title="Attendance"
+        subtitle="Mark attendance, upload CSV files and view history"
+      />
 
-      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        {!hiddenWidgetKeys.includes(`${widgetPrefix}header`) && (
-        <div className="text-center mb-8 relative">
-          <WidgetCloseGate>
-            <button
-              type="button"
-              onClick={() => hideWidget(`${widgetPrefix}header`)}
-              className="absolute -top-2 right-0 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-              aria-label="Hide attendance header widget"
-              title="Hide widget"
-            >
-              ×
-            </button>
-          </WidgetCloseGate>
-          <div className="inline-block p-1 bg-gradient-to-r from-orange-500 to-red-500 rounded-full mb-6">
-            <div className="bg-white rounded-full p-4">
-              <span className="text-4xl">📅</span>
-            </div>
-          </div>
-          <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-3">
-            Attendance <span className="bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent">Manager</span>
-          </h2>
-          <p className="text-base sm:text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed px-1">
-            Manage employee attendance with quick marking, CSV uploads, and history tracking.
-          </p>
-        </div>
-        )}
+      <main className="w-full py-6 px-4 sm:px-6 lg:px-8">
 
         {/* Tabs */}
         {!hiddenWidgetKeys.includes(`${widgetPrefix}tabs`) && (
@@ -606,51 +544,35 @@ export default function AttendancePage() {
             <button
               type="button"
               onClick={() => hideWidget(`${widgetPrefix}tabs`)}
-              className="absolute -top-2 right-0 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+              className="absolute -top-2 right-0 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide attendance tabs widget"
               title="Hide widget"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <div className="bg-white/70 backdrop-blur-sm rounded-full p-1 shadow-lg inline-flex max-w-full overflow-x-auto">
+          <div className="bg-white rounded-lg border border-slate-200 p-1 shadow-sm inline-flex max-w-full overflow-x-auto">
             <button
               onClick={() => setActiveTab('mark')}
-              className={`px-6 py-2 rounded-full font-medium transition-all duration-300 ${
-                activeTab === 'mark'
-                  ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
+              className={`px-6 py-2 rounded-md font-medium transition ${ activeTab === 'mark' ? 'bg-cyan-700 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900' }`}
             >
               Quick Mark
             </button>
             <button
               onClick={() => setActiveTab('upload')}
-              className={`px-6 py-2 rounded-full font-medium transition-all duration-300 ${
-                activeTab === 'upload'
-                  ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
+              className={`px-6 py-2 rounded-md font-medium transition ${ activeTab === 'upload' ? 'bg-cyan-700 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900' }`}
             >
               CSV Upload
             </button>
             <button
               onClick={() => setActiveTab('history')}
-              className={`px-6 py-2 rounded-full font-medium transition-all duration-300 ${
-                activeTab === 'history'
-                  ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
+              className={`px-6 py-2 rounded-md font-medium transition ${ activeTab === 'history' ? 'bg-cyan-700 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900' }`}
             >
               View History
             </button>
             <button
               onClick={() => setActiveTab('machine')}
-              className={`px-6 py-2 rounded-full font-medium transition-all duration-300 ${
-                activeTab === 'machine'
-                  ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
+              className={`px-6 py-2 rounded-md font-medium transition ${ activeTab === 'machine' ? 'bg-cyan-700 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900' }`}
             >
               Fingerprint Machine
             </button>
@@ -668,7 +590,7 @@ export default function AttendancePage() {
                 <button
                   type="button"
                   onClick={() => hideWidget(`${widgetPrefix}mark_controls`)}
-                  className="absolute -top-2 right-0 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+                  className="absolute -top-2 right-0 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide quick mark controls widget"
                   title="Hide widget"
                 >
@@ -681,13 +603,13 @@ export default function AttendancePage() {
                   placeholder="Search employees..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full md:w-80 px-4 py-2 rounded-full border border-white/20 bg-white/70 backdrop-blur-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full md:w-80 px-4 py-2 rounded-md border border-slate-200 bg-white text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-600"
                 />
                 <input
                   type="date"
                   value={selectedMarkDate}
                   onChange={(e) => setSelectedMarkDate(e.target.value)}
-                  className="px-4 py-2 rounded-full border border-white/20 bg-white/70 backdrop-blur-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="px-4 py-2 rounded-md border border-slate-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-cyan-600"
                   aria-label="Attendance date"
                   title="Attendance date"
                 />
@@ -700,12 +622,12 @@ export default function AttendancePage() {
 
             {/* Employees Table */}
             {!hiddenWidgetKeys.includes(`${widgetPrefix}quick_mark_table`) && (
-            <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 overflow-hidden relative">
+            <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden relative">
               <WidgetCloseGate>
                 <button
                   type="button"
                   onClick={() => hideWidget(`${widgetPrefix}quick_mark_table`)}
-                  className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+                  className="absolute top-3 right-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label="Hide quick mark table widget"
                   title="Hide widget"
                 >
@@ -714,33 +636,26 @@ export default function AttendancePage() {
               </WidgetCloseGate>
               {showAnyQuickColumn ? (
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-white/30">
-                  <thead className="bg-gradient-to-r from-orange-500 to-red-500 text-white">
+                <table className="min-w-full divide-y divide-slate-200">
+                  <thead className="bg-slate-50 text-slate-600">
                     <tr>
-                      {showQuickCodeCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Code</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_code`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showQuickNameCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Name</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_name`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showQuickEmailCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Email</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_email`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showQuickPhoneCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Phone</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_phone`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showQuickInCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>In Time</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_in`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showQuickOutCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Out Time</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_out`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showQuickStatusCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Status ({selectedMarkDate})</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_status`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showQuickActionsCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Actions</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_actions`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showQuickCodeCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Code</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_code`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showQuickNameCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Name</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_name`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showQuickEmailCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Email</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_email`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showQuickPhoneCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Phone</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_phone`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showQuickInCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>In Time</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_in`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showQuickOutCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Out Time</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_out`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showQuickStatusCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Status ({selectedMarkDate})</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_status`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showQuickActionsCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Actions</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}quick_col_actions`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
                     </tr>
                   </thead>
-                  <tbody className="bg-white/60 divide-y divide-white/30">
+                  <tbody className="bg-white divide-y divide-slate-200">
                     {filteredEmployees.map((emp) => {
                       const attendance = todayAttendance[emp.id];
                       const isMarked = !!attendance;
                       
                       return (
-                        <tr key={emp.id} className={`hover:bg-white/80 ${
-                          isMarked 
-                            ? attendance.status === 'present' ? 'bg-green-50/50' :
-                              attendance.status === 'absent' ? 'bg-red-50/50' :
-                              attendance.status === 'late' ? 'bg-yellow-50/50' :
-                              'bg-blue-50/50'
-                            : ''
-                        }`}>
+                        <tr key={emp.id} className={`hover:bg-white ${ isMarked ? attendance.status === 'present' ? 'bg-green-50/50' : attendance.status === 'absent' ? 'bg-red-50/50' : attendance.status === 'late' ? 'bg-yellow-50/50' : 'bg-blue-50/50' : '' }`}>
                           {showQuickCodeCol && <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{emp.employee_code}</td>}
                           {showQuickNameCol && <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{emp.first_name} {emp.last_name}</td>}
                           {showQuickEmailCol && <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{emp.email}</td>}
@@ -758,12 +673,7 @@ export default function AttendancePage() {
                           {showQuickStatusCol && <td className="px-6 py-4 whitespace-nowrap text-sm">
                             {isMarked ? (
                               <div className="flex items-center space-x-2">
-                                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                  attendance.status === 'present' ? 'bg-green-100 text-green-800' :
-                                  attendance.status === 'absent' ? 'bg-red-100 text-red-800' :
-                                  attendance.status === 'late' ? 'bg-yellow-100 text-yellow-800' :
-                                  'bg-blue-100 text-blue-800'
-                                }`}>
+                                <span className={`px-2 py-1 rounded-full text-xs font-medium ${ attendance.status === 'present' ? 'bg-green-100 text-green-800' : attendance.status === 'absent' ? 'bg-red-100 text-red-800' : attendance.status === 'late' ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800' }`}>
                                   {attendance.status.replace('_', ' ').toUpperCase()}
                                 </span>
                                 <svg className="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20">
@@ -779,44 +689,28 @@ export default function AttendancePage() {
                               <button
                                 onClick={() => openMarkModal(emp, 'present')}
                                 disabled={isMarked || loading}
-                                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                                  isMarked 
-                                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
-                                    : 'bg-green-500 text-white hover:bg-green-600'
-                                }`}
+                                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${ isMarked ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-green-500 text-white hover:bg-green-600' }`}
                               >
                                 Present
                               </button>
                               <button
                                 onClick={() => openMarkModal(emp, 'absent')}
                                 disabled={isMarked || loading}
-                                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                                  isMarked 
-                                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
-                                    : 'bg-red-500 text-white hover:bg-red-600'
-                                }`}
+                                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${ isMarked ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-red-500 text-white hover:bg-red-600' }`}
                               >
                                 Absent
                               </button>
                               <button
                                 onClick={() => openMarkModal(emp, 'late')}
                                 disabled={isMarked || loading}
-                                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                                  isMarked 
-                                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
-                                    : 'bg-yellow-500 text-white hover:bg-yellow-600'
-                                }`}
+                                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${ isMarked ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-yellow-500 text-white hover:bg-yellow-600' }`}
                               >
                                 Late
                               </button>
                               <button
                                 onClick={() => openMarkModal(emp, 'half_day')}
                                 disabled={isMarked || loading}
-                                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                                  isMarked 
-                                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
-                                    : 'bg-blue-500 text-white hover:bg-blue-600'
-                                }`}
+                                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${ isMarked ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-cyan-700 text-white hover:bg-cyan-800' }`}
                               >
                                 Half Day
                               </button>
@@ -846,12 +740,12 @@ export default function AttendancePage() {
         )}
 
         {activeTab === 'upload' && !hiddenWidgetKeys.includes(`${widgetPrefix}upload_section`) && (
-          <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-8 relative">
+          <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-8 relative">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => hideWidget(`${widgetPrefix}upload_section`)}
-                className="absolute top-3 right-3 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+                className="absolute top-3 right-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide CSV upload widget"
                 title="Hide widget"
               >
@@ -862,7 +756,7 @@ export default function AttendancePage() {
             <p className="text-gray-600 mb-6">
               Upload a CSV from your fingerprint machine. Supported headers include both legacy format and fingerprint format.
             </p>
-            <div className="mb-6 p-4 rounded-xl bg-orange-50 border border-orange-200 text-sm text-gray-700">
+            <div className="mb-6 p-4 rounded-lg bg-orange-50 border border-orange-200 text-sm text-gray-700">
               <p className="font-semibold text-orange-800 mb-2">Fingerprint sample format:</p>
               <p>Employee_ID, Employee_Name, Date, Check_In, Check_Out, Total_Hours, Status, Device_ID</p>
             </div>
@@ -877,7 +771,7 @@ export default function AttendancePage() {
             <button
               onClick={handleCsvUpload}
               disabled={!csvFile || loading}
-              className="px-6 py-3 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-full font-medium hover:from-orange-600 hover:to-red-600 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 bg-cyan-700 text-white rounded-md font-medium hover:bg-cyan-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? 'Uploading...' : 'Upload CSV'}
             </button>
@@ -905,12 +799,12 @@ export default function AttendancePage() {
         )}
 
         {activeTab === 'history' && !hiddenWidgetKeys.includes(`${widgetPrefix}history_section`) && (
-          <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-8 relative">
+          <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-8 relative">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => hideWidget(`${widgetPrefix}history_section`)}
-                className="absolute top-3 right-3 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+                className="absolute top-3 right-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide attendance history widget"
                 title="Hide widget"
               >
@@ -925,7 +819,7 @@ export default function AttendancePage() {
                   const emp = employees.find(emp => emp.id === parseInt(e.target.value));
                   setSelectedEmployee(emp || null);
                 }}
-                className="px-4 py-2 rounded-full border border-white/20 bg-white/70 backdrop-blur-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="px-4 py-2 rounded-md border border-slate-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-cyan-600"
               >
                 <option value="">Select Employee</option>
                 {employees.map((emp) => (
@@ -938,20 +832,20 @@ export default function AttendancePage() {
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="px-4 py-2 rounded-full border border-white/20 bg-white/70 backdrop-blur-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="px-4 py-2 rounded-md border border-slate-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-cyan-600"
                 placeholder="Start Date"
               />
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="px-4 py-2 rounded-full border border-white/20 bg-white/70 backdrop-blur-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="px-4 py-2 rounded-md border border-slate-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-cyan-600"
                 placeholder="End Date"
               />
               <button
                 onClick={fetchAttendanceHistory}
                 disabled={!selectedEmployee || loading}
-                className="px-6 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-full font-medium hover:from-orange-600 hover:to-red-600 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-6 py-2 bg-cyan-700 text-white rounded-md font-medium hover:bg-cyan-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? 'Loading...' : 'View History'}
               </button>
@@ -959,30 +853,25 @@ export default function AttendancePage() {
             {attendanceHistory.length > 0 && (
               <div className="overflow-x-auto">
                 {showAnyHistoryColumn ? (
-                <table className="min-w-full divide-y divide-white/30">
-                  <thead className="bg-gradient-to-r from-orange-500 to-red-500 text-white">
+                <table className="min-w-full divide-y divide-slate-200">
+                  <thead className="bg-slate-50 text-slate-600">
                     <tr>
-                      {showHistoryDateCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Date</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_date`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showHistoryInCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>In Time</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_in`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showHistoryOutCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Out Time</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_out`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showHistoryStatusCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Status</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_status`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showHistoryHoursCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Work Hours</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_hours`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
-                      {showHistoryNotesCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Notes</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_notes`)} className="h-5 w-5 rounded-full border border-white/60 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showHistoryDateCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Date</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_date`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showHistoryInCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>In Time</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_in`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showHistoryOutCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Out Time</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_out`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showHistoryStatusCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Status</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_status`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showHistoryHoursCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Work Hours</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_hours`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
+                      {showHistoryNotesCol && <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider"><div className="flex items-center gap-2"><span>Notes</span><WidgetCloseGate><button type="button" onClick={() => hideWidget(`${widgetPrefix}history_col_notes`)} className="h-5 w-5 rounded-full border border-slate-200 bg-white text-gray-600 hover:text-rose-600">×</button></WidgetCloseGate></div></th>}
                     </tr>
                   </thead>
-                  <tbody className="bg-white/60 divide-y divide-white/30">
+                  <tbody className="bg-white divide-y divide-slate-200">
                     {attendanceHistory.map((record) => (
-                      <tr key={record.id} className="hover:bg-white/80">
+                      <tr key={record.id} className="hover:bg-white">
                         {showHistoryDateCol && <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{record.date}</td>}
                         {showHistoryInCol && <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{record.in_time || '-'}</td>}
                         {showHistoryOutCol && <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{record.out_time || '-'}</td>}
                         {showHistoryStatusCol && <td className="px-6 py-4 whitespace-nowrap text-sm">
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            record.status === 'present' ? 'bg-green-100 text-green-800' :
-                            record.status === 'absent' ? 'bg-red-100 text-red-800' :
-                            record.status === 'late' ? 'bg-yellow-100 text-yellow-800' :
-                            'bg-blue-100 text-blue-800'
-                          }`}>
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${ record.status === 'present' ? 'bg-green-100 text-green-800' : record.status === 'absent' ? 'bg-red-100 text-red-800' : record.status === 'late' ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800' }`}>
                             {record.status.replace('_', ' ').toUpperCase()}
                           </span>
                         </td>}
@@ -1001,12 +890,12 @@ export default function AttendancePage() {
         )}
 
         {activeTab === 'machine' && !hiddenWidgetKeys.includes(`${widgetPrefix}fingerprint_section`) && (
-          <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-8 relative">
+          <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-8 relative">
             <WidgetCloseGate>
               <button
                 type="button"
                 onClick={() => hideWidget(`${widgetPrefix}fingerprint_section`)}
-                className="absolute top-3 right-3 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+                className="absolute top-3 right-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                 aria-label="Hide fingerprint config widget"
                 title="Hide widget"
               >
@@ -1019,13 +908,13 @@ export default function AttendancePage() {
             </p>
 
             {fingerprintLoading ? (
-              <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
+              <div className="rounded-lg border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
                 Loading machine configuration...
               </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <label className="flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3">
+                  <label className="flex items-center gap-3 rounded-lg border border-orange-200 bg-orange-50 px-4 py-3">
                     <input
                       type="checkbox"
                       checked={fingerprintConfig.enabled}
@@ -1041,7 +930,7 @@ export default function AttendancePage() {
                       value={fingerprintConfig.baseUrl}
                       onChange={(e) => setFingerprintConfig((prev) => ({ ...prev, baseUrl: e.target.value }))}
                       placeholder="http://192.168.1.50:8080"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                     />
                   </div>
 
@@ -1052,7 +941,7 @@ export default function AttendancePage() {
                       value={fingerprintConfig.logsEndpoint}
                       onChange={(e) => setFingerprintConfig((prev) => ({ ...prev, logsEndpoint: e.target.value }))}
                       placeholder="/logs"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                     />
                   </div>
 
@@ -1062,7 +951,7 @@ export default function AttendancePage() {
                       type="text"
                       value={fingerprintConfig.apiKey}
                       onChange={(e) => setFingerprintConfig((prev) => ({ ...prev, apiKey: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                     />
                   </div>
 
@@ -1072,7 +961,7 @@ export default function AttendancePage() {
                       type="text"
                       value={fingerprintConfig.deviceId}
                       onChange={(e) => setFingerprintConfig((prev) => ({ ...prev, deviceId: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                     />
                   </div>
 
@@ -1086,7 +975,7 @@ export default function AttendancePage() {
                       onChange={(e) =>
                         setFingerprintConfig((prev) => ({ ...prev, requestTimeout: Number(e.target.value || 10) }))
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                     />
                   </div>
                 </div>
@@ -1095,13 +984,13 @@ export default function AttendancePage() {
                   <button
                     onClick={saveFingerprintConfig}
                     disabled={fingerprintSaving}
-                    className="px-6 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-full font-medium hover:from-orange-600 hover:to-red-600 transition-all duration-300 disabled:opacity-50"
+                    className="px-6 py-2 bg-cyan-700 text-white rounded-md font-medium hover:bg-cyan-800 transition disabled:opacity-50"
                   >
                     {fingerprintSaving ? 'Saving...' : 'Save Configuration'}
                   </button>
                 </div>
 
-                <div className="mt-8 rounded-2xl border border-orange-200 bg-orange-50/60 p-5">
+                <div className="mt-8 rounded-lg border border-orange-200 bg-orange-50/60 p-5">
                   <h4 className="text-lg font-semibold text-gray-900 mb-3">Sync Logs</h4>
                   <div className="flex flex-wrap items-end gap-3">
                     <div>
@@ -1110,20 +999,20 @@ export default function AttendancePage() {
                         type="date"
                         value={fingerprintSyncDate}
                         onChange={(e) => setFingerprintSyncDate(e.target.value)}
-                        className="px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                        className="px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                       />
                     </div>
                     <button
                       onClick={syncFingerprintLogs}
                       disabled={fingerprintSyncing}
-                      className="px-6 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-full font-medium hover:from-emerald-600 hover:to-teal-600 transition-all duration-300 disabled:opacity-50"
+                      className="px-6 py-2 bg-emerald-500 text-white rounded-md font-medium hover:bg-emerald-600 transition disabled:opacity-50"
                     >
                       {fingerprintSyncing ? 'Syncing...' : 'Sync from Machine'}
                     </button>
                   </div>
 
                   {fingerprintSyncResult && (
-                    <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+                    <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm">
                       <p className="text-emerald-800 font-semibold">Sync Result</p>
                       <p className="text-emerald-700">Created: {fingerprintSyncResult.created_records || 0}</p>
                       <p className="text-emerald-700">Updated: {fingerprintSyncResult.updated_records || 0}</p>
@@ -1150,16 +1039,10 @@ export default function AttendancePage() {
       {/* Feedback Modal */}
       {noticeModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
             <div className="p-6">
               <div className="flex items-center gap-3 mb-4">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white text-lg font-bold ${
-                  noticeModal.tone === 'success'
-                    ? 'bg-green-500'
-                    : noticeModal.tone === 'error'
-                      ? 'bg-red-500'
-                      : 'bg-orange-500'
-                }`}>
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white text-lg font-bold ${ noticeModal.tone === 'success' ? 'bg-green-500' : noticeModal.tone === 'error' ? 'bg-red-500' : 'bg-cyan-700' }`}>
                   {noticeModal.tone === 'success' ? '✓' : noticeModal.tone === 'error' ? '!' : 'i'}
                 </div>
                 <h3 className="text-xl font-bold text-gray-900">{noticeModal.title}</h3>
@@ -1169,7 +1052,7 @@ export default function AttendancePage() {
                 <button
                   type="button"
                   onClick={() => setNoticeModal(null)}
-                  className="px-5 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-lg hover:from-orange-600 hover:to-red-600 transition-colors"
+                  className="px-5 py-2 bg-cyan-700 text-white rounded-lg hover:bg-cyan-800 transition-colors"
                 >
                   OK
                 </button>
@@ -1182,7 +1065,7 @@ export default function AttendancePage() {
       {/* Attendance Marking Modal */}
       {showMarkModal && markingEmployee && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
             <div className="p-6">
               <h3 className="text-xl font-bold text-gray-900 mb-4">
                 Mark Attendance for {markingEmployee.first_name} {markingEmployee.last_name}
@@ -1197,7 +1080,7 @@ export default function AttendancePage() {
                       type="date"
                       value={selectedMarkDate}
                       onChange={(e) => setSelectedMarkDate(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                       required
                     />
                   </div>
@@ -1208,7 +1091,7 @@ export default function AttendancePage() {
                     <select
                       value={markStatus}
                       onChange={(e) => setMarkStatus(e.target.value as 'present' | 'absent' | 'late' | 'half_day')}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                       required
                     >
                       <option value="present">Present</option>
@@ -1225,7 +1108,7 @@ export default function AttendancePage() {
                       type="time"
                       value={markInTime}
                       onChange={(e) => setMarkInTime(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                     />
                   </div>
                   <div>
@@ -1236,7 +1119,7 @@ export default function AttendancePage() {
                       value={markNotes}
                       onChange={(e) => setMarkNotes(e.target.value)}
                       rows={3}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 placeholder:text-gray-500 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 placeholder:text-gray-500 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                       placeholder="Add any additional notes..."
                     />
                   </div>
@@ -1252,7 +1135,7 @@ export default function AttendancePage() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="px-6 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-lg hover:from-orange-600 hover:to-red-600 transition-colors disabled:opacity-50"
+                    className="px-6 py-2 bg-cyan-700 text-white rounded-lg hover:bg-cyan-800 transition-colors disabled:opacity-50"
                   >
                     {loading ? 'Marking...' : 'Mark Attendance'}
                   </button>
@@ -1266,7 +1149,7 @@ export default function AttendancePage() {
       {/* Mark Out Modal */}
       {showMarkOutModal && markingOutAttendance && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
             <div className="p-6">
               <h3 className="text-xl font-bold text-gray-900 mb-4">
                 Mark Out for {markingOutAttendance.employee.first_name} {markingOutAttendance.employee.last_name}
@@ -1289,7 +1172,7 @@ export default function AttendancePage() {
                       type="time"
                       value={markOutTimeInput}
                       onChange={(e) => setMarkOutTimeInput(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                       required
                     />
                   </div>
@@ -1301,7 +1184,7 @@ export default function AttendancePage() {
                       value={markOutNotes}
                       onChange={(e) => setMarkOutNotes(e.target.value)}
                       rows={3}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 placeholder:text-gray-500 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 placeholder:text-gray-500 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-600"
                       placeholder="Add any additional notes..."
                     />
                   </div>
@@ -1317,7 +1200,7 @@ export default function AttendancePage() {
                   <button
                     type="submit"
                     disabled={loading || !markOutTimeInput}
-                    className="px-6 py-2 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-lg hover:from-purple-600 hover:to-purple-700 transition-colors disabled:opacity-50"
+                    className="px-6 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors disabled:opacity-50"
                   >
                     {loading ? 'Marking Out...' : 'Mark Out'}
                   </button>

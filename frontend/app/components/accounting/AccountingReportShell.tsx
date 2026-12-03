@@ -1,5 +1,6 @@
 'use client';
 
+import { InlineSkeleton } from '@/app/components/PageSkeleton';
 import type { ReactNode } from 'react';
 import {
   accountingInputClass,
@@ -62,14 +63,11 @@ export function AccountingReportShell({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-100 relative overflow-hidden p-6">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-10 h-72 w-72 rounded-full bg-violet-300 blur-3xl" />
-        <div className="absolute top-24 right-8 h-80 w-80 rounded-full bg-purple-300 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden p-6">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <div className="rounded-3xl border border-violet-100 bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 p-6 text-white shadow-lg">
+        <div className="rounded-xl border border-violet-100 bg-violet-700 p-6 text-white shadow-lg">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-violet-100">{badge}</p>
@@ -118,7 +116,7 @@ export function ReportFilters({
   extraFilters?: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm space-y-4 chart-animate-panel">
+    <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm space-y-4 chart-animate-panel">
       <h2 className="text-sm font-bold text-black">Filters</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         <div>
@@ -151,7 +149,7 @@ export function ReportFilters({
         <button
           type="button"
           onClick={onApply}
-          className="rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2 text-xs font-bold text-white hover:opacity-95"
+          className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white hover:opacity-95"
         >
           Apply Filters
         </button>
@@ -187,7 +185,7 @@ export function ReportTable({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm chart-animate-panel">
+    <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm chart-animate-panel">
       <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
         <div>
           <h2 className="text-lg font-bold text-black">{title}</h2>
@@ -202,7 +200,7 @@ export function ReportTable({
 
       {loading ? (
         <div className="py-12 flex justify-center">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-violet-600" />
+          <InlineSkeleton />
         </div>
       ) : !hasData ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-8 text-center">
@@ -224,7 +222,7 @@ export function SummaryCards({
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
       {items.map((item) => (
-        <div key={item.label} className="rounded-2xl border border-violet-100 bg-white/90 p-3.5 shadow-sm chart-animate-panel">
+        <div key={item.label} className="rounded-2xl border border-violet-100 bg-white p-3.5 shadow-sm chart-animate-panel">
           <p className="text-[9px] font-bold uppercase tracking-wider text-black">{item.label}</p>
           <p className={`mt-1 text-sm font-bold truncate tabular-nums leading-snug ${item.valueClass || 'text-black'}`}>
             {item.value}

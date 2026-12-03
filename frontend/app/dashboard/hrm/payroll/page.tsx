@@ -1,5 +1,7 @@
 'use client';
 
+import HrmPageHeader, { hrmPrimaryButton } from '@/app/components/hrm/HrmPageHeader';
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -494,157 +496,118 @@ export default function Payroll() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-cyan-50 to-sky-100 relative overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-16 left-8 h-72 w-72 rounded-full bg-cyan-300/30 blur-3xl" />
-        <div className="absolute top-32 right-0 h-80 w-80 rounded-full bg-blue-300/25 blur-3xl" />
-        <div className="absolute -bottom-24 left-1/3 h-80 w-80 rounded-full bg-teal-300/20 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
+      
 
       {widgetNotice && (
         <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {widgetNotice}
           </div>
         </div>
       )}
 
-      {/* Header */}
-      {!hiddenWidgetKeys.includes(`${widgetPrefix}header`) && (
-      <div className="relative z-10 bg-white/80 backdrop-blur-xl shadow-lg border-b border-white/50">
-        <WidgetCloseGate>
-          <button
-            type="button"
-            onClick={() => hideWidget(`${widgetPrefix}header`)}
-            className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-            aria-label="Hide payroll header widget"
-            title="Hide widget"
-          >
-            ×
-          </button>
-        </WidgetCloseGate>
-        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-100 text-cyan-700 text-xs font-semibold mb-3">
-                HRM Payroll Center
-              </div>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-slate-900 tracking-tight">Payroll Management</h1>
-              <p className="text-sm sm:text-base md:text-lg text-slate-600 mt-2">Accurate salary processing with attendance, overtime, deductions, EPF/ETF, and APIT in one place.</p>
-            </div>
+      <HrmPageHeader
+        title="Payroll"
+        subtitle="Salaries with attendance, overtime, deductions, EPF/ETF and APIT"
+        actions={
+          <>
             {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_generate`) && (
-              <div className="md:flex-shrink-0 relative">
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => hideWidget(`${widgetPrefix}btn_generate`)}
-                    className="absolute -top-2 -right-2 h-7 w-7 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-                    aria-label="Hide generate payroll button widget"
-                    title="Hide widget"
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-                <button
-                  onClick={() => setShowGenerateModal(true)}
-                  className="w-full md:w-auto bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white px-7 py-3 rounded-xl font-semibold transition-all duration-300 transform hover:scale-[1.02] shadow-xl"
-                >
-                  Generate Payroll
-                </button>
-              </div>
+              <button type="button" onClick={() => setShowGenerateModal(true)} className={hrmPrimaryButton}>
+                Generate payroll
+              </button>
             )}
-          </div>
+          </>
+        }
+      />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-7">
-            {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_rows`) && (
-            <div className="rounded-2xl border border-cyan-100 bg-white/80 p-4 shadow-sm relative">
-              <WidgetCloseGate>
-                <button
-                  type="button"
-                  onClick={() => hideWidget(`${widgetPrefix}stat_rows`)}
-                  className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                  aria-label="Hide payroll rows stat widget"
-                  title="Hide widget"
-                >
-                  ×
-                </button>
-              </WidgetCloseGate>
-              <p className="text-xs font-semibold text-cyan-700 uppercase tracking-wide">Payroll Rows</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">{filteredPayrolls.length}</p>
-            </div>
-            )}
-            {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_total_net`) && (
-            <div className="rounded-2xl border border-emerald-100 bg-white/80 p-4 shadow-sm relative">
-              <WidgetCloseGate>
-                <button
-                  type="button"
-                  onClick={() => hideWidget(`${widgetPrefix}stat_total_net`)}
-                  className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                  aria-label="Hide total net salary stat widget"
-                  title="Hide widget"
-                >
-                  ×
-                </button>
-              </WidgetCloseGate>
-              <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Total Net Salary</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">{formatCurrency(totalNetPayroll, activeCurrency)}</p>
-            </div>
-            )}
-            {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_pending`) && (
-            <div className="rounded-2xl border border-amber-100 bg-white/80 p-4 shadow-sm relative">
-              <WidgetCloseGate>
-                <button
-                  type="button"
-                  onClick={() => hideWidget(`${widgetPrefix}stat_pending`)}
-                  className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                  aria-label="Hide pending stat widget"
-                  title="Hide widget"
-                >
-                  ×
-                </button>
-              </WidgetCloseGate>
-              <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Pending</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">{pendingCount}</p>
-            </div>
-            )}
-            {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_processed_paid`) && (
-            <div className="rounded-2xl border border-violet-100 bg-white/80 p-4 shadow-sm relative">
-              <WidgetCloseGate>
-                <button
-                  type="button"
-                  onClick={() => hideWidget(`${widgetPrefix}stat_processed_paid`)}
-                  className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                  aria-label="Hide processed paid stat widget"
-                  title="Hide widget"
-                >
-                  ×
-                </button>
-              </WidgetCloseGate>
-              <p className="text-xs font-semibold text-violet-700 uppercase tracking-wide">Processed / Paid</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">{processedCount} / {paidCount}</p>
-            </div>
-            )}
-          </div>
+      <div className="w-full px-4 pt-6 sm:px-6 lg:px-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_rows`) && (
+        <div className="rounded-lg border border-cyan-100 bg-white p-4 shadow-sm relative">
+          <WidgetCloseGate>
+            <button
+              type="button"
+              onClick={() => hideWidget(`${widgetPrefix}stat_rows`)}
+              className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+              aria-label="Hide payroll rows stat widget"
+              title="Hide widget"
+            >
+              ×
+            </button>
+          </WidgetCloseGate>
+          <p className="text-xs font-semibold text-cyan-700 uppercase tracking-wide">Payroll Rows</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{filteredPayrolls.length}</p>
         </div>
+        )}
+        {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_total_net`) && (
+        <div className="rounded-lg border border-emerald-100 bg-white p-4 shadow-sm relative">
+          <WidgetCloseGate>
+            <button
+              type="button"
+              onClick={() => hideWidget(`${widgetPrefix}stat_total_net`)}
+              className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+              aria-label="Hide total net salary stat widget"
+              title="Hide widget"
+            >
+              ×
+            </button>
+          </WidgetCloseGate>
+          <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Total Net Salary</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{formatCurrency(totalNetPayroll, activeCurrency)}</p>
+        </div>
+        )}
+        {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_pending`) && (
+        <div className="rounded-lg border border-amber-100 bg-white p-4 shadow-sm relative">
+          <WidgetCloseGate>
+            <button
+              type="button"
+              onClick={() => hideWidget(`${widgetPrefix}stat_pending`)}
+              className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+              aria-label="Hide pending stat widget"
+              title="Hide widget"
+            >
+              ×
+            </button>
+          </WidgetCloseGate>
+          <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Pending</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{pendingCount}</p>
+        </div>
+        )}
+        {!hiddenWidgetKeys.includes(`${widgetPrefix}stat_processed_paid`) && (
+        <div className="rounded-lg border border-violet-100 bg-white p-4 shadow-sm relative">
+          <WidgetCloseGate>
+            <button
+              type="button"
+              onClick={() => hideWidget(`${widgetPrefix}stat_processed_paid`)}
+              className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+              aria-label="Hide processed paid stat widget"
+              title="Hide widget"
+            >
+              ×
+            </button>
+          </WidgetCloseGate>
+          <p className="text-xs font-semibold text-violet-700 uppercase tracking-wide">Processed / Paid</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">{processedCount} / {paidCount}</p>
+        </div>
+        )}
       </div>
-      )}
+      </div>
 
       {/* Filters */}
       {!hiddenWidgetKeys.includes(`${widgetPrefix}filters`) && (
       <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="bg-white/85 backdrop-blur-sm rounded-2xl shadow-xl border border-white/60 p-6 relative">
+        <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6 relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => hideWidget(`${widgetPrefix}filters`)}
-              className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+              className="absolute top-3 right-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide payroll filters widget"
               title="Hide widget"
             >
@@ -662,7 +625,7 @@ export default function Payroll() {
                 type="month"
                 value={filterMonth}
                 onChange={(e) => setFilterMonth(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
               />
             </div>
             <div>
@@ -670,7 +633,7 @@ export default function Payroll() {
               <select
                 value={filterBranch}
                 onChange={(e) => setFilterBranch(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
               >
                 <option value="">All Branches</option>
                 {branches.map((branch) => (
@@ -685,7 +648,7 @@ export default function Payroll() {
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
               >
                 <option value="">All Status</option>
                 <option value="pending">Pending</option>
@@ -700,7 +663,7 @@ export default function Payroll() {
                     <button
                       type="button"
                       onClick={() => hideWidget(`${widgetPrefix}btn_apply_filters`)}
-                      className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
+                      className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                       aria-label="Hide apply filters button widget"
                       title="Hide widget"
                     >
@@ -709,7 +672,7 @@ export default function Payroll() {
                   </WidgetCloseGate>
                   <button
                     onClick={() => token && fetchPayrolls(token)}
-                    className="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300 shadow"
+                    className="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-medium transition shadow"
                   >
                     Apply Filters
                   </button>
@@ -721,7 +684,7 @@ export default function Payroll() {
                     <button
                       type="button"
                       onClick={() => hideWidget(`${widgetPrefix}btn_recalculate`)}
-                      className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
+                      className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                       aria-label="Hide recalculate month button widget"
                       title="Hide widget"
                     >
@@ -731,7 +694,7 @@ export default function Payroll() {
                   <button
                     onClick={handleRecalculatePayroll}
                     disabled={recalculateLoading}
-                    className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 disabled:opacity-50 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300 shadow"
+                    className="bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white px-6 py-2 rounded-lg font-medium transition shadow"
                   >
                     {recalculateLoading ? 'Recalculating...' : 'Recalculate Month'}
                   </button>
@@ -743,7 +706,7 @@ export default function Payroll() {
                     <button
                       type="button"
                       onClick={() => hideWidget(`${widgetPrefix}btn_reset_filters`)}
-                      className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
+                      className="absolute -top-2 -right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                       aria-label="Hide reset filters button widget"
                       title="Hide widget"
                     >
@@ -752,7 +715,7 @@ export default function Payroll() {
                   </WidgetCloseGate>
                   <button
                     onClick={resetFilters}
-                    className="bg-slate-500 hover:bg-slate-600 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300"
+                    className="bg-slate-500 hover:bg-slate-600 text-white px-6 py-2 rounded-lg font-medium transition"
                   >
                     Reset
                   </button>
@@ -767,25 +730,25 @@ export default function Payroll() {
       {/* Payroll Table */}
       {!hiddenWidgetKeys.includes(`${widgetPrefix}payroll_table`) && (
       <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pb-8">
-        <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/60 overflow-hidden relative">
+        <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => hideWidget(`${widgetPrefix}payroll_table`)}
-              className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+              className="absolute top-3 right-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide payroll table widget"
               title="Hide widget"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <div className="bg-gradient-to-r from-slate-900 via-cyan-900 to-blue-900 px-6 py-4">
+          <div className="bg-slate-900 px-6 py-4">
             <h3 className="text-white text-lg font-bold">Payroll Ledger</h3>
             <p className="text-cyan-100 text-sm">Review salary computations, statuses, and employee-wise payouts.</p>
           </div>
           {loading ? (
             <div className="flex items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <InlineSkeleton />
             </div>
           ) : (
             showAnyPayrollColumn ? (
@@ -993,7 +956,7 @@ export default function Payroll() {
                           <div className="flex space-x-2 items-center">
                             <button
                               onClick={() => handleViewPayslip(payroll)}
-                              className="text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-md"
+                              className="text-cyan-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-md"
                             >
                               View
                             </button>
@@ -1028,7 +991,7 @@ export default function Payroll() {
               </table>
               {filteredPayrolls.length === 0 && (
                 <div className="text-center py-12">
-                  <p className="text-slate-500">No payroll records found for the selected filters.</p>
+                  <p className="text-sm text-slate-500">No payroll records found for the selected filters.</p>
                 </div>
               )}
             </div>
@@ -1042,10 +1005,10 @@ export default function Payroll() {
 
       {/* Generate Payroll Modal */}
       {showGenerateModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
-            <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6 rounded-t-2xl">
-              <h3 className="text-xl font-bold text-white">Generate Payroll</h3>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
+            <div className="border-b border-slate-200 bg-white px-6 py-4 rounded-t-lg">
+              <h3 className="text-base font-semibold text-slate-900">Generate Payroll</h3>
             </div>
             <form onSubmit={handleGeneratePayroll} className="p-6 space-y-6">
               <div>
@@ -1053,7 +1016,7 @@ export default function Payroll() {
                 <select
                   value={selectedBranch}
                   onChange={(e) => setSelectedBranch(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
                   required
                 >
                   <option value="">Select Branch</option>
@@ -1070,7 +1033,7 @@ export default function Payroll() {
                   type="month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent text-black"
                   required
                 />
               </div>
@@ -1085,7 +1048,7 @@ export default function Payroll() {
                 <button
                   type="submit"
                   disabled={generateLoading}
-                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105 disabled:opacity-50"
+                  className="bg-cyan-700 hover:bg-cyan-800 text-white px-6 py-2 rounded-lg font-medium transition disabled:opacity-50"
                 >
                   {generateLoading ? 'Generating...' : 'Generate Payroll'}
                 </button>
@@ -1097,10 +1060,10 @@ export default function Payroll() {
 
       {/* Payslip Modal */}
       {showPayslipModal && selectedPayroll && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6 rounded-t-2xl">
-              <h3 className="text-xl font-bold text-white">Employee Payslip</h3>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-slate-200 bg-white px-6 py-4 rounded-t-lg">
+              <h3 className="text-base font-semibold text-slate-900">Employee Payslip</h3>
             </div>
             <div className="p-6">
               <div className="bg-gray-50 rounded-lg p-6 space-y-4">
@@ -1190,7 +1153,7 @@ export default function Payroll() {
                     </div>
                     <div className="flex justify-between border-t pt-2">
                       <span className="text-lg font-semibold text-gray-900">Net Salary:</span>
-                      <span className="text-lg font-bold text-blue-600">{formatCurrency(selectedPayroll.net_salary, resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)}</span>
+                      <span className="text-lg font-bold text-cyan-700">{formatCurrency(selectedPayroll.net_salary, resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)}</span>
                     </div>
                   </div>
                 </div>
@@ -1199,7 +1162,7 @@ export default function Payroll() {
               <div className="flex justify-end space-x-4 mt-6">
                 <button
                   onClick={() => handleDownloadPayslip(selectedPayroll)}
-                  className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300"
+                  className="bg-green-500 hover:bg-green-600 text-white px-6 py-2 rounded-lg font-medium transition"
                 >
                   Download PDF
                 </button>
@@ -1217,19 +1180,11 @@ export default function Payroll() {
 
       {/* Notice Modal */}
       {noticeOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
             <div className="p-6">
               <div className="flex items-center space-x-4 mb-4">
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                  noticeType === 'success'
-                    ? 'bg-green-100 text-green-600'
-                    : noticeType === 'error'
-                    ? 'bg-red-100 text-red-600'
-                    : noticeType === 'warning'
-                    ? 'bg-amber-100 text-amber-600'
-                    : 'bg-blue-100 text-blue-600'
-                }`}>
+                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${ noticeType === 'success' ? 'bg-green-100 text-green-600' : noticeType === 'error' ? 'bg-red-100 text-red-600' : noticeType === 'warning' ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-cyan-700' }`}>
                   {noticeType === 'success' ? '✓' : noticeType === 'error' ? '✕' : noticeType === 'warning' ? '!' : 'i'}
                 </div>
                 <div>
@@ -1240,7 +1195,7 @@ export default function Payroll() {
               <div className="flex justify-end">
                 <button
                   onClick={closeNotice}
-                  className="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300"
+                  className="bg-cyan-600 hover:bg-cyan-700 text-white px-6 py-2 rounded-lg font-medium transition"
                 >
                   OK
                 </button>
@@ -1252,8 +1207,8 @@ export default function Payroll() {
 
       {/* Confirmation Modal */}
       {confirmOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
             <div className="p-6">
               <div className="flex items-center space-x-4 mb-4">
                 <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">⚠</div>
@@ -1276,7 +1231,7 @@ export default function Payroll() {
                     }
                     closeConfirm();
                   }}
-                  className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-6 py-2 rounded-lg font-medium transition-all duration-300"
+                  className="bg-amber-500 hover:bg-amber-600 text-white px-6 py-2 rounded-lg font-medium transition"
                 >
                   Confirm
                 </button>

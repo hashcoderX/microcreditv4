@@ -1,5 +1,8 @@
 'use client';
 
+
+import HrmPageHeader, { hrmPrimaryButton } from '@/app/components/hrm/HrmPageHeader';
+import { Tag } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -255,126 +258,55 @@ export default function Designations() {
   const showAnyColumn = showNameColumn || showDescriptionColumn || showCreatedColumn;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 relative overflow-hidden">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-20">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-teal-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
+      
 
       {widgetNotice && (
         <div className="relative z-10 max-w-none mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{widgetNotice}</div>
         </div>
       )}
 
-      {/* Modern Navigation */}
-      {!hiddenWidgetKeys.includes(`${widgetPrefix}top_nav`) && (
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <WidgetCloseGate>
-          <button
-            type="button"
-            onClick={() => hideWidget(`${widgetPrefix}top_nav`)}
-            className="absolute top-3 right-3 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-20"
-            aria-label="Hide designation top navigation widget"
-            title="Hide widget"
-          >
-            ×
-          </button>
-        </WidgetCloseGate>
-        <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center h-auto sm:h-16 py-3 gap-3">
-            <div className="flex items-center justify-between sm:justify-start gap-3">
-              <button
-                onClick={() => router.push('/dashboard/hrm')}
-                className="flex items-center space-x-2 text-gray-700 hover:text-blue-600 transition-colors duration-300"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                <span className="font-medium text-sm sm:text-base">Back to HRM</span>
-              </button>
-            </div>
-            <div className="flex items-center">
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white text-sm font-bold">
-                  🏷️
-                </div>
-                <span className="font-medium text-gray-900">Designation Management</span>
-              </div>
-            </div>
-            <div className="flex items-center justify-end">
-              <button
-                onClick={handleLogout}
-                className="bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white px-6 py-2 rounded-full text-sm font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
-      )}
+      <HrmPageHeader
+        title="Designations"
+        subtitle="Job positions and titles"
+        actions={
+          <>
+            <button type="button" onClick={() => { resetForm(); setShowForm(true); }} className={hrmPrimaryButton}>
+              Add designation
+            </button>
+          </>
+        }
+      />
 
-      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <main className="w-full py-6 px-4 sm:px-6 lg:px-8">
         {apiError && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3">
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 text-red-700 px-4 py-3">
             {apiError}
           </div>
         )}
-        {!hiddenWidgetKeys.includes(`${widgetPrefix}hero`) && (
-        <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6 relative">
-          <WidgetCloseGate>
-            <button
-              type="button"
-              onClick={() => hideWidget(`${widgetPrefix}hero`)}
-              className="absolute -top-2 right-0 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-              aria-label="Hide designation hero widget"
-              title="Hide widget"
-            >
-              ×
-            </button>
-          </WidgetCloseGate>
-          <div>
-            <div className="flex items-center space-x-3 mb-4">
-              <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center text-2xl shadow-lg">
-                🏷️
-              </div>
-              <div>
-                <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900">Designation Management</h2>
-                <p className="text-sm sm:text-base md:text-lg text-gray-600">Manage job positions and titles</p>
-              </div>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-4 sm:space-x-6 sm:gap-0 mt-2 sm:mt-4">
-              <div className="text-center">
-                <div className="text-xl sm:text-2xl font-bold text-blue-600">{totalRows}</div>
-                <div className="text-sm text-gray-500">Total Designations</div>
-              </div>
-            </div>
-          </div>
-        </div>
-        )}
 
         {showForm && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
-              <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6">
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
+              <div className="border-b border-slate-200 bg-white px-6 py-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">🏷️</div>
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                      <Tag className="h-5 w-5" aria-hidden="true" />
+                    </div>
                     <div>
-                      <h3 className="text-xl font-bold text-white">
+                      <h3 className="text-base font-semibold text-slate-900">
                         {editingDesignation ? 'Edit Designation' : 'Add New Designation'}
                       </h3>
-                      <p className="text-white/80">
+                      <p className="text-sm text-slate-500">
                         {editingDesignation ? 'Update designation information' : 'Create a new designation'}
                       </p>
                     </div>
                   </div>
                   <button
                     onClick={() => setShowForm(false)}
-                    className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center text-white hover:bg-white/30 transition-colors"
+                    className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-900 hover:bg-slate-200 transition-colors"
                   >
                     ✕
                   </button>
@@ -388,7 +320,7 @@ export default function Designations() {
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                       required
                     />
                   </div>
@@ -398,21 +330,21 @@ export default function Designations() {
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       rows={3}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     />
                   </div>
                   <div className="flex justify-end space-x-3 pt-4 border-t border-gray-100">
                     <button
                       type="button"
                       onClick={() => setShowForm(false)}
-                      className="px-6 py-3 text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-50 transition-all duration-200 font-medium"
+                      className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={loading}
-                      className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                      className="bg-cyan-700 hover:bg-cyan-800 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {loading ? 'Saving...' : (editingDesignation ? 'Update Designation' : 'Create Designation')}
                     </button>
@@ -424,21 +356,21 @@ export default function Designations() {
         )}
 
         {!hiddenWidgetKeys.includes(`${widgetPrefix}designation_list`) && (
-        <div className="bg-white/80 backdrop-blur-lg rounded-2xl shadow-xl border border-white/20 overflow-hidden relative">
+        <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => hideWidget(`${widgetPrefix}designation_list`)}
-              className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+              className="absolute top-3 right-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide designation list widget"
               title="Hide widget"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-cyan-50">
+          <div className="px-6 py-4 border-b border-gray-200 bg-blue-50">
             <h3 className="text-lg font-semibold text-gray-900 flex items-center space-x-2">
-              <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 text-cyan-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
               </svg>
               <span>Designation List</span>
@@ -447,13 +379,13 @@ export default function Designations() {
           {listLoading ? (
             <div className="p-6 space-y-3">
               {[1, 2, 3, 4].map((row) => (
-                <div key={row} className="h-12 animate-pulse rounded-xl bg-blue-50" />
+                <div key={row} className="h-12 animate-pulse rounded-lg bg-blue-50" />
               ))}
             </div>
           ) : showAnyColumn ? (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gradient-to-r from-gray-50 to-gray-100">
+              <thead className="bg-gray-50">
                 <tr>
                   {showNameColumn && (
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">
@@ -548,9 +480,9 @@ export default function Designations() {
         )}
 
         {showDeleteModal && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-red-200">
-              <div className="px-5 py-4 bg-gradient-to-r from-red-500 to-pink-500">
+          <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden border border-red-200">
+              <div className="px-5 py-4 bg-red-500">
                 <h4 className="text-white font-semibold">Confirm Deletion</h4>
               </div>
               <div className="p-5 space-y-3">
@@ -584,14 +516,10 @@ export default function Designations() {
         )}
 
         {showMessageModal && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-200">
+          <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden border border-gray-200">
               <div
-                className={`px-5 py-4 ${
-                  messageModalType === 'error'
-                    ? 'bg-gradient-to-r from-red-500 to-pink-500'
-                    : 'bg-gradient-to-r from-emerald-500 to-cyan-500'
-                }`}
+                className={`px-5 py-4 ${ messageModalType === 'error' ? 'bg-red-500' : 'bg-emerald-500' }`}
               >
                 <h4 className="text-white font-semibold">{messageModalTitle}</h4>
               </div>

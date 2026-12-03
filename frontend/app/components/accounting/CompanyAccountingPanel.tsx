@@ -1,5 +1,6 @@
 'use client';
 
+import { InlineSkeleton } from '@/app/components/PageSkeleton';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import {
@@ -384,7 +385,7 @@ export default function CompanyAccountingPanel({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-violet-100 bg-gradient-to-r from-violet-50/80 to-cyan-50/50 px-4 py-3">
+      <div className="rounded-2xl border border-violet-100 bg-violet-50/80 px-4 py-3">
         <p className="text-sm font-bold text-slate-900">Company accounting setup</p>
         <p className="text-xs text-slate-600 mt-0.5">
           Add money to the main account and manage starting balances for cash and bank accounts.
@@ -398,7 +399,7 @@ export default function CompanyAccountingPanel({
         </div>
       ) : accountsLoading ? (
         <div className="py-12 flex justify-center">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-violet-600" />
+          <InlineSkeleton />
         </div>
       ) : (
         <>
@@ -409,28 +410,28 @@ export default function CompanyAccountingPanel({
                 value: accountSummary?.main ? formatMoney(accountSummary.main.current_balance, currency) : 'Not set',
                 sub: accountSummary?.main ? `${accountSummary.main.account_name || 'Main account'} current balance` : 'Company capital / main ledger',
                 icon: Landmark,
-                accent: 'from-violet-500 to-purple-600',
+                accent: 'bg-violet-500',
               },
               {
                 label: 'Cash on hand',
                 value: accountSummary?.cash ? formatMoney(accountSummary.cash.current_balance, currency) : 'Not set',
                 sub: accountSummary?.cash ? 'Current cash balance' : 'Set starting cash float',
                 icon: Coins,
-                accent: 'from-emerald-500 to-teal-600',
+                accent: 'bg-emerald-500',
               },
               {
                 label: 'Bank accounts',
                 value: String(accountSummary?.bank_count ?? 0),
                 sub: formatMoney(totalBankCurrentBalance, currency),
                 icon: Wallet,
-                accent: 'from-blue-500 to-indigo-600',
+                accent: 'bg-blue-500',
               },
               {
                 label: 'Total current',
                 value: formatMoney(accountSummary?.total_current_balance ?? 0, currency),
                 sub: 'Main + cash + bank current balances',
                 icon: Building2,
-                accent: 'from-cyan-500 to-blue-600',
+                accent: 'bg-cyan-500',
               },
             ].map((item) => {
               const Icon = item.icon;
@@ -442,7 +443,7 @@ export default function CompanyAccountingPanel({
                       <p className="mt-1 text-lg font-extrabold text-slate-900 truncate">{item.value}</p>
                       <p className="mt-0.5 text-[11px] text-slate-500 truncate">{item.sub}</p>
                     </div>
-                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${item.accent} text-white`}>
+                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl r ${item.accent} text-white`}>
                       <Icon className="h-4 w-4" />
                     </div>
                   </div>
@@ -674,7 +675,7 @@ export default function CompanyAccountingPanel({
                 <button
                   type="submit"
                   disabled={savingBankAccount}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                 >
                   {editingBankId ? <Save className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                   {savingBankAccount ? 'Saving…' : editingBankId ? 'Update bank account' : 'Add bank account'}
@@ -793,7 +794,7 @@ export default function CompanyAccountingPanel({
             <button
               type="submit"
               disabled={savingCashAccount}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               {savingCashAccount ? 'Saving…' : accountSummary?.cash ? 'Update cash balance' : 'Create cash account'}

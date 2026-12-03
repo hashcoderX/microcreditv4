@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -55,7 +56,7 @@ const SECTIONS: Array<{
     title: 'Assets',
     icon: Wallet,
     dataKey: 'assets',
-    headerClass: 'from-emerald-600 to-teal-600',
+    headerClass: 'bg-emerald-600',
     lines: [
       { key: 'cash_in_hand', label: 'Cash in Hand' },
       { key: 'bank_balance', label: 'Bank Balance' },
@@ -67,7 +68,7 @@ const SECTIONS: Array<{
     title: 'Liabilities',
     icon: TrendingDown,
     dataKey: 'liabilities',
-    headerClass: 'from-amber-600 to-orange-600',
+    headerClass: 'bg-amber-600',
     lines: [
       { key: 'investor_deposits', label: 'Investor Deposits' },
       { key: 'borrowed_funds', label: 'Borrowed Funds' },
@@ -78,7 +79,7 @@ const SECTIONS: Array<{
     title: 'Income',
     icon: TrendingUp,
     dataKey: 'income',
-    headerClass: 'from-cyan-600 to-blue-600',
+    headerClass: 'bg-cyan-600',
     lines: [
       { key: 'interest_income', label: 'Interest Income' },
       { key: 'processing_fees', label: 'Processing Fees' },
@@ -95,7 +96,7 @@ const SECTIONS: Array<{
     title: 'Expenses',
     icon: TrendingDown,
     dataKey: 'expenses',
-    headerClass: 'from-rose-600 to-red-600',
+    headerClass: 'bg-rose-600',
     lines: [
       { key: 'salaries', label: 'Salaries' },
       { key: 'office_expenses', label: 'Office Expenses' },
@@ -109,7 +110,7 @@ const SECTIONS: Array<{
     title: 'Profit',
     icon: TrendingUp,
     dataKey: 'profit',
-    headerClass: 'from-violet-600 to-purple-600',
+    headerClass: 'bg-violet-600',
     lines: [
       { key: 'period_profit', label: 'Period Profit' },
       { key: 'monthly_profit', label: 'Monthly Profit' },
@@ -433,18 +434,13 @@ export default function AccountingOverviewPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-violet-300 blur-3xl" />
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-purple-300 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
         {widgetNotice ? (
@@ -460,7 +456,7 @@ export default function AccountingOverviewPage() {
         ) : null}
 
         {showHeroWidget ? (
-        <div className="relative rounded-3xl border border-violet-100 bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 p-6 text-white shadow-lg">
+        <div className="relative rounded-xl border border-violet-100 bg-violet-700 p-6 text-white shadow-lg">
           <WidgetCloseGate>
             <button
               type="button"
@@ -525,7 +521,7 @@ export default function AccountingOverviewPage() {
         ) : null}
 
         {showFiltersWidget ? (
-        <div className="relative rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm space-y-4">
+        <div className="relative rounded-xl border border-violet-100 bg-white p-5 shadow-sm space-y-4">
           <WidgetCloseGate>
             <button
               type="button"
@@ -569,7 +565,7 @@ export default function AccountingOverviewPage() {
                 type="button"
                 onClick={() => fetchOverview()}
                 disabled={loading || !selectedCompanyId}
-                className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2.5 text-sm font-bold text-white hover:opacity-95 disabled:opacity-60"
+                className="w-full rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-bold text-white hover:opacity-95 disabled:opacity-60"
               >
                 Apply Period
               </button>
@@ -587,7 +583,7 @@ export default function AccountingOverviewPage() {
 
         {loading ? (
           <div className="py-16 flex justify-center">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-violet-600" />
+            <InlineSkeleton />
           </div>
         ) : !selectedCompanyId ? (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-8 text-center">
@@ -634,7 +630,7 @@ export default function AccountingOverviewPage() {
               {visibleSections.map((section) => {
                 const Icon = section.icon;
                 return (
-                  <div key={section.title} className="relative rounded-3xl border border-violet-100 bg-white/90 shadow-sm overflow-hidden">
+                  <div key={section.title} className="relative rounded-xl border border-violet-100 bg-white shadow-sm overflow-hidden">
                     <WidgetCloseGate>
                       <button
                         type="button"
@@ -645,7 +641,7 @@ export default function AccountingOverviewPage() {
                         ×
                       </button>
                     </WidgetCloseGate>
-                    <div className={`bg-gradient-to-r ${section.headerClass} px-5 py-3 flex items-center gap-2`}>
+                    <div className={`${section.headerClass} px-5 py-3 flex items-center gap-2`}>
                       <Icon className="h-4 w-4 text-white" />
                       <h2 className="text-sm font-extrabold text-white">{section.title}</h2>
                     </div>
@@ -677,7 +673,7 @@ export default function AccountingOverviewPage() {
             ) : null}
 
             {overview?.breakdown?.loan_receivable && showBreakdownWidget ? (
-              <div className="relative rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm">
+              <div className="relative rounded-xl border border-violet-100 bg-white p-5 shadow-sm">
                 <WidgetCloseGate>
                   <button
                     type="button"

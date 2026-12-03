@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from "axios";
 import { getApiBaseUrl } from "@/lib/api";
@@ -86,27 +87,27 @@ function typeStyles(type: CollectibleAccount["type"]) {
     case "loan":
       return {
         chip: "bg-cyan-100 text-cyan-900 border-cyan-200",
-        gradient: "from-cyan-500 to-blue-600",
+        gradient: "bg-cyan-500",
       };
     case "finance":
       return {
         chip: "bg-emerald-100 text-emerald-900 border-emerald-200",
-        gradient: "from-emerald-500 to-teal-600",
+        gradient: "bg-emerald-500",
       };
     case "microfinance":
       return {
         chip: "bg-blue-100 text-blue-900 border-blue-200",
-        gradient: "from-blue-500 to-indigo-600",
+        gradient: "bg-blue-500",
       };
     case "mortgage":
       return {
         chip: "bg-violet-100 text-violet-900 border-violet-200",
-        gradient: "from-violet-500 to-purple-600",
+        gradient: "bg-violet-500",
       };
     default:
       return {
         chip: "bg-slate-100 text-slate-800 border-slate-200",
-        gradient: "from-slate-500 to-slate-700",
+        gradient: "bg-slate-500",
       };
   }
 }
@@ -580,29 +581,23 @@ export default function OfficeCollectionsPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-cyan-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/50 to-cyan-50 p-4 sm:p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <div className="absolute -top-20 left-0 h-80 w-80 rounded-full bg-indigo-300/40 blur-3xl" />
-        <div className="absolute top-10 right-0 h-96 w-96 rounded-full bg-cyan-300/30 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-violet-300/25 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
+        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white p-3 shadow-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
+                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-cyan-700">
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
+                <h1 className="max-w-[220px] truncate text-base font-bold text-slate-900 sm:max-w-none sm:text-xl">
                   <CompanyNameText />
                 </h1>
               </div>
@@ -635,7 +630,7 @@ export default function OfficeCollectionsPage() {
                 </span>
               </button>
 
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
+              <div className="hidden items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left sm:flex">
                 <div className="leading-tight">
                   <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
                   <p className="truncate text-[11px] text-slate-500">{roleName}</p>
@@ -645,7 +640,7 @@ export default function OfficeCollectionsPage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
+                className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
               >
                 Logout
               </button>
@@ -666,18 +661,18 @@ export default function OfficeCollectionsPage() {
         ) : null}
 
         {showHeaderWidget ? (
-        <div className="overflow-hidden rounded-3xl border border-white/70 bg-white/85 shadow-xl backdrop-blur-xl relative">
+        <div className="overflow-hidden rounded-xl border border-white/70 bg-white shadow-md relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}header`)}
-              className="absolute right-3 top-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white/85 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/70 bg-white text-xs font-bold text-slate-700 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
               aria-label="Hide header widget"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-cyan-600 px-6 py-6 sm:px-8">
+          <div className="bg-indigo-600 px-6 py-6 sm:px-8">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-4">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 ring-1 ring-white/30">
@@ -718,7 +713,7 @@ export default function OfficeCollectionsPage() {
         {visibleSummaryCards.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {visibleSummaryCards.map((item) => (
-              <div key={item.label} className="rounded-2xl border border-white/80 bg-white/90 p-3 shadow-sm relative">
+              <div key={item.label} className="rounded-2xl border border-white/80 bg-white p-3 shadow-sm relative">
                 <WidgetCloseGate>
                   <button
                     type="button"
@@ -737,7 +732,7 @@ export default function OfficeCollectionsPage() {
         ) : null}
 
         {showFiltersWidget ? (
-        <div className="rounded-3xl border border-white/80 bg-white/90 shadow-lg overflow-hidden relative">
+        <div className="rounded-xl border border-white/80 bg-white shadow-lg overflow-hidden relative">
           <WidgetCloseGate>
             <button
               type="button"
@@ -850,7 +845,7 @@ export default function OfficeCollectionsPage() {
                     }}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                       active
-                        ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md"
+                        ? "bg-indigo-600 text-white shadow-md"
                         : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
@@ -879,7 +874,7 @@ export default function OfficeCollectionsPage() {
             {loading ? (
               <div className="space-y-2">
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                  <div key={i} className="h-12 animate-pulse rounded-lg bg-gradient-to-r from-slate-100 via-indigo-50 to-slate-100" />
+                  <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100" />
                 ))}
               </div>
             ) : filteredAccounts.length === 0 ? (
@@ -1046,7 +1041,7 @@ export default function OfficeCollectionsPage() {
                                   onClick={() => openCollectModal(account)}
                                     className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold shadow-sm ${
                                       canCollect
-                                        ? `bg-gradient-to-r ${styles.gradient} text-white hover:opacity-95`
+                                        ? `${styles.gradient} text-white hover:opacity-95`
                                         : "bg-slate-200 text-slate-500 cursor-not-allowed"
                                     }`}
                                 >
@@ -1138,9 +1133,9 @@ export default function OfficeCollectionsPage() {
       />
 
       {collectOpen && selected ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/55 backdrop-blur-md">
-          <div className="w-full max-w-lg max-h-[94vh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
-            <div className={`bg-gradient-to-r ${typeStyles(selected.type).gradient} px-5 py-4 rounded-t-3xl`}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/55">
+          <div className="w-full max-w-lg max-h-[94vh] overflow-y-auto rounded-xl bg-white shadow-2xl">
+            <div className={`${typeStyles(selected.type).gradient} px-5 py-4 rounded-t-3xl`}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-white/80">Collect payment</p>
@@ -1266,7 +1261,7 @@ export default function OfficeCollectionsPage() {
                 type="button"
                 onClick={submitCollection}
                 disabled={collecting}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
               >
                 <HandCoins className="h-4 w-4" />
                 {collecting ? "Processing…" : "Post collection"}

@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
@@ -471,8 +472,8 @@ export default function BranchDashboardPage() {
         key: 'microfinance',
         title: 'Micro Finance Related Reports',
         icon: '🏦',
-        gradient: 'from-cyan-500 to-blue-500',
-        bg: 'from-cyan-50 to-blue-50',
+        gradient: 'bg-cyan-500',
+        bg: 'bg-cyan-50',
         reports: [
           {
             title: 'Collection Report',
@@ -560,8 +561,8 @@ export default function BranchDashboardPage() {
         key: 'mortgage',
         title: 'Mortgage Management Related Reports',
         icon: '🏠',
-        gradient: 'from-indigo-500 to-violet-500',
-        bg: 'from-indigo-50 to-violet-50',
+        gradient: 'bg-indigo-500',
+        bg: 'bg-indigo-50',
         reports: [
           {
             title: 'Mortgage Collection Report',
@@ -589,8 +590,8 @@ export default function BranchDashboardPage() {
         key: 'savings',
         title: 'Savings and Deposit Related Reports',
         icon: '💸',
-        gradient: 'from-amber-500 to-orange-500',
-        bg: 'from-amber-50 to-orange-50',
+        gradient: 'bg-amber-500',
+        bg: 'bg-amber-50',
         reports: [
           {
             title: 'Savings Ledger Report',
@@ -618,8 +619,8 @@ export default function BranchDashboardPage() {
         key: 'finance',
         title: 'Finance Management Related Reports',
         icon: '💰',
-        gradient: 'from-emerald-500 to-teal-500',
-        bg: 'from-emerald-50 to-teal-50',
+        gradient: 'bg-emerald-500',
+        bg: 'bg-emerald-50',
         reports: [
           {
             title: 'Finance Collection Report',
@@ -696,21 +697,15 @@ export default function BranchDashboardPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-teal-50 via-green-50 to-cyan-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-teal-50 via-green-50 to-cyan-50 relative overflow-hidden">
-      <div className="absolute inset-0 opacity-30">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-teal-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-green-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
+      
 
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
+      <nav className="relative z-10 bg-white shadow-lg border-b border-white/20">
         <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
@@ -751,7 +746,7 @@ export default function BranchDashboardPage() {
             <div className="flex items-start justify-between gap-4 flex-wrap">
               <div>
                 <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gradient-to-r from-teal-500 to-green-500 rounded-xl flex items-center justify-center text-white text-xl">
+                  <div className="w-10 h-10 bg-teal-500 rounded-xl flex items-center justify-center text-white text-xl">
                     🏢
                   </div>
                   {branch?.name || `Branch #${branchId || '-'}`}
@@ -767,18 +762,18 @@ export default function BranchDashboardPage() {
         )}
 
         {loading ? (
-          <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-8 flex items-center justify-center">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600"></div>
+          <div className="bg-white rounded-2xl shadow-lg border border-white/20 p-8 flex items-center justify-center">
+            <InlineSkeleton />
           </div>
         ) : !branch ? (
-          <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-8">
+          <div className="bg-white rounded-2xl shadow-lg border border-white/20 p-8">
             <p className="text-gray-700 font-semibold">Branch not found or you don’t have access.</p>
           </div>
         ) : (
           <>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
               {!hiddenWidgetKeys.includes(`${widgetPrefix}branch_details`) && (
-                <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-6 relative">
+                <div className="bg-white rounded-2xl shadow-lg border border-white/20 p-6 relative">
                   <WidgetCloseGate>
                     <button
                       type="button"
@@ -813,7 +808,7 @@ export default function BranchDashboardPage() {
               )}
 
               {!hiddenWidgetKeys.includes(`${widgetPrefix}manager`) && (
-                <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-6 relative">
+                <div className="bg-white rounded-2xl shadow-lg border border-white/20 p-6 relative">
                   <WidgetCloseGate>
                     <button
                       type="button"
@@ -838,7 +833,7 @@ export default function BranchDashboardPage() {
               )}
 
               {!hiddenWidgetKeys.includes(`${widgetPrefix}actions`) && (
-                <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-6 relative">
+                <div className="bg-white rounded-2xl shadow-lg border border-white/20 p-6 relative">
                   <WidgetCloseGate>
                     <button
                       type="button"
@@ -858,7 +853,7 @@ export default function BranchDashboardPage() {
                           <button
                             type="button"
                             onClick={() => hideWidget(`${widgetPrefix}actions_btn_add_bank`)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white/95 text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
                             aria-label="Hide add branch bank accounts button"
                             title="Hide widget"
                           >
@@ -868,7 +863,7 @@ export default function BranchDashboardPage() {
                         <button
                           type="button"
                           onClick={openBankAccountsModal}
-                          className="w-full px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-cyan-600 text-white text-sm font-semibold shadow-sm hover:from-teal-700 hover:to-cyan-700"
+                          className="w-full px-4 py-2 rounded-xl bg-teal-600 text-white text-sm font-semibold shadow-sm hover:bg-teal-700"
                         >
                           Add Branch Bank Accounts
                         </button>
@@ -880,7 +875,7 @@ export default function BranchDashboardPage() {
                           <button
                             type="button"
                             onClick={() => hideWidget(`${widgetPrefix}actions_btn_create_cash`)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white/95 text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
                             aria-label="Hide create branch cash account button"
                             title="Hide widget"
                           >
@@ -891,7 +886,7 @@ export default function BranchDashboardPage() {
                           type="button"
                           onClick={openCashAccountModal}
                           disabled={!!cashAccount}
-                          className="w-full px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 text-white text-sm font-semibold shadow-sm hover:from-amber-700 hover:to-orange-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                          className="w-full px-4 py-2 rounded-xl bg-amber-600 text-white text-sm font-semibold shadow-sm hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           {cashAccount ? 'Cash Account Created' : 'Create Branch Cash Account'}
                         </button>
@@ -903,7 +898,7 @@ export default function BranchDashboardPage() {
                           <button
                             type="button"
                             onClick={() => hideWidget(`${widgetPrefix}actions_btn_performance_report`)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white/95 text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
                             aria-label="Hide branch performance report button"
                             title="Hide widget"
                           >
@@ -913,7 +908,7 @@ export default function BranchDashboardPage() {
                         <button
                           type="button"
                           onClick={() => router.push(withBranch('/dashboard/reports/branch-performance'))}
-                          className="w-full px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 text-white text-sm font-semibold shadow-sm hover:from-rose-700 hover:to-red-700"
+                          className="w-full px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold shadow-sm hover:bg-rose-700"
                         >
                           Branch Performance Report
                         </button>
@@ -925,7 +920,7 @@ export default function BranchDashboardPage() {
                           <button
                             type="button"
                             onClick={() => hideWidget(`${widgetPrefix}actions_btn_collection_report`)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white/95 text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
                             aria-label="Hide branch collection report button"
                             title="Hide widget"
                           >
@@ -935,7 +930,7 @@ export default function BranchDashboardPage() {
                         <button
                           type="button"
                           onClick={() => router.push(withBranch('/dashboard/reports/branch-collection'))}
-                          className="w-full px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 text-white text-sm font-semibold shadow-sm hover:from-orange-700 hover:to-amber-700"
+                          className="w-full px-4 py-2 rounded-xl bg-orange-600 text-white text-sm font-semibold shadow-sm hover:bg-orange-700"
                         >
                           Branch Collection Report
                         </button>
@@ -947,7 +942,7 @@ export default function BranchDashboardPage() {
                           <button
                             type="button"
                             onClick={() => hideWidget(`${widgetPrefix}actions_btn_repayment_report`)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white/95 text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full border border-white/70 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm z-10"
                             aria-label="Hide branch repayment report button"
                             title="Hide widget"
                           >
@@ -957,7 +952,7 @@ export default function BranchDashboardPage() {
                         <button
                           type="button"
                           onClick={() => router.push(withBranch('/dashboard/reports/branch-repayment'))}
-                          className="w-full px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 text-white text-sm font-semibold shadow-sm hover:from-violet-700 hover:to-purple-700"
+                          className="w-full px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold shadow-sm hover:bg-violet-700"
                         >
                           Branch Repayment Report
                         </button>
@@ -1014,7 +1009,7 @@ export default function BranchDashboardPage() {
                       </div>
                     )}
                     {!showAnyActionButton && (
-                      <p className="rounded-xl border border-dashed border-gray-300 bg-white/70 px-4 py-3 text-sm text-gray-600">
+                      <p className="rounded-xl border border-dashed border-gray-300 bg-white px-4 py-3 text-sm text-gray-600">
                         Action buttons are hidden. Use `Restore Hidden Widgets` in the main dashboard to bring them back.
                       </p>
                     )}
@@ -1026,13 +1021,13 @@ export default function BranchDashboardPage() {
             {hiddenWidgetKeys.includes(`${widgetPrefix}branch_details`) &&
             hiddenWidgetKeys.includes(`${widgetPrefix}manager`) &&
             hiddenWidgetKeys.includes(`${widgetPrefix}actions`) ? (
-              <div className="mb-8 rounded-2xl border border-dashed border-gray-300 bg-white/60 px-5 py-4 text-sm text-gray-600">
+              <div className="mb-8 rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-4 text-sm text-gray-600">
                 Overview widgets are hidden. Use `Restore Hidden Widgets` in the main dashboard to bring them back.
               </div>
             ) : null}
 
             {!hiddenWidgetKeys.includes(`${widgetPrefix}bank_accounts`) && (
-              <div className="mb-8 bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-6 relative">
+              <div className="mb-8 bg-white rounded-2xl shadow-lg border border-white/20 p-6 relative">
                 <WidgetCloseGate>
                   <button
                     type="button"
@@ -1072,7 +1067,7 @@ export default function BranchDashboardPage() {
 
                 {accountsLoading ? (
                   <div className="flex items-center justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600"></div>
+                    <InlineSkeleton />
                   </div>
                 ) : bankAccounts.length === 0 ? (
                   <p className="text-sm text-gray-600">No bank accounts created for this branch yet.</p>
@@ -1202,7 +1197,7 @@ export default function BranchDashboardPage() {
             )}
 
             {!hiddenWidgetKeys.includes(`${widgetPrefix}cash_account`) && (
-              <div className="mb-8 bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-6 relative">
+              <div className="mb-8 bg-white rounded-2xl shadow-lg border border-white/20 p-6 relative">
                 <WidgetCloseGate>
                   <button
                     type="button"
@@ -1363,7 +1358,7 @@ export default function BranchDashboardPage() {
             )}
 
             {hiddenWidgetKeys.includes(`${widgetPrefix}bank_accounts`) && hiddenWidgetKeys.includes(`${widgetPrefix}cash_account`) ? (
-              <div className="mb-8 rounded-2xl border border-dashed border-gray-300 bg-white/60 px-5 py-4 text-sm text-gray-600">
+              <div className="mb-8 rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-4 text-sm text-gray-600">
                 Account widgets are hidden. Use `Restore Hidden Widgets` in the main dashboard to bring them back.
               </div>
             ) : null}
@@ -1394,9 +1389,9 @@ export default function BranchDashboardPage() {
               {visibleCategories.map((category) => (
                 <div
                   key={category.key}
-                  className="group relative bg-white/80 backdrop-blur-sm rounded-3xl shadow-[0_20px_40px_-30px_rgba(8,47,73,0.85)] border border-white/50 overflow-hidden"
+                  className="group relative bg-white rounded-xl shadow-md border border-white/50 overflow-hidden"
                 >
-                  <div className={`absolute inset-0 bg-gradient-to-br ${category.bg} opacity-40`}></div>
+                  <div className={`absolute inset-0 r ${category.bg} opacity-40`}></div>
 
                   <WidgetCloseGate>
                     <button
@@ -1414,7 +1409,7 @@ export default function BranchDashboardPage() {
                     <div className="flex items-start justify-between mb-5">
                       <div className="flex items-center gap-3">
                         <div
-                          className={`h-12 w-12 rounded-xl bg-gradient-to-r ${category.gradient} flex items-center justify-center text-2xl shadow-lg`}
+                          className={`h-12 w-12 rounded-xl ${category.gradient} flex items-center justify-center text-2xl shadow-lg`}
                         >
                           {category.icon}
                         </div>
@@ -1429,7 +1424,7 @@ export default function BranchDashboardPage() {
                       {category.reports.map((report) => (
                         <div
                           key={`${category.key}-${report.title}`}
-                          className="rounded-xl border border-white/70 bg-white/75 p-3 flex items-start justify-between gap-3"
+                          className="rounded-xl border border-white/70 bg-white p-3 flex items-start justify-between gap-3"
                         >
                           <div>
                             <p className="text-sm font-semibold text-slate-900">{report.title}</p>
@@ -1458,7 +1453,7 @@ export default function BranchDashboardPage() {
             </div>
 
             {visibleCategories.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-gray-300 bg-white/60 px-5 py-4 text-sm text-gray-600">
+              <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-4 text-sm text-gray-600">
                 Report widgets are hidden. Use `Restore Hidden Widgets` in the main dashboard to bring them back.
               </div>
             )}
@@ -1468,7 +1463,7 @@ export default function BranchDashboardPage() {
 
       {bankAccountModalOpen && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => !bankAccountSaving && setBankAccountModalOpen(false)} />
+          <div className="absolute inset-0 bg-black/40" onClick={() => !bankAccountSaving && setBankAccountModalOpen(false)} />
           <div className="relative w-full max-w-5xl rounded-2xl border border-teal-100 bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-teal-100 px-6 py-4">
               <div>
@@ -1588,7 +1583,7 @@ export default function BranchDashboardPage() {
               <button
                 onClick={submitMultipleBankAccounts}
                 disabled={bankAccountSaving}
-                className="rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 px-4 py-2 text-sm font-semibold text-white hover:from-teal-600 hover:to-cyan-600 disabled:opacity-60"
+                className="rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-600 disabled:opacity-60"
               >
                 {bankAccountSaving ? 'Saving...' : 'Create Accounts'}
               </button>
@@ -1599,8 +1594,8 @@ export default function BranchDashboardPage() {
 
       {bankAccountNotice.open && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" onClick={() => setBankAccountNotice({ open: false, title: '', message: '' })} />
-          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-xl">
+          <div className="absolute inset-0 bg-black/35" onClick={() => setBankAccountNotice({ open: false, title: '', message: '' })} />
+          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">
             <h3 className="text-lg font-bold text-slate-900">{bankAccountNotice.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{bankAccountNotice.message}</p>
             <div className="mt-5 flex justify-end">
@@ -1617,7 +1612,7 @@ export default function BranchDashboardPage() {
 
       {cashAccountModalOpen && (
         <div className="fixed inset-0 z-[91] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => !cashAccountSaving && setCashAccountModalOpen(false)} />
+          <div className="absolute inset-0 bg-black/40" onClick={() => !cashAccountSaving && setCashAccountModalOpen(false)} />
           <div className="relative w-full max-w-xl rounded-2xl border border-amber-100 bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-amber-100 px-6 py-4">
               <div>
@@ -1678,7 +1673,7 @@ export default function BranchDashboardPage() {
               <button
                 onClick={submitCashAccount}
                 disabled={cashAccountSaving}
-                className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-sm font-semibold text-white hover:from-amber-600 hover:to-orange-600 disabled:opacity-60"
+                className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
               >
                 {cashAccountSaving ? 'Saving...' : 'Create Cash Account'}
               </button>

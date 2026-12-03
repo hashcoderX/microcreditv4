@@ -1,5 +1,8 @@
 'use client';
 
+
+import HrmPageHeader, { hrmPrimaryButton, hrmSecondaryButton } from '@/app/components/hrm/HrmPageHeader';
+import { Briefcase, CalendarClock, Download, Eye, FileSignature, FileText, GraduationCap, Pencil, Trash2, UserCheck, UserPlus } from 'lucide-react';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -891,146 +894,48 @@ export default function Candidates() {
     showActionsColumn;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 relative overflow-hidden">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-20">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-teal-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
+      
 
-      {/* Modern Navigation */}
-      {!hiddenWidgetKeys.includes(`${widgetPrefix}top_nav`) && (
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <WidgetCloseGate>
-          <button
-            type="button"
-            onClick={() => hideWidget(`${widgetPrefix}top_nav`)}
-            className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-            aria-label="Hide candidates top navigation widget"
-            title="Hide widget"
-          >
-            ×
-          </button>
-        </WidgetCloseGate>
-        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center h-auto sm:h-16 py-3 gap-3">
-            <div className="flex items-center justify-between sm:justify-start gap-3">
-              <button
-                onClick={() => router.push('/dashboard/hrm')}
-                className="flex items-center space-x-2 text-gray-700 hover:text-blue-600 transition-colors duration-300"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                <span className="font-medium text-sm sm:text-base">Back to HRM</span>
+      <HrmPageHeader
+        title="Candidates"
+        subtitle="Applicants, interviews and conversion to employees"
+        actions={
+          <>
+            {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_refresh`) && (
+              <button type="button" onClick={() => fetchCandidates()} className={hrmSecondaryButton}>
+                Refresh
               </button>
-            </div>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4">
-              <div className="hidden md:flex items-center space-x-2 text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>Candidate System Active</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white text-sm font-bold">
-                  🎯
-                </div>
-                <span className="font-medium text-gray-900">Candidate Management</span>
-              </div>
-              <button
-                onClick={() => {
-                  localStorage.removeItem('token');
-                  router.push('/');
-                }}
-                className="bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white px-6 py-2 rounded-full text-sm font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
-              >
-                Logout
+            )}
+            {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_add_candidate`) && (
+              <button type="button" onClick={() => { resetForm(); resetEditForm(); setShowForm(true); }} className={hrmPrimaryButton}>
+                Add candidate
               </button>
-            </div>
-          </div>
-        </div>
-      </nav>
-      )}
+            )}
+          </>
+        }
+      />
 
-      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <main className="w-full py-6 px-4 sm:px-6 lg:px-8">
         {widgetNotice && (
-          <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 px-4 py-3">
+          <div className="mb-6 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 px-4 py-3">
             {widgetNotice}
           </div>
         )}
         {apiError && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3">
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 text-red-700 px-4 py-3">
             {apiError}
           </div>
-        )}
-        {/* Hero Section */}
-        {!hiddenWidgetKeys.includes(`${widgetPrefix}hero`) && (
-        <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6 relative">
-          <WidgetCloseGate>
-            <button
-              type="button"
-              onClick={() => hideWidget(`${widgetPrefix}hero`)}
-              className="absolute -top-2 right-0 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
-              aria-label="Hide candidates hero widget"
-              title="Hide widget"
-            >
-              ×
-            </button>
-          </WidgetCloseGate>
-          <div>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900">Candidates</h1>
-            <p className="text-sm sm:text-base md:text-lg text-gray-600">Manage applicants, interviews and conversions</p>
-          </div>
-          <div className="flex items-center gap-3">
-            {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_add_candidate`) && (
-              <div className="relative">
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => hideWidget(`${widgetPrefix}btn_add_candidate`)}
-                    className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                    aria-label="Hide add candidate button widget"
-                    title="Hide widget"
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-                <button
-                  onClick={() => { resetForm(); resetEditForm(); setShowForm(true); }}
-                  className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700"
-                >
-                  Add Candidate
-                </button>
-              </div>
-            )}
-            {!hiddenWidgetKeys.includes(`${widgetPrefix}btn_refresh`) && (
-              <div className="relative">
-                <WidgetCloseGate>
-                  <button
-                    type="button"
-                    onClick={() => hideWidget(`${widgetPrefix}btn_refresh`)}
-                    className="absolute -top-2 -right-2 h-6 w-6 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300"
-                    aria-label="Hide refresh button widget"
-                    title="Hide widget"
-                  >
-                    ×
-                  </button>
-                </WidgetCloseGate>
-                <button onClick={() => fetchCandidates()} className="px-4 py-2 rounded-lg border">Refresh</button>
-              </div>
-            )}
-          </div>
-        </div>
         )}
 
         {/* Candidates Table */}
         {!hiddenWidgetKeys.includes(`${widgetPrefix}candidates_table`) && (
-        <div className="bg-white/80 backdrop-blur rounded-xl shadow-sm border relative">
+        <div className="bg-white rounded-lg shadow-sm border relative">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => hideWidget(`${widgetPrefix}candidates_table`)}
-              className="absolute top-3 right-3 z-20 h-8 w-8 rounded-full border border-gray-200 bg-white text-gray-500 hover:text-rose-600 hover:border-rose-300 shadow-sm"
+              className="absolute top-3 right-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide candidates table widget"
               title="Hide widget"
             >
@@ -1120,7 +1025,7 @@ export default function Candidates() {
                         aria-expanded={openMenuFor === candidate.id}
                         aria-controls={`row-menu-${candidate.id}`}
                         onClick={() => setOpenMenuFor(openMenuFor === candidate.id ? null : candidate.id)}
-                        className="p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-cyan-600"
                         title="More actions"
                       >
                         <svg className="w-5 h-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -1132,44 +1037,44 @@ export default function Candidates() {
                           id={`row-menu-${candidate.id}`}
                           role="menu"
                           tabIndex={-1}
-                          className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-xl shadow-lg py-1 z-20"
+                          className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-sm py-1 z-20"
                         >
                           <button role="menuitem" onClick={() => { openProfile(candidate); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                            <span className="w-4 h-4">👁️</span><span>View</span>
+                            <Eye className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>View</span>
                           </button>
                           <button role="menuitem" onClick={() => { handleEdit(candidate); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                            <span className="w-4 h-4">✏️</span><span>Edit</span>
+                            <Pencil className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Edit</span>
                           </button>
                           <button role="menuitem" onClick={() => { openScheduleInterview(candidate); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                            <span className="w-4 h-4">🗓️</span><span>Interview</span>
+                            <CalendarClock className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Interview</span>
                           </button>
                           <button role="menuitem" onClick={() => { openDocs(candidate); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                            <span className="w-4 h-4">📄</span><span>Documents</span>
+                            <FileText className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Documents</span>
                           </button>
                           <button role="menuitem" onClick={() => { openEducations(candidate); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                            <span className="w-4 h-4">🎓</span><span>Education</span>
+                            <GraduationCap className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Education</span>
                           </button>
                           <button role="menuitem" onClick={() => { openExperiences(candidate); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                            <span className="w-4 h-4">💼</span><span>Career</span>
+                            <Briefcase className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Career</span>
                           </button>
                           {candidate.cv_path && (
                             <button role="menuitem" onClick={() => { downloadCv(candidate); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">⬇️</span><span>Download CV</span>
+                              <Download className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Download CV</span>
                             </button>
                           )}
                           {candidate.status === 'selected' && (
                             <button role="menuitem" onClick={() => { handleGenerateAppointmentLetter(candidate); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">📝</span><span>Generate Letter</span>
+                              <FileSignature className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Generate Letter</span>
                             </button>
                           )}
                           {candidate.appointment_letter_path && (
                             <button role="menuitem" onClick={() => { downloadAppointmentLetter(candidate); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">⬇️</span><span>Download Letter</span>
+                              <Download className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Download Letter</span>
                             </button>
                           )}
                           {(candidate.status === 'selected' || candidate.status === 'hired') && (
                             <button role="menuitem" onClick={() => { setConvertingCandidate(candidate); setShowConvertForm(true); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-gray-700 hover:bg-gray-50">
-                              <span className="w-4 h-4">👔</span><span>Convert to Employee</span>
+                              <UserCheck className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Convert to Employee</span>
                             </button>
                           )}
                           <div className="my-1 h-px bg-gray-200" />
@@ -1190,7 +1095,7 @@ export default function Candidates() {
                           </div>
                           <div className="my-1 h-px bg-gray-200" />
                           <button role="menuitem" onClick={() => { handleDelete(candidate.id); setOpenMenuFor(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-red-600 hover:bg-red-50">
-                            <span className="w-4 h-4">🗑️</span><span>Delete</span>
+                            <Trash2 className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span>Delete</span>
                           </button>
                         </div>
                       )}
@@ -1211,13 +1116,13 @@ export default function Candidates() {
       {/* Notification Modal */}
       {showNotice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowNotice(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowNotice(false)} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-md p-6">
             <div className="flex items-start gap-3">
               <div className={
-                noticeType === 'success' ? 'w-10 h-10 rounded-xl bg-green-100 text-green-700 flex items-center justify-center' :
-                noticeType === 'error' ? 'w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center' :
-                'w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center'
+                noticeType === 'success' ? 'w-10 h-10 rounded-lg bg-green-100 text-green-700 flex items-center justify-center' :
+                noticeType === 'error' ? 'w-10 h-10 rounded-lg bg-red-100 text-red-700 flex items-center justify-center' :
+                'w-10 h-10 rounded-lg bg-blue-100 text-cyan-700 flex items-center justify-center'
               }>
                 {noticeType === 'success' ? '✓' : noticeType === 'error' ? '!' : 'i'}
               </div>
@@ -1236,19 +1141,19 @@ export default function Candidates() {
 
       {/* Add/Edit Candidate Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="bg-gradient-to-r from-blue-500 to-cyan-500 p-6">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-slate-200 bg-white px-6 py-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-3">
-                  <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">
-                    🎯
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                    <UserPlus className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <h3 className="text-xl font-bold text-white">
+                    <h3 className="text-base font-semibold text-slate-900">
                       {editingCandidate ? 'Edit Candidate' : 'Add New Candidate'}
                     </h3>
-                    <p className="text-white/80">
+                    <p className="text-sm text-slate-500">
                       {editingCandidate ? 'Update candidate information' : 'Create a new candidate record'}
                     </p>
                   </div>
@@ -1259,7 +1164,7 @@ export default function Candidates() {
                     resetForm();
                     resetEditForm();
                   }}
-                  className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center text-white hover:bg-white/30 transition-colors"
+                  className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-900 hover:bg-slate-200 transition-colors"
                 >
                   ✕
                 </button>
@@ -1276,7 +1181,7 @@ export default function Candidates() {
                       type="text"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                       required
                     />
                   </div>
@@ -1288,7 +1193,7 @@ export default function Candidates() {
                       type="text"
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                       required
                     />
                   </div>
@@ -1302,7 +1207,7 @@ export default function Candidates() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                     required
                   />
                 </div>
@@ -1315,7 +1220,7 @@ export default function Candidates() {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                     required
                   />
                 </div>
@@ -1328,7 +1233,7 @@ export default function Candidates() {
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     rows={3}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                   />
                 </div>
 
@@ -1340,7 +1245,7 @@ export default function Candidates() {
                     type="text"
                     value={positionApplied}
                     onChange={(e) => setPositionApplied(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                     required
                   />
                 </div>
@@ -1353,7 +1258,7 @@ export default function Candidates() {
                     type="file"
                     accept=".pdf,.doc,.docx"
                     onChange={(e) => setCvFile(e.target.files?.[0] || null)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                   />
                 </div>
 
@@ -1365,7 +1270,7 @@ export default function Candidates() {
                     type="file"
                     accept="image/*"
                     onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                   />
                 </div>
 
@@ -1378,7 +1283,7 @@ export default function Candidates() {
                     step="0.01"
                     value={expectedSalary}
                     onChange={(e) => setExpectedSalary(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                     placeholder="e.g., 50000.00"
                   />
                 </div>
@@ -1392,7 +1297,7 @@ export default function Candidates() {
                       <select
                         value={status}
                         onChange={(e) => setStatus(e.target.value as any)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black bg-white"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black bg-white"
                       >
                         <option value="applied">Applied</option>
                         <option value="shortlisted">Shortlisted</option>
@@ -1412,7 +1317,7 @@ export default function Candidates() {
                           type="date"
                           value={interviewDate}
                           onChange={(e) => setInterviewDate(e.target.value)}
-                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black"
                         />
                       </div>
                       <div>
@@ -1423,7 +1328,7 @@ export default function Candidates() {
                           type="time"
                           value={interviewTime}
                           onChange={(e) => setInterviewTime(e.target.value)}
-                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black"
                         />
                       </div>
                     </div>
@@ -1436,7 +1341,7 @@ export default function Candidates() {
                         value={interviewNotes}
                         onChange={(e) => setInterviewNotes(e.target.value)}
                         rows={3}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                       />
                     </div>
 
@@ -1449,7 +1354,7 @@ export default function Candidates() {
                           type="date"
                           value={joiningDate}
                           onChange={(e) => setJoiningDate(e.target.value)}
-                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black"
                         />
                       </div>
                       <div>
@@ -1461,7 +1366,7 @@ export default function Candidates() {
                           step="0.01"
                           value={offeredSalary}
                           onChange={(e) => setOfferedSalary(e.target.value)}
-                          className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                         />
                       </div>
                     </div>
@@ -1476,7 +1381,7 @@ export default function Candidates() {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     rows={3}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-black placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
                   />
                 </div>
 
@@ -1488,14 +1393,14 @@ export default function Candidates() {
                       resetForm();
                       resetEditForm();
                     }}
-                    className="px-6 py-3 text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-50 transition-all duration-200 font-medium"
+                    className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                    className="bg-cyan-700 hover:bg-cyan-800 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {loading ? (
                       <div className="flex items-center space-x-2">
@@ -1515,19 +1420,19 @@ export default function Candidates() {
 
       {/* Convert to Employee Modal */}
       {showConvertForm && convertingCandidate && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="bg-gradient-to-r from-green-500 to-emerald-500 p-6">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-slate-200 bg-white px-6 py-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-3">
-                  <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl">
-                    👔
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
+                    <UserCheck className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <h3 className="text-xl font-bold text-white">
+                    <h3 className="text-base font-semibold text-slate-900">
                       Convert to Employee
                     </h3>
-                    <p className="text-white/80">
+                    <p className="text-sm text-slate-500">
                       Transform candidate into employee
                     </p>
                   </div>
@@ -1537,7 +1442,7 @@ export default function Candidates() {
                     setShowConvertForm(false);
                     resetConvertForm();
                   }}
-                  className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center text-white hover:bg-white/30 transition-colors"
+                  className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-900 hover:bg-slate-200 transition-colors"
                 >
                   ✕
                 </button>
@@ -1552,7 +1457,7 @@ export default function Candidates() {
                   <select
                     value={convertDepartmentId}
                     onChange={(e) => setConvertDepartmentId(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 bg-white"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 bg-white"
                     required
                   >
                     <option value="">Select Department</option>
@@ -1571,7 +1476,7 @@ export default function Candidates() {
                   <select
                     value={convertDesignationId}
                     onChange={(e) => setConvertDesignationId(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 bg-white"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 bg-white"
                     required
                   >
                     <option value="">Select Designation</option>
@@ -1590,7 +1495,7 @@ export default function Candidates() {
                   <select
                     value={convertBranchId}
                     onChange={(e) => setConvertBranchId(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 bg-white"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 bg-white"
                     required
                   >
                     <option value="">Select Branch</option>
@@ -1611,7 +1516,7 @@ export default function Candidates() {
                     step="0.01"
                     value={convertBasicSalary}
                     onChange={(e) => setConvertBasicSalary(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     required
                   />
                 </div>
@@ -1627,7 +1532,7 @@ export default function Candidates() {
                     max="100"
                     value={convertCommission}
                     onChange={(e) => setConvertCommission(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
                     placeholder="e.g., 5.50 for 5.5%"
                   />
                 </div>
@@ -1639,7 +1544,7 @@ export default function Candidates() {
                   <select
                     value={convertCommissionBase}
                     onChange={(e) => setConvertCommissionBase(e.target.value as 'company_profit' | 'own_business' | '')}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 bg-white"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 bg-white"
                   >
                     <option value="">Select Commission Base</option>
                     <option value="company_profit">Company Profit</option>
@@ -1655,7 +1560,7 @@ export default function Candidates() {
                     type="date"
                     value={convertJoinDate}
                     onChange={(e) => setConvertJoinDate(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
                     required
                   />
                 </div>
@@ -1667,14 +1572,14 @@ export default function Candidates() {
                       setShowConvertForm(false);
                       resetConvertForm();
                     }}
-                    className="px-6 py-3 text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-50 transition-all duration-200 font-medium"
+                    className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                    className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {loading ? (
                       <div className="flex items-center space-x-2">
@@ -1695,8 +1600,8 @@ export default function Candidates() {
       {/* Full Profile Modal */}
       {showProfileModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowProfileModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl p-6">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowProfileModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-5xl p-6">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <h3 className="text-xl font-semibold text-gray-900 flex items-center gap-3">
@@ -1707,7 +1612,7 @@ export default function Candidates() {
                       className="w-10 h-10 rounded-full object-cover border border-gray-200"
                     />
                   ) : (
-                    <span className="inline-flex w-10 h-10 items-center justify-center rounded-full bg-gradient-to-r from-blue-500 to-cyan-500 text-white font-bold">
+                    <span className="inline-flex w-10 h-10 items-center justify-center rounded-full bg-cyan-700 text-white font-bold">
                       {profileCandidate?.first_name?.charAt(0)}{profileCandidate?.last_name?.charAt(0)}
                     </span>
                   )}
@@ -1732,13 +1637,13 @@ export default function Candidates() {
               <div className="space-y-6 max-h-[70vh] overflow-y-auto">
                 {/* Overview */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="border rounded-xl p-4">
+                  <div className="border rounded-lg p-4">
                     <div className="text-xs uppercase text-gray-500">Contact</div>
                     <div className="mt-2 text-sm text-gray-900">{profileCandidate.email}</div>
                     <div className="text-sm text-gray-700">{profileCandidate.phone}</div>
                     {profileCandidate.address && <div className="text-sm text-gray-700 mt-1">{profileCandidate.address}</div>}
                   </div>
-                  <div className="border rounded-xl p-4">
+                  <div className="border rounded-lg p-4">
                     <div className="text-xs uppercase text-gray-500">Interviews</div>
                     <div className="mt-2 text-sm text-gray-900">
                       {(profileCandidate.interviews?.length || 0) === 0 ? (
@@ -1756,7 +1661,7 @@ export default function Candidates() {
                       )}
                     </div>
                   </div>
-                  <div className="border rounded-xl p-4">
+                  <div className="border rounded-lg p-4">
                     <div className="text-xs uppercase text-gray-500">Offer</div>
                     <div className="mt-2 text-sm text-gray-900">Expected: {profileCandidate.expected_salary ?? '—'}</div>
                     <div className="text-sm text-gray-900">Offered: {profileCandidate.offered_salary ?? '—'}</div>
@@ -1765,8 +1670,8 @@ export default function Candidates() {
                 </div>
 
                 {/* Documents */}
-                <div className="border rounded-2xl">
-                  <div className="px-4 py-3 border-b bg-gradient-to-r from-gray-50 to-gray-100 flex items-center justify-between">
+                <div className="border rounded-lg">
+                  <div className="px-4 py-3 border-b bg-gray-50 flex items-center justify-between">
                     <div className="text-sm font-semibold text-gray-900">Documents ({profileCandidate.documents?.length || 0})</div>
                   </div>
                   <div className="p-4 overflow-auto max-h-64">
@@ -1798,8 +1703,8 @@ export default function Candidates() {
                 </div>
 
                 {/* Education */}
-                <div className="border rounded-2xl">
-                  <div className="px-4 py-3 border-b bg-gradient-to-r from-gray-50 to-gray-100 flex items-center justify-between">
+                <div className="border rounded-lg">
+                  <div className="px-4 py-3 border-b bg-gray-50 flex items-center justify-between">
                     <div className="text-sm font-semibold text-gray-900">Education ({profileCandidate.educations?.length || 0})</div>
                   </div>
                   <div className="p-4 overflow-auto max-h-64">
@@ -1829,8 +1734,8 @@ export default function Candidates() {
                 </div>
 
                 {/* Career */}
-                <div className="border rounded-2xl">
-                  <div className="px-4 py-3 border-b bg-gradient-to-r from-gray-50 to-gray-100 flex items-center justify-between">
+                <div className="border rounded-lg">
+                  <div className="px-4 py-3 border-b bg-gray-50 flex items-center justify-between">
                     <div className="text-sm font-semibold text-gray-900">Career History ({profileCandidate.experiences?.length || 0})</div>
                   </div>
                   <div className="p-4 overflow-auto max-h-64">
@@ -1860,14 +1765,14 @@ export default function Candidates() {
                 </div>
 
                 {/* Interviews list */}
-                <div className="border rounded-2xl">
-                  <div className="px-4 py-3 border-b bg-gradient-to-r from-gray-50 to-gray-100 flex items-center justify-between">
+                <div className="border rounded-lg">
+                  <div className="px-4 py-3 border-b bg-gray-50 flex items-center justify-between">
                     <div className="text-sm font-semibold text-gray-900">Interviews ({profileCandidate.interviews?.length || 0})</div>
                   </div>
 
                   {/* Scheduled Interviews (global) */}
-                  <div className="border rounded-2xl mt-6">
-                    <div className="px-4 py-3 border-b bg-gradient-to-r from-gray-50 to-gray-100 flex items-center justify-between">
+                  <div className="border rounded-lg mt-6">
+                    <div className="px-4 py-3 border-b bg-gray-50 flex items-center justify-between">
                       <div className="text-sm font-semibold text-gray-900">Scheduled Interviews ({upcomingInterviews.length})</div>
                       <button className="text-indigo-600 text-sm" onClick={() => fetchUpcomingInterviews()}>Refresh</button>
                     </div>
@@ -2008,8 +1913,8 @@ export default function Candidates() {
       {/* Schedule Interview Modal */}
       {showInterviewModal && activeCandidate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowInterviewModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowInterviewModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-lg p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Schedule Interview - {activeCandidate.first_name} {activeCandidate.last_name}</h3>
               <button onClick={() => setShowInterviewModal(false)} className="text-gray-500 hover:text-gray-700">✕</button>
@@ -2062,8 +1967,8 @@ export default function Candidates() {
       {/* Documents Modal */}
       {showDocsModal && activeCandidate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowDocsModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl p-6">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowDocsModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-sm w-full max-w-2xl p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Documents - {activeCandidate.first_name} {activeCandidate.last_name}</h3>
               <button onClick={() => setShowDocsModal(false)} className="text-gray-500 hover:text-gray-700">✕</button>
@@ -2080,7 +1985,7 @@ export default function Candidates() {
               <button type="submit" className="bg-teal-600 text-white rounded-lg px-4 py-2 hover:bg-teal-700">Upload</button>
               <input placeholder="Notes (optional)" value={docNotes} onChange={(e)=>setDocNotes(e.target.value)} className="border rounded-lg p-2 md:col-span-4" />
             </form>
-            <div className="max-h-72 overflow-auto border rounded-xl">
+            <div className="max-h-72 overflow-auto border rounded-lg">
               <table className="min-w-full">
                 <thead className="bg-gray-50">
                   <tr>
@@ -2110,8 +2015,8 @@ export default function Candidates() {
       {/* Education Modal */}
       {showEduModal && activeCandidate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowEduModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-3xl p-6">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowEduModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-sm w-full max-w-3xl p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Education - {activeCandidate.first_name} {activeCandidate.last_name}</h3>
               <button onClick={() => setShowEduModal(false)} className="text-gray-500 hover:text-gray-700">✕</button>
@@ -2126,7 +2031,7 @@ export default function Candidates() {
               <input value={eduDescription} onChange={(e)=>setEduDescription(e.target.value)} placeholder="Description" className="border rounded-lg p-2 md:col-span-6 text-gray-900" />
               <button type="submit" className="bg-sky-600 text-white rounded-lg px-4 py-2 hover:bg-sky-700 md:col-span-1">Add</button>
             </form>
-            <div className="max-h-72 overflow-auto border rounded-xl">
+            <div className="max-h-72 overflow-auto border rounded-lg">
               <table className="min-w-full">
                 <thead className="bg-gray-50">
                   <tr>
@@ -2157,8 +2062,8 @@ export default function Candidates() {
       {/* Experience Modal */}
       {showExpModal && activeCandidate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowExpModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-3xl p-6">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowExpModal(false)} />
+          <div className="relative bg-white rounded-lg shadow-sm w-full max-w-3xl p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Career History - {activeCandidate.first_name} {activeCandidate.last_name}</h3>
               <button onClick={() => setShowExpModal(false)} className="text-gray-500 hover:text-gray-700">✕</button>
@@ -2175,7 +2080,7 @@ export default function Candidates() {
               <input value={expAch} onChange={(e)=>setExpAch(e.target.value)} placeholder="Achievements" className="border rounded-lg p-2 md:col-span-3 text-gray-900" />
               <button type="submit" className="bg-fuchsia-600 text-white rounded-lg px-4 py-2 hover:bg-fuchsia-700 md:col-span-1">Add</button>
             </form>
-            <div className="max-h-72 overflow-auto border rounded-xl">
+            <div className="max-h-72 overflow-auto border rounded-lg">
               <table className="min-w-full">
                 <thead className="bg-gray-50">
                   <tr>

@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -258,9 +259,9 @@ export default function Branches() {
     };
   }, [companies]);
   const statCards = [
-    { key: 'total_branches', label: 'Total branches', value: stats.total, sub: 'Active locations', icon: Building2, accent: 'from-teal-500 to-emerald-600' },
-    { key: 'with_manager', label: 'With manager', value: stats.withManager, sub: 'Assigned leadership', icon: UserCircle2, accent: 'from-blue-500 to-indigo-600' },
-    { key: 'opening_assets', label: 'Opening assets', value: formatMoney(stats.totalOpening), sub: 'Combined main balances', icon: Landmark, accent: 'from-violet-500 to-purple-600' },
+    { key: 'total_branches', label: 'Total branches', value: stats.total, sub: 'Active locations', icon: Building2, accent: 'bg-teal-500' },
+    { key: 'with_manager', label: 'With manager', value: stats.withManager, sub: 'Assigned leadership', icon: UserCircle2, accent: 'bg-blue-500' },
+    { key: 'opening_assets', label: 'Opening assets', value: formatMoney(stats.totalOpening), sub: 'Combined main balances', icon: Landmark, accent: 'bg-violet-500' },
   ];
   const showHeroWidget = !hiddenWidgetKeys.includes(`${widgetPrefix}hero`);
   const showStatsWidget = !hiddenWidgetKeys.includes(`${widgetPrefix}stats`);
@@ -632,19 +633,13 @@ export default function Branches() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-teal-50 via-emerald-50 to-cyan-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-teal-50/60 to-emerald-50 p-4 sm:p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <div className="absolute -top-20 left-0 h-80 w-80 rounded-full bg-teal-300/40 blur-3xl" />
-        <div className="absolute top-10 right-0 h-96 w-96 rounded-full bg-emerald-300/30 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-cyan-300/25 blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
         {widgetNotice ? (
@@ -661,7 +656,7 @@ export default function Branches() {
 
         {/* Hero */}
         {showHeroWidget ? (
-        <div className="relative overflow-hidden rounded-3xl border border-white/70 bg-white/85 shadow-xl backdrop-blur-xl">
+        <div className="relative overflow-hidden rounded-xl border border-white/70 bg-white shadow-md">
           <WidgetCloseGate>
             <button
               type="button"
@@ -672,7 +667,7 @@ export default function Branches() {
               <X className="h-4 w-4" />
             </button>
           </WidgetCloseGate>
-          <div className="bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 px-6 py-6 sm:px-8">
+          <div className="bg-teal-600 px-6 py-6 sm:px-8">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-4">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 ring-1 ring-white/30">
@@ -744,7 +739,7 @@ export default function Branches() {
                 {visibleStatCards.map((item) => {
                   const Icon = item.icon;
                   return (
-                    <div key={item.key} className="relative rounded-2xl border border-white/80 bg-white/90 p-4 shadow-sm">
+                    <div key={item.key} className="relative rounded-2xl border border-white/80 bg-white p-4 shadow-sm">
                       <WidgetCloseGate>
                         <button
                           type="button"
@@ -761,7 +756,7 @@ export default function Branches() {
                           <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">{item.value}</p>
                           <p className="mt-0.5 text-[11px] text-slate-500">{item.sub}</p>
                         </div>
-                        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${item.accent} text-white shadow-sm`}>
+                        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl r ${item.accent} text-white shadow-sm`}>
                           <Icon className="h-4 w-4" />
                         </div>
                       </div>
@@ -811,7 +806,7 @@ export default function Branches() {
 
         {/* Search + grid */}
         {showSearchListWidget ? (
-        <div className="relative rounded-3xl border border-white/80 bg-white/90 shadow-lg overflow-hidden">
+        <div className="relative rounded-xl border border-white/80 bg-white shadow-lg overflow-hidden">
           <WidgetCloseGate>
             <button
               type="button"
@@ -848,7 +843,7 @@ export default function Branches() {
           <div className="p-4 sm:p-6">
             {listLoading ? (
               <div className="py-16 flex flex-col items-center justify-center gap-3">
-                <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600" />
+                <InlineSkeleton />
                 <p className="text-sm font-medium text-slate-600">Loading branches…</p>
               </div>
             ) : filteredCompanies.length === 0 ? (
@@ -866,7 +861,7 @@ export default function Branches() {
                   <button
                     type="button"
                     onClick={openCreateForm}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 px-4 py-2.5 text-sm font-bold text-white"
+                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-bold text-white"
                   >
                     <Plus className="h-4 w-4" />
                     Add branch
@@ -889,10 +884,10 @@ export default function Branches() {
                     }}
                     className="group rounded-2xl border border-teal-100 bg-white hover:border-teal-200 hover:shadow-lg transition-all cursor-pointer overflow-hidden"
                   >
-                    <div className="h-1.5 bg-gradient-to-r from-teal-500 via-emerald-500 to-cyan-500" />
+                    <div className="h-1.5 bg-teal-500" />
                     <div className="p-5">
                       <div className="flex items-start justify-between gap-3 mb-4">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-sm">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-500 text-white shadow-sm">
                           <Building2 className="h-6 w-6" />
                         </div>
                         <div className="flex gap-2">
@@ -996,9 +991,9 @@ export default function Branches() {
 
       {/* Add / Edit modal */}
       {showForm ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/55 backdrop-blur-md">
-          <div className="w-full max-w-2xl max-h-[94vh] overflow-hidden rounded-3xl bg-white shadow-2xl flex flex-col">
-            <div className="bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 px-5 py-4 shrink-0">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/55">
+          <div className="w-full max-w-2xl max-h-[94vh] overflow-hidden rounded-xl bg-white shadow-2xl flex flex-col">
+            <div className="bg-teal-600 px-5 py-4 shrink-0">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-teal-100">
@@ -1088,7 +1083,7 @@ export default function Branches() {
                 </div>
 
                 {showMainBranchSetup ? (
-                  <div className="sm:col-span-2 rounded-2xl border border-amber-100 bg-white/90 p-4 space-y-3">
+                  <div className="sm:col-span-2 rounded-2xl border border-amber-100 bg-white p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-bold uppercase tracking-wide text-amber-800">Leadership assignments</p>
                       <button
@@ -1348,7 +1343,7 @@ export default function Branches() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                 >
                   <Save className="h-4 w-4" />
                   {saving ? 'Saving…' : editingCompany ? 'Update branch' : 'Create branch'}
@@ -1361,9 +1356,9 @@ export default function Branches() {
 
       {/* Delete modal */}
       {deleteModal.open && deleteModal.company ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-rose-200 bg-white shadow-2xl overflow-hidden">
-            <div className="bg-gradient-to-r from-rose-500 to-red-600 px-5 py-4 flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+          <div className="w-full max-w-md rounded-xl border border-rose-200 bg-white shadow-2xl overflow-hidden">
+            <div className="bg-rose-500 px-5 py-4 flex items-center gap-2">
               <Trash2 className="h-5 w-5 text-white" />
               <h3 className="text-lg font-extrabold text-white">Delete branch</h3>
             </div>
@@ -1385,7 +1380,7 @@ export default function Branches() {
                   type="button"
                   onClick={confirmDelete}
                   disabled={deleting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
                 >
                   <Trash2 className="h-4 w-4" />
                   {deleting ? 'Deleting…' : 'Delete'}

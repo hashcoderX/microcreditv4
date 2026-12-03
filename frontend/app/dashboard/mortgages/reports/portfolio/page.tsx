@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -421,40 +422,34 @@ function MortgagePortfolioReportContent() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-6 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-45">
-        <div className="absolute -top-20 left-14 h-72 w-72 rounded-full bg-blue-300 blur-3xl"></div>
-        <div className="absolute top-20 right-8 h-80 w-80 rounded-full bg-cyan-300 blur-3xl"></div>
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-teal-300 blur-3xl"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 p-6 relative overflow-hidden">
+      
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
         {widgetNotice ? (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">
             {widgetNotice}
           </div>
         ) : null}
 
         {!showAnyWidget ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 text-sm text-slate-600">
+          <div className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
             All widgets are hidden. Use Restore Hidden Widgets from the dashboard to bring them back.
           </div>
         ) : null}
 
         {showHeaderWidget ? (
-        <div className="relative bg-white/82 backdrop-blur-xl rounded-3xl border border-white/70 shadow-[0_20px_60px_-30px_rgba(14,116,144,0.45)] p-6 md:p-7">
+        <div className="relative bg-white rounded-lg border border-slate-200 shadow-sm p-6 md:p-7">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}header`)}
-              className="absolute right-4 top-4 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-4 top-4 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide portfolio report header widget"
             >
               ×
@@ -462,10 +457,10 @@ function MortgagePortfolioReportContent() {
           </WidgetCloseGate>
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
-              <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700 border border-cyan-100">
+              <span className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 Mortgage Reports
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">Mortgage Portfolio Report</h1>
+              <h1 className="text-slate-900 mt-3 text-xl font-semibold">Mortgage Portfolio Report</h1>
               <p className="text-sm text-slate-600 mt-1">
                 End-to-end portfolio visibility with status, value, due exposure, and risk dimensions.
               </p>
@@ -476,7 +471,7 @@ function MortgagePortfolioReportContent() {
                 type="button"
                 onClick={exportCurrentPageCsv}
                 disabled={!hasRows}
-                className="px-4 py-2 rounded-xl bg-white hover:bg-cyan-50 text-cyan-800 text-sm font-semibold border border-cyan-200 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
+                className="px-4 py-2 rounded-lg bg-white hover:bg-cyan-50 text-cyan-800 text-sm font-semibold border border-cyan-200 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
               >
                 <Download className="h-4 w-4" />
                 Export CSV
@@ -484,7 +479,7 @@ function MortgagePortfolioReportContent() {
               <button
                 type="button"
                 onClick={() => router.back()}
-                className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold border border-slate-200 shadow-sm inline-flex items-center gap-2"
+                className="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold border border-slate-200 shadow-sm inline-flex items-center gap-2"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Back to Reports Hub
@@ -496,12 +491,12 @@ function MortgagePortfolioReportContent() {
             {showSummaryWidget ? (
               <>
                 {visibleSummaryCards.map((card) => (
-                  <div key={card.key} className="relative rounded-xl bg-white/90 border border-white shadow-sm p-4">
+                  <div key={card.key} className="relative rounded-lg bg-white border border-slate-200 shadow-sm p-4">
                     <WidgetCloseGate>
                       <button
                         type="button"
                         onClick={() => void hideWidget(`${widgetPrefix}${card.key}`)}
-                        className="absolute right-2 top-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+                        className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                         aria-label={`Hide ${card.label} widget`}
                       >
                         ×
@@ -512,7 +507,7 @@ function MortgagePortfolioReportContent() {
                   </div>
                 ))}
                 {visibleSummaryCards.length === 0 ? (
-                  <div className="xl:col-span-5 rounded-xl border border-dashed border-slate-300 bg-white/80 p-4 text-sm text-slate-600">
+                  <div className="xl:col-span-5 rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600">
                     All summary widgets are hidden.
                   </div>
                 ) : null}
@@ -523,12 +518,12 @@ function MortgagePortfolioReportContent() {
         ) : null}
 
         {showFiltersWidget ? (
-        <div className="relative bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-5">
+        <div className="relative bg-white rounded-lg border border-cyan-100 shadow-sm p-5">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}filters`)}
-              className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide portfolio filters widget"
             >
               ×
@@ -543,7 +538,7 @@ function MortgagePortfolioReportContent() {
               <button
                 type="button"
                 onClick={applyFilters}
-                className="rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:from-cyan-700 hover:to-blue-700"
+                className="rounded-lg bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-700"
               >
                 Apply
               </button>
@@ -562,24 +557,24 @@ function MortgagePortfolioReportContent() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by customer, mortgage, ref"
-              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
+              className="rounded-lg border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
             />
             <input
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
+              className="rounded-lg border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
             />
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
+              className="rounded-lg border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
             />
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
+              className="rounded-lg border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
             >
               <option value="all">All Statuses</option>
               <option value="submitted">Submitted</option>
@@ -593,7 +588,7 @@ function MortgagePortfolioReportContent() {
             <select
               value={mortgageType}
               onChange={(e) => setMortgageType(e.target.value)}
-              className="rounded-xl border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
+              className="rounded-lg border border-cyan-100 bg-white px-3 py-2 text-sm text-slate-900"
             >
               <option value="all">All Mortgage Types</option>
               <option value="land">Land</option>
@@ -611,13 +606,13 @@ function MortgagePortfolioReportContent() {
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}breakdowns`)}
-              className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide portfolio breakdown widgets"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-5">
+          <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-5">
             <div className="flex items-center gap-2 mb-4">
               <PieChart className="h-5 w-5 text-cyan-700" />
               <h2 className="text-lg font-bold text-slate-900">Status Distribution</h2>
@@ -627,7 +622,7 @@ function MortgagePortfolioReportContent() {
                 <p className="text-sm text-slate-500">No status distribution data.</p>
               ) : (
                 statusBreakdown.map((item) => (
-                  <div key={item.status} className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-3 flex items-center justify-between">
+                  <div key={item.status} className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-3 flex items-center justify-between">
                     <div>
                       <p className="font-semibold text-slate-900 capitalize">{item.status}</p>
                       <p className="text-xs text-slate-600">Approved: {formatAmount(item.approved)} | Arrears: {formatAmount(item.arrears)}</p>
@@ -639,7 +634,7 @@ function MortgagePortfolioReportContent() {
             </div>
           </div>
 
-          <div className="bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-5">
+          <div className="bg-white rounded-lg border border-cyan-100 shadow-sm p-5">
             <div className="flex items-center gap-2 mb-4">
               <Layers className="h-5 w-5 text-cyan-700" />
               <h2 className="text-lg font-bold text-slate-900">Mortgage Type Distribution</h2>
@@ -649,7 +644,7 @@ function MortgagePortfolioReportContent() {
                 <p className="text-sm text-slate-500">No mortgage type data.</p>
               ) : (
                 typeBreakdown.map((item) => (
-                  <div key={item.mortgage_type} className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-3 flex items-center justify-between">
+                  <div key={item.mortgage_type} className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-3 flex items-center justify-between">
                     <div>
                       <p className="font-semibold text-slate-900 capitalize">{item.mortgage_type}</p>
                       <p className="text-xs text-slate-600">Requested: {formatAmount(item.requested)} | Approved: {formatAmount(item.approved)}</p>
@@ -664,12 +659,12 @@ function MortgagePortfolioReportContent() {
         ) : null}
 
         {showTableWidget ? (
-        <div className="relative bg-white/86 backdrop-blur-xl rounded-3xl border border-cyan-100 shadow-[0_18px_40px_-24px_rgba(14,116,144,0.5)] p-5">
+        <div className="relative bg-white rounded-lg border border-cyan-100 shadow-sm p-5">
           <WidgetCloseGate>
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}table`)}
-              className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide portfolio table widget"
             >
               ×
@@ -687,13 +682,13 @@ function MortgagePortfolioReportContent() {
 
           {loading ? (
             <div className="py-8 flex justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-600"></div>
+              <InlineSkeleton />
             </div>
           ) : rows.length === 0 ? (
             <p className="text-sm text-slate-500">No portfolio records found for the selected filters.</p>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl border border-cyan-100">
+              <div className="overflow-x-auto rounded-lg border border-cyan-100">
                 {visiblePortfolioColumns.length > 0 ? (
                   <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                     <thead className="bg-cyan-50/70 text-slate-700">
@@ -766,27 +761,27 @@ function MortgagePortfolioReportContent() {
             <button
               type="button"
               onClick={() => void hideWidget(`${widgetPrefix}insight_cards`)}
-              className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-700 shadow-sm hover:bg-rose-50 hover:text-rose-700"
+              className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
               aria-label="Hide portfolio insight cards"
             >
               ×
             </button>
           </WidgetCloseGate>
-          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-4">
+          <div className="rounded-lg border border-cyan-100 bg-white p-4">
             <div className="flex items-center gap-2">
               <Layers className="h-5 w-5 text-cyan-700" />
               <p className="font-bold text-slate-900">Portfolio Mix</p>
             </div>
             <p className="text-sm text-slate-600 mt-2">Understand the current composition of mortgage types and account concentration.</p>
           </div>
-          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-4">
+          <div className="rounded-lg border border-cyan-100 bg-white p-4">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-emerald-700" />
               <p className="font-bold text-slate-900">Value Exposure</p>
             </div>
             <p className="text-sm text-slate-600 mt-2">Track requested vs approved values and due balances across the book.</p>
           </div>
-          <div className="rounded-2xl border border-cyan-100 bg-white/86 backdrop-blur-xl p-4">
+          <div className="rounded-lg border border-cyan-100 bg-white p-4">
             <div className="flex items-center gap-2">
               <PieChart className="h-5 w-5 text-indigo-700" />
               <p className="font-bold text-slate-900">Status Health</p>
@@ -804,9 +799,7 @@ export default function MortgagePortfolioReportPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
-        </div>
+        <PageSkeleton />
       }
     >
       <MortgagePortfolioReportContent />

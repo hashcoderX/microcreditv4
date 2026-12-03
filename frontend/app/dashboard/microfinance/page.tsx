@@ -1,5 +1,8 @@
 'use client';
 
+import { Ban, Banknote, BarChart3, BookOpen, Building2, Calculator, CalendarDays, CalendarRange, ClipboardList, Compass, CreditCard, HandCoins, Hourglass, LifeBuoy, ReceiptText, Settings2, TrendingDown, TriangleAlert, UserX, Users, UsersRound, Wallet } from 'lucide-react';
+import ModuleTopBar from '@/app/components/ModuleTopBar';
+import PageSkeleton from '@/app/components/PageSkeleton';
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -382,11 +385,11 @@ export default function MicrofinanceDashboard() {
   const roleName = String(authUser?.designation?.name || authUser?.roles?.[0]?.name || 'Staff').trim();
 
   const microfinanceModules = [
-    { key: 'mf_widget_module_loans', name: 'Loan Management', path: '/dashboard/microfinance/loans', icon: '💰', color: 'from-green-500 to-emerald-500', bgColor: 'from-green-50 to-emerald-50', description: 'Manage micro loans and applications' },
-    { key: 'mf_widget_module_collections', name: 'Collection Management', path: '/dashboard/microfinance/collections', icon: '📊', color: 'from-blue-500 to-cyan-500', bgColor: 'from-blue-50 to-cyan-50', description: 'Handle loan collections and repayments' },
-    { key: 'mf_widget_module_payments', name: 'Payments', path: '/dashboard/microfinance/payments', icon: '💳', color: 'from-purple-500 to-indigo-500', bgColor: 'from-purple-50 to-indigo-50', description: 'Process payments and transactions' },
-    { key: 'mf_widget_module_customers', name: 'Customers', path: '/dashboard/microfinance/customers', icon: '👤', color: 'from-amber-500 to-orange-500', bgColor: 'from-amber-50 to-orange-50', description: 'View and manage microfinance customers' },
-    { key: 'mf_widget_module_settings', name: 'Settings', path: '/dashboard/microfinance/settings', icon: '⚙️', color: 'from-gray-500 to-slate-500', bgColor: 'from-gray-50 to-slate-50', description: 'Configure microfinance settings' },
+    { key: 'mf_widget_module_loans', name: 'Loan Management', path: '/dashboard/microfinance/loans', icon: Banknote, color: 'bg-green-500', bgColor: 'bg-green-50', description: 'Manage micro loans and applications' },
+    { key: 'mf_widget_module_collections', name: 'Collection Management', path: '/dashboard/microfinance/collections', icon: BarChart3, color: 'bg-blue-500', bgColor: 'bg-blue-50', description: 'Handle loan collections and repayments' },
+    { key: 'mf_widget_module_payments', name: 'Payments', path: '/dashboard/microfinance/payments', icon: CreditCard, color: 'bg-purple-500', bgColor: 'bg-purple-50', description: 'Process payments and transactions' },
+    { key: 'mf_widget_module_customers', name: 'Customers', path: '/dashboard/microfinance/customers', icon: Users, color: 'bg-amber-500', bgColor: 'bg-amber-50', description: 'View and manage microfinance customers' },
+    { key: 'mf_widget_module_settings', name: 'Settings', path: '/dashboard/microfinance/settings', icon: Settings2, color: 'bg-gray-500', bgColor: 'bg-gray-50', description: 'Configure microfinance settings' },
   ];
 
   useEffect(() => {
@@ -419,9 +422,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_collection',
       name: 'Micro Finance Collection Report',
-      icon: '📘',
-      color: 'from-cyan-500 to-blue-500',
-      bgColor: 'from-cyan-50 to-blue-50',
+      icon: BookOpen,
+      color: 'bg-cyan-500',
+      bgColor: 'bg-cyan-50',
       description: 'Summarize daily and period-wise collection performance.',
       path: '/dashboard/microfinance/reports/collection',
       permissionTokens: ['collection report', 'micro finance related reports', '/dashboard/microfinance/reports/collection'],
@@ -429,9 +432,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_charges',
       name: 'Charges Report',
-      icon: '🧮',
-      color: 'from-cyan-500 to-teal-500',
-      bgColor: 'from-cyan-50 to-teal-50',
+      icon: Calculator,
+      color: 'bg-cyan-500',
+      bgColor: 'bg-cyan-50',
       description: 'Detailed loan charge analysis with officer and status filters.',
       path: '/dashboard/microfinance/reports/charges',
       permissionTokens: ['charges report', '/dashboard/microfinance/reports/charges'],
@@ -439,9 +442,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_field_officer_collection',
       name: 'Field Officer Collection Report',
-      icon: '🧭',
-      color: 'from-sky-500 to-cyan-500',
-      bgColor: 'from-sky-50 to-cyan-50',
+      icon: Compass,
+      color: 'bg-sky-500',
+      bgColor: 'bg-sky-50',
       description: 'Track collection efficiency by each field officer.',
       path: '/dashboard/microfinance/reports/field-officer-collection',
       permissionTokens: ['field officer collection report', '/dashboard/microfinance/reports/field-officer-collection'],
@@ -449,9 +452,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_today_collection',
       name: 'Today Collection (My)',
-      icon: '📅',
-      color: 'from-teal-500 to-cyan-500',
-      bgColor: 'from-teal-50 to-cyan-50',
+      icon: CalendarDays,
+      color: 'bg-teal-500',
+      bgColor: 'bg-teal-50',
       description: 'Today collection report auto-filtered to the logged-in user.',
       path: '/dashboard/microfinance/reports/today-collection',
       permissionTokens: ['today collection report', '/dashboard/microfinance/reports/today-collection'],
@@ -459,9 +462,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_center_collection',
       name: 'Center Collection Report',
-      icon: '🏢',
-      color: 'from-cyan-500 to-sky-500',
-      bgColor: 'from-cyan-50 to-sky-50',
+      icon: Building2,
+      color: 'bg-cyan-500',
+      bgColor: 'bg-cyan-50',
       description: 'View collection details by center, field officer, and date range.',
       path: '/dashboard/microfinance/reports/center-collection',
       permissionTokens: ['center collection report', '/dashboard/microfinance/reports/center-collection'],
@@ -469,9 +472,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_arrears',
       name: 'Portfolio at Risk (PAR) Report',
-      icon: '⚠️',
-      color: 'from-amber-500 to-orange-500',
-      bgColor: 'from-amber-50 to-orange-50',
+      icon: TriangleAlert,
+      color: 'bg-amber-500',
+      bgColor: 'bg-amber-50',
       description: 'Identify overdue and arrears-heavy accounts quickly.',
       path: '/dashboard/microfinance/reports/par',
       permissionTokens: ['arrears report', 'par report', '/dashboard/microfinance/reports/arrears', '/dashboard/microfinance/reports/par'],
@@ -479,9 +482,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_active_members',
       name: 'Active Member Report',
-      icon: '🧑‍🤝‍🧑',
-      color: 'from-emerald-500 to-teal-500',
-      bgColor: 'from-emerald-50 to-teal-50',
+      icon: UsersRound,
+      color: 'bg-emerald-500',
+      bgColor: 'bg-emerald-50',
       description: 'View active members and their current loan activity.',
       path: '/dashboard/microfinance/reports/active-members',
       permissionTokens: ['active member report', '/dashboard/microfinance/reports/active-members'],
@@ -489,9 +492,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_not_paid_customers',
       name: 'Not Paid Customer Report',
-      icon: '🚫',
-      color: 'from-orange-500 to-rose-500',
-      bgColor: 'from-orange-50 to-rose-50',
+      icon: UserX,
+      color: 'bg-orange-500',
+      bgColor: 'bg-orange-50',
       description: 'Find customers with missed installments and unpaid dues.',
       path: '/dashboard/microfinance/reports/not-paid-customers',
       permissionTokens: ['not paid customer report', '/dashboard/microfinance/reports/not-paid-customers'],
@@ -499,9 +502,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_loan_disbursement',
       name: 'Micro Finance Loan Disbursement Report',
-      icon: '💵',
-      color: 'from-cyan-500 to-emerald-500',
-      bgColor: 'from-cyan-50 to-emerald-50',
+      icon: Wallet,
+      color: 'bg-cyan-500',
+      bgColor: 'bg-cyan-50',
       description: 'Analyze disbursed loans, active borrowers, completed loans, and key portfolio amounts.',
       path: '/dashboard/microfinance/reports/loan-disbursement',
       permissionTokens: ['loan disbursement report', '/dashboard/microfinance/reports/loan-disbursement'],
@@ -509,9 +512,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_blacklisted_customers',
       name: 'Blacklisted Customer Report',
-      icon: '⛔',
-      color: 'from-rose-500 to-red-500',
-      bgColor: 'from-rose-50 to-red-50',
+      icon: Ban,
+      color: 'bg-rose-500',
+      bgColor: 'bg-rose-50',
       description: 'Review blacklisted customers and related risk data.',
       path: '/dashboard/microfinance/reports/blacklisted-customers',
       permissionTokens: ['blacklisted customer report', '/dashboard/microfinance/reports/blacklisted-customers'],
@@ -519,9 +522,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_repayment',
       name: 'Re-Payment Report',
-      icon: '💸',
-      color: 'from-indigo-500 to-blue-500',
-      bgColor: 'from-indigo-50 to-blue-50',
+      icon: HandCoins,
+      color: 'bg-indigo-500',
+      bgColor: 'bg-indigo-50',
       description: 'Analyze repayment patterns across customer segments.',
       path: '/dashboard/microfinance/reports/repayment',
       permissionTokens: ['re-payment report', 'repayment report', '/dashboard/microfinance/reports/repayment'],
@@ -529,9 +532,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_recovery',
       name: 'Recovery Report',
-      icon: '🛟',
-      color: 'from-teal-500 to-cyan-500',
-      bgColor: 'from-teal-50 to-cyan-50',
+      icon: LifeBuoy,
+      color: 'bg-teal-500',
+      bgColor: 'bg-teal-50',
       description: 'Monitor recovery progress for difficult loan portfolios.',
       path: '/dashboard/microfinance/reports/recovery',
       permissionTokens: ['recovery report', '/dashboard/microfinance/reports/recovery'],
@@ -539,9 +542,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_outstanding_customers',
       name: 'Outstanding Customer Report',
-      icon: '📋',
-      color: 'from-rose-500 to-orange-500',
-      bgColor: 'from-rose-50 to-orange-50',
+      icon: ClipboardList,
+      color: 'bg-rose-500',
+      bgColor: 'bg-rose-50',
       description: 'List customers with pending loan balances and unpaid installments.',
       path: '/dashboard/microfinance/reports/outstanding-customers',
       permissionTokens: [
@@ -554,9 +557,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_year_end_summary',
       name: 'Year End Summary Report',
-      icon: '🗓️',
-      color: 'from-violet-500 to-indigo-500',
-      bgColor: 'from-violet-50 to-indigo-50',
+      icon: CalendarRange,
+      color: 'bg-violet-500',
+      bgColor: 'bg-violet-50',
       description: 'View Jan to Dec monthly totals for collection, capital collection, and profit.',
       path: '/dashboard/microfinance/reports/year-end-summary',
       permissionTokens: ['year end summary report', '/dashboard/microfinance/reports/year-end-summary'],
@@ -564,9 +567,9 @@ export default function MicrofinanceDashboard() {
     {
       key: 'mf_widget_report_customer_payment_history',
       name: 'Customer Payment History Report',
-      icon: '🧾',
-      color: 'from-fuchsia-500 to-pink-500',
-      bgColor: 'from-fuchsia-50 to-pink-50',
+      icon: ReceiptText,
+      color: 'bg-fuchsia-500',
+      bgColor: 'bg-fuchsia-50',
       description: 'Track payment history by customer with capital, interest, and penalty details.',
       path: '/dashboard/microfinance/reports/customer-payment-history',
       permissionTokens: ['customer payment history report', '/dashboard/microfinance/reports/customer-payment-history'],
@@ -582,7 +585,7 @@ export default function MicrofinanceDashboard() {
       value: statsLoading
         ? '...'
         : new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summaryStats.totalOutstandingAmount),
-      tone: 'from-amber-500 to-orange-500',
+      tone: 'bg-amber-500',
       permissionNames: [
         'credit_summary_report_workspace_summary_report_total_outstanding_amount',
         'credit_general_summary_report_total_outstanding_amount',
@@ -594,7 +597,7 @@ export default function MicrofinanceDashboard() {
       value: statsLoading
         ? '...'
         : new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summaryStats.todayCollection),
-      tone: 'from-blue-500 to-cyan-500',
+      tone: 'bg-blue-500',
       permissionNames: [
         'credit_summary_report_workspace_summary_report_today_collection',
         'credit_general_summary_report_today_collection',
@@ -606,7 +609,7 @@ export default function MicrofinanceDashboard() {
       value: statsLoading
         ? '...'
         : new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summaryStats.assetValueTotal),
-      tone: 'from-lime-500 to-emerald-500',
+      tone: 'bg-lime-500',
       permissionNames: [
         'credit_summary_report_workspace_summary_report_asset_value_total',
         'credit_general_summary_report_asset_value_total',
@@ -618,7 +621,7 @@ export default function MicrofinanceDashboard() {
       value: statsLoading
         ? '...'
         : new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summaryStats.monthCollection),
-      tone: 'from-indigo-500 to-blue-500',
+      tone: 'bg-indigo-500',
       permissionNames: [
         'credit_summary_report_workspace_summary_report_month_collection',
         'credit_general_summary_report_month_collection',
@@ -630,7 +633,7 @@ export default function MicrofinanceDashboard() {
       value: statsLoading
         ? '...'
         : new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summaryStats.imagineProfit),
-      tone: 'from-emerald-500 to-green-500',
+      tone: 'bg-emerald-500',
       permissionNames: [
         'credit_summary_report_workspace_summary_report_imagine_profit',
         'credit_general_summary_report_imagine_profit',
@@ -642,7 +645,7 @@ export default function MicrofinanceDashboard() {
       value: statsLoading
         ? '...'
         : new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summaryStats.todayProfit),
-      tone: 'from-teal-500 to-cyan-500',
+      tone: 'bg-teal-500',
       permissionNames: [
         'credit_summary_report_workspace_summary_report_today_profit',
         'credit_general_summary_report_today_profit',
@@ -654,7 +657,7 @@ export default function MicrofinanceDashboard() {
       value: statsLoading
         ? '...'
         : new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(summaryStats.monthProfit),
-      tone: 'from-sky-500 to-blue-500',
+      tone: 'bg-sky-500',
       permissionNames: [
         'credit_summary_report_workspace_summary_report_month_profit',
         'credit_general_summary_report_month_profit',
@@ -1063,8 +1066,8 @@ export default function MicrofinanceDashboard() {
       key: 'mf_widget_quick_active_loans',
       label: 'Disbursement Loans',
       value: statsLoading ? '...' : stats.disbursementLoans.toLocaleString(),
-      icon: '💰',
-      color: 'from-green-500 to-emerald-500',
+      icon: Banknote,
+      color: 'bg-green-500',
     },
     {
       key: 'mf_widget_quick_total_collections',
@@ -1074,22 +1077,22 @@ export default function MicrofinanceDashboard() {
         : new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(
             stats.totalCollections
           ),
-      icon: '📊',
-      color: 'from-blue-500 to-cyan-500',
+      icon: BarChart3,
+      color: 'bg-blue-500',
     },
     {
       key: 'mf_widget_quick_pending_payments',
       label: 'Pending Payments',
       value: statsLoading ? '...' : stats.pendingPayments.toLocaleString(),
-      icon: '⏳',
-      color: 'from-yellow-500 to-orange-500',
+      icon: Hourglass,
+      color: 'bg-yellow-500',
     },
     {
       key: 'mf_widget_quick_default_rate',
       label: 'At-Risk Loan Rate',
       value: statsLoading ? '...' : `${stats.defaultRate.toFixed(2)}%`,
-      icon: '📉',
-      color: 'from-red-500 to-pink-500',
+      icon: TrendingDown,
+      color: 'bg-red-500',
     },
   ];
 
@@ -1097,146 +1100,68 @@ export default function MicrofinanceDashboard() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
+      <PageSkeleton />
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 relative overflow-hidden">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-30">
-        <div className="absolute top-20 left-20 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-teal-200 rounded-full mix-blend-multiply filter blur-xl animate-pulse animation-delay-4000"></div>
-      </div>
+    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
+      
 
       {/* Modern Navigation */}
-      <nav className="relative z-10 bg-white/80 backdrop-blur-lg shadow-lg border-b border-white/20">
-        <div className="max-w-none mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between min-h-16 py-2">
-            <div className="flex items-center min-w-0">
-              <div className="flex-shrink-0 flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">DOF</span>
-                </div>
-                <h1 className="text-gray-900 text-sm sm:text-lg lg:text-xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent truncate">
-                  Microfinance Management
-                </h1>
-              </div>
-            </div>
-            <div className="hidden md:flex items-center space-x-3">
-              <button
-                onMouseEnter={() => router.prefetch('/dashboard')}
-                onClick={goToDashboard}
-                disabled={openingDashboard}
-                className="text-gray-600 hover:text-gray-900 px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-300"
-              >
-                {openingDashboard ? 'Opening dashboard...' : '← Back to Dashboard'}
-              </button>
-              <div className="hidden md:flex items-center space-x-2 text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>System Online</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard/action-center')}
-                className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-left transition hover:bg-amber-100"
-              >
-                <span className="text-base">🔔</span>
-                <span className="text-xs font-semibold text-amber-800">Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-              <div className="hidden lg:flex items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left">
-                <div className="leading-tight">
-                  <p className="text-xs font-semibold text-slate-900 max-w-[220px] truncate">{displayName}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{roleName}</p>
-                </div>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white px-6 py-2 rounded-full text-sm font-medium transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
-              >
-                Logout
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen((prev) => !prev)}
-              className="md:hidden inline-flex items-center justify-center rounded-lg border border-cyan-100 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
-              aria-label="Toggle navigation"
-            >
-              {mobileNavOpen ? 'Close' : 'Menu'}
-            </button>
-          </div>
-          {mobileNavOpen && (
-            <div className="md:hidden pb-3 space-y-2">
-              <button
-                onClick={() => {
-                  setMobileNavOpen(false);
-                  goToDashboard();
-                }}
-                disabled={openingDashboard}
-                className="w-full text-left text-gray-700 hover:text-gray-900 px-3 py-2 rounded-lg text-sm font-medium bg-white/70 border border-cyan-100"
-              >
-                {openingDashboard ? 'Opening dashboard...' : '← Back to Dashboard'}
-              </button>
-              <div className="flex items-center space-x-2 text-sm text-gray-600 px-3 py-2 rounded-lg bg-white/70 border border-cyan-100">
-                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span>System Online</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileNavOpen(false);
-                  router.push('/dashboard/action-center');
-                }}
-                className="w-full flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-sm font-medium text-amber-900"
-              >
-                <span>Action Center</span>
-                <span className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-amber-900">
-                  {actionCenterTotalCount}
-                </span>
-              </button>
-              <div className="rounded-lg border border-slate-200 bg-white/80 px-3 py-2">
-                <p className="text-xs font-semibold text-slate-900 truncate">{displayName}</p>
-                <p className="text-[11px] text-slate-500 truncate">{roleName}</p>
-              </div>
-              <button
-                onClick={() => {
-                  setMobileNavOpen(false);
-                  handleLogout();
-                }}
-                className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 text-white px-4 py-2.5 rounded-lg text-sm font-medium"
-              >
-                Logout
-              </button>
-            </div>
-          )}
-        </div>
-      </nav>
+      <ModuleTopBar
+        title="Microfinance"
+        onBack={goToDashboard}
+        backLabel="Back to Dashboard"
+        actionCenterCount={actionCenterTotalCount}
+        displayName={displayName}
+        roleName={roleName}
+        onLogout={handleLogout}
+      />
 
-      <main className="relative z-10 max-w-none mx-auto py-8 px-4 sm:px-6 lg:px-8">
-        {/* Hero Section */}
-        <div className="text-center mb-12">
-          <div className="inline-block p-1 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full mb-6">
-            <div className="bg-white rounded-full p-4">
-              <span className="text-4xl">🏦</span>
+      <main className="w-full py-6 px-4 sm:px-6 lg:px-8">
+
+        {/* Quick Stats Section */}
+        <div className="mb-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-5">
+          {visibleQuickStatsCards.map((stat) => (
+            <div
+              key={stat.key}
+              className="relative rounded-lg border border-slate-200 bg-white px-4 py-4 pr-10"
+            >
+              <WidgetCloseGate>
+<button
+                type="button"
+                onClick={() => void hideWidget(stat.key)}
+                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+                aria-label={`Hide ${stat.label} quick stat card`}
+              >
+                ×
+              </button>
+</WidgetCloseGate>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-slate-500">{stat.label}</p>
+                  <p className="mt-1 text-lg sm:text-xl lg:text-[1.35rem] leading-tight font-semibold text-slate-900 break-words [overflow-wrap:anywhere]">{stat.value}</p>
+                </div>
+                <div
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600"
+                >
+                  <stat.icon className="h-5 w-5" aria-hidden="true" />
+                </div>
+              </div>
             </div>
-          </div>
-          <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
-            Microfinance <span className="bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">Management</span>
-          </h2>
-          <p className="text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed">
-            Empower communities with accessible micro loans. Manage applications, collections, payments, and configurations efficiently.
-          </p>
+          ))}
         </div>
+        {visibleQuickStatsCards.length === 0 && (
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            All quick stat cards are hidden. Restore them from the dashboard with admin approval.
+          </div>
+        )}
+
+        <h2 className="mb-3 text-sm font-semibold text-slate-900">Sections</h2>
 
         {/* Module Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           {visibleModules.map((module) => (
             <div
               key={module.key}
@@ -1245,13 +1170,11 @@ export default function MicrofinanceDashboard() {
                 setOpeningModulePath(module.path);
                 router.push(module.path);
               }}
-              className="group relative bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 cursor-pointer border border-white/20 overflow-hidden transform hover:-translate-y-2 hover:scale-105"
+              className="dash-fade-in dash-card-bg group relative cursor-pointer rounded-lg border border-slate-200 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md motion-reduce:hover:translate-y-0"
             >
-              {/* Gradient Background */}
-              <div className={`absolute inset-0 bg-gradient-to-br ${module.bgColor} opacity-0 group-hover:opacity-100 transition-opacity duration-500`}></div>
 
               {/* Content */}
-              <div className="relative p-6">
+              <div className="relative p-5">
                 <WidgetCloseGate>
 <button
                   type="button"
@@ -1259,76 +1182,62 @@ export default function MicrofinanceDashboard() {
                     event.stopPropagation();
                     void hideWidget(module.key);
                   }}
-                  className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                  className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                   aria-label={`Hide ${module.name} widget`}
                 >
                   ×
                 </button>
 </WidgetCloseGate>
                 <div className="flex items-start justify-between mb-4">
-                  <div className={`w-14 h-14 bg-gradient-to-r ${module.color} rounded-xl flex items-center justify-center text-2xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                    {module.icon}
-                  </div>
-                  <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-cyan-50 text-cyan-700 transition-colors group-hover:bg-cyan-100">
+                    <module.icon className="h-5 w-5" aria-hidden="true" />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="text-lg font-bold text-gray-900 group-hover:text-gray-800 transition-colors duration-300">
+                  <h3 className="text-sm font-semibold text-slate-900">
                     {module.name}
                   </h3>
                   {openingModulePath === module.path ? (
                     <p className="text-xs font-semibold text-cyan-700">Opening...</p>
                   ) : null}
-                  <p className="text-sm text-gray-600 group-hover:text-gray-700 transition-colors duration-300">
+                  <p className="text-xs leading-relaxed text-slate-500">
                     {module.description}
                   </p>
                 </div>
-
-                {/* Hover Effect Line */}
-                <div className="absolute bottom-0 left-0 w-0 h-1 bg-gradient-to-r from-blue-500 to-cyan-500 group-hover:w-full transition-all duration-500"></div>
               </div>
-
-              {/* Floating Particles Effect */}
-              <div className="absolute top-4 right-4 w-2 h-2 bg-white/30 rounded-full opacity-0 group-hover:opacity-100 animate-ping"></div>
-              <div className="absolute top-8 right-6 w-1 h-1 bg-white/20 rounded-full opacity-0 group-hover:opacity-100 animate-ping animation-delay-300"></div>
             </div>
           ))}
         </div>
         {visibleModules.length === 0 && (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             All microfinance module cards are hidden. Restore them from the dashboard with admin approval.
           </div>
         )}
 
         {/* Reports Section */}
-        <div className="mt-14">
-          <div className="text-center mb-8">
-            <h3 className="text-3xl md:text-4xl font-bold text-gray-900">
-              Reports <span className="bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent">Center</span>
-            </h3>
-            <p className="text-base text-gray-600 mt-2 max-w-2xl mx-auto">
+        <div className="mt-10">
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-slate-900">Reports</h2>
+            <p className="text-xs text-slate-500">
               Generate and monitor operational reports for collections, arrears, recovery, and customer performance.
             </p>
           </div>
 
-          <div className="mb-8 rounded-2xl border border-cyan-100 bg-white/80 p-5">
+          <div className="mb-8 rounded-lg border border-slate-200 bg-white p-5">
             <div className="flex items-center justify-between gap-3 mb-4">
-              <h4 className="text-lg font-bold text-slate-900">Summary Report</h4>
+              <h3 className="text-sm font-semibold text-slate-900">Summary</h3>
               <span className="text-xs font-semibold text-cyan-700 rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1">Live Snapshot</span>
             </div>
             {statsLoading && (
-              <div className="mb-4 rounded-xl border border-cyan-100 bg-cyan-50/70 px-3 py-2">
+              <div className="mb-4 rounded-lg border border-cyan-100 bg-cyan-50/70 px-3 py-2">
                 <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-cyan-800">
                   <span>{statsLoadingLabel}</span>
                   <span>{Math.max(0, Math.min(100, Math.round(statsLoadingProgress)))}%</span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-cyan-100" aria-label="Summary report calculation progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(statsLoadingProgress)))}>
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-blue-500 to-emerald-500 transition-all duration-300 ease-out"
+                    className="h-full rounded-full bg-cyan-500 transition ease-out"
                     style={{ width: `${Math.max(6, Math.min(100, statsLoadingProgress))}%` }}
                   />
                 </div>
@@ -1336,34 +1245,34 @@ export default function MicrofinanceDashboard() {
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {visibleSummaryReportCards.map((item) => (
-                <div key={item.key} className="relative rounded-xl border border-cyan-100 bg-white p-4">
+                <div key={item.key} className="relative rounded-lg border border-cyan-100 bg-white p-4">
                   <WidgetCloseGate>
 <button
                     type="button"
                     onClick={() => void hideWidget(item.key)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${item.label} summary card`}
                   >
                     ×
                   </button>
 </WidgetCloseGate>
-                  <div className={`h-1.5 w-20 rounded-full bg-gradient-to-r ${item.tone} mb-3`}></div>
+                  <div className={`h-1.5 w-20 rounded-full ${item.tone} mb-3`}></div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{item.label}</p>
                   <p className="text-lg font-extrabold text-slate-900 mt-1">{item.value}</p>
                 </div>
               ))}
             </div>
             {visibleSummaryReportCards.length === 0 && (
-              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                 All summary cards are hidden. Restore them from the dashboard with admin approval.
               </div>
             )}
           </div>
 
-          <div className="mb-8 rounded-2xl border border-cyan-100 bg-white/80 p-5">
+          <div className="mb-8 rounded-lg border border-slate-200 bg-white p-5">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
               <div>
-                <h4 className="text-lg font-bold text-slate-900">Charges Report</h4>
+                <h3 className="text-sm font-semibold text-slate-900">Charges</h3>
                 <p className="text-xs text-slate-600 mt-1">
                   Document, stamp, and insurance charges grouped by field officer.
                 </p>
@@ -1396,12 +1305,12 @@ export default function MicrofinanceDashboard() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 mb-4">
               {visibleChargeSummaryCards.map((card) => (
-                <div key={card.key} className="relative rounded-xl border border-cyan-100 bg-white p-3">
+                <div key={card.key} className="relative rounded-lg border border-cyan-100 bg-white p-3">
                   <WidgetCloseGate>
 <button
                     type="button"
                     onClick={() => void hideWidget(card.key)}
-                    className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${card.label} charge card`}
                   >
                     ×
@@ -1413,12 +1322,12 @@ export default function MicrofinanceDashboard() {
               ))}
             </div>
             {visibleChargeSummaryCards.length === 0 && (
-              <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                 All charge summary cards are hidden. Restore them from the dashboard with admin approval.
               </div>
             )}
 
-            <div className="overflow-x-auto rounded-xl border border-cyan-100 bg-white">
+            <div className="overflow-x-auto rounded-lg border border-cyan-100 bg-white">
               <table className="min-w-full text-sm">
                 <thead className="bg-cyan-50 text-slate-700">
                   <tr>
@@ -1445,51 +1354,47 @@ export default function MicrofinanceDashboard() {
               </table>
             </div>
             {!statsLoading && visibleChargeRows.length === 0 && (
-              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                 No charge records found for the selected field officer.
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {visibleReportModules.map((report) => (
               <div
                 key={report.key}
-                className="group relative bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 border border-white/20 overflow-hidden transform hover:-translate-y-2"
+                className="dash-fade-in dash-card-bg group relative rounded-lg border border-slate-200 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md motion-reduce:hover:translate-y-0"
               >
-                <div className={`absolute inset-0 bg-gradient-to-br ${report.bgColor} opacity-0 group-hover:opacity-100 transition-opacity duration-500`}></div>
 
                 <div className="relative p-6">
                   <WidgetCloseGate>
 <button
                     type="button"
                     onClick={() => void hideWidget(report.key)}
-                    className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
+                    className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
                     aria-label={`Hide ${report.name} report card`}
                   >
                     ×
                   </button>
 </WidgetCloseGate>
                   <div className="flex items-start justify-between mb-4">
-                    <div className={`w-14 h-14 bg-gradient-to-r ${report.color} rounded-xl flex items-center justify-center text-2xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                      {report.icon}
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-cyan-50 text-cyan-700 transition-colors group-hover:bg-cyan-100">
+                      <report.icon className="h-5 w-5" aria-hidden="true" />
                     </div>
-                    <span className="rounded-full bg-white/70 border border-white/80 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                      Report
-                    </span>
                   </div>
 
                   <div className="space-y-2">
-                    <h4 className="text-base font-bold text-gray-900 group-hover:text-gray-800 transition-colors duration-300">
+                    <h4 className="text-sm font-semibold text-slate-900">
                       {report.name}
                     </h4>
-                    <p className="text-sm text-gray-600 group-hover:text-gray-700 transition-colors duration-300">
+                    <p className="text-xs leading-relaxed text-slate-500">
                       {report.description}
                     </p>
                   </div>
 
                   <div className="mt-5 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-cyan-700">Ready to build</span>
+                    <span />
                     <button
                       type="button"
                       onClick={() => {
@@ -1498,69 +1403,30 @@ export default function MicrofinanceDashboard() {
                         }
                       }}
                       disabled={!report.path}
-                      className="px-3 py-1.5 rounded-lg bg-white/90 hover:bg-white text-slate-700 text-xs font-semibold border border-slate-200 transition-colors"
+                      className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-cyan-300 hover:text-cyan-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {report.path ? 'Open' : 'Coming Soon'}
                     </button>
                   </div>
-
-                  <div className="absolute bottom-0 left-0 w-0 h-1 bg-gradient-to-r from-cyan-500 to-blue-500 group-hover:w-full transition-all duration-500"></div>
                 </div>
               </div>
             ))}
           </div>
           {visibleReportModules.length === 0 && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
               All report cards are hidden. Restore them from the dashboard with admin approval.
             </div>
           )}
         </div>
-
-        {/* Quick Stats Section */}
-        <div className="mt-10 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-5">
-          {visibleQuickStatsCards.map((stat) => (
-            <div
-              key={stat.key}
-              className="relative bg-white/75 backdrop-blur-sm rounded-xl shadow-lg border border-white/20 px-4 py-4 sm:px-5 sm:py-5 md:px-6 md:py-5 overflow-hidden"
-            >
-              <WidgetCloseGate>
-<button
-                type="button"
-                onClick={() => void hideWidget(stat.key)}
-                className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-rose-50 hover:text-rose-700"
-                aria-label={`Hide ${stat.label} quick stat card`}
-              >
-                ×
-              </button>
-</WidgetCloseGate>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm md:text-[15px] leading-5 font-medium text-gray-600">{stat.label}</p>
-                  <p className="mt-1 text-lg sm:text-xl lg:text-[1.35rem] leading-tight font-bold text-gray-900 break-words [overflow-wrap:anywhere]">{stat.value}</p>
-                </div>
-                <div
-                  className={`h-10 w-10 sm:h-11 sm:w-11 md:h-12 md:w-12 shrink-0 bg-gradient-to-r ${stat.color} rounded-lg flex items-center justify-center text-lg sm:text-xl`}
-                >
-                  {stat.icon}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-        {visibleQuickStatsCards.length === 0 && (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-            All quick stat cards are hidden. Restore them from the dashboard with admin approval.
-          </div>
-        )}
       </main>
 
       {widgetNotice.open && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-black/35 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/35"
             onClick={() => setWidgetNotice({ open: false, title: '', message: '' })}
           />
-          <div className="relative w-full max-w-sm rounded-2xl border border-cyan-100 bg-white p-5 shadow-xl">
+          <div className="relative w-full max-w-sm rounded-lg border border-cyan-100 bg-white p-5 shadow-sm">
             <h3 className="text-base font-bold text-slate-900">{widgetNotice.title}</h3>
             <p className="mt-2 text-sm text-slate-600">{widgetNotice.message}</p>
             <div className="mt-4 flex justify-end">

@@ -50,6 +50,7 @@ class MicrofinanceLoanRequest extends Model
         'refund_option',
         'assumed_month_days',
         'interest_type',
+        'interest_calculation_scheme',
         'interest_rate',
         'terms_count',
         'penalty_scheme',

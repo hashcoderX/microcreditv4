@@ -371,6 +371,7 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::get('finances/reports/interest-income', [AccountingReportsController::class, 'interestIncomeReport']);
     Route::get('finances/reports/loan-disbursement', [AccountingReportsController::class, 'loanDisbursementReport']);
     Route::get('finances/assignment-options', [FinanceController::class, 'assignmentOptions']);
+    Route::get('finances/charge-summary', [FinanceController::class, 'chargeSummary']);
     Route::apiResource('finances', FinanceController::class)->only(['index', 'store', 'show', 'update']);
     Route::delete('finances/{finance}', [FinanceController::class, 'destroy']);
     Route::post('finances/{finance}/status', [FinanceController::class, 'updateStatus']);

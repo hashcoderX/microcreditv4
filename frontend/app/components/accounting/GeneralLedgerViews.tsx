@@ -125,12 +125,12 @@ function resolveIcon(group: SimpleGroupKey) {
 }
 
 function resolveAccent(group: SimpleGroupKey): string {
-  if (group === 'money') return 'from-emerald-500 to-teal-600';
-  if (group === 'owed_to_you') return 'from-cyan-500 to-blue-600';
-  if (group === 'obligations') return 'from-amber-500 to-orange-600';
-  if (group === 'income') return 'from-blue-500 to-indigo-600';
-  if (group === 'expenses') return 'from-rose-500 to-red-600';
-  return 'from-slate-500 to-slate-600';
+  if (group === 'money') return 'bg-emerald-500';
+  if (group === 'owed_to_you') return 'bg-cyan-500';
+  if (group === 'obligations') return 'bg-amber-500';
+  if (group === 'income') return 'bg-blue-500';
+  if (group === 'expenses') return 'bg-rose-500';
+  return 'bg-slate-500';
 }
 
 function friendlySubtitle(line: LedgerLine, group: SimpleGroupKey): string {
@@ -228,14 +228,14 @@ export function PreviewModeToggle({
   onChange: (mode: PreviewMode) => void;
 }) {
   return (
-    <div className="rounded-2xl border border-violet-100 bg-white/90 p-2 shadow-sm">
+    <div className="rounded-2xl border border-violet-100 bg-white p-2 shadow-sm">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => onChange('simple')}
           className={`rounded-xl px-4 py-3 text-left transition ${
             mode === 'simple'
-              ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
+              ? 'bg-emerald-600 text-white shadow-sm'
               : 'border border-violet-100 bg-white hover:bg-violet-50/60'
           }`}
         >
@@ -252,7 +252,7 @@ export function PreviewModeToggle({
           onClick={() => onChange('accountant')}
           className={`rounded-xl px-4 py-3 text-left transition ${
             mode === 'accountant'
-              ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-sm'
+              ? 'bg-violet-600 text-white shadow-sm'
               : 'border border-violet-100 bg-white hover:bg-violet-50/60'
           }`}
         >
@@ -276,7 +276,7 @@ function SimpleSummaryCards({ summary, currency }: { summary: SimpleSummary; cur
       value: amount(summary.moneyOnHand),
       hint: 'Cash + bank balances now',
       icon: Wallet,
-      accent: 'from-emerald-500 to-teal-600',
+      accent: 'bg-emerald-500',
       valueClass: 'text-emerald-700',
     },
     {
@@ -284,7 +284,7 @@ function SimpleSummaryCards({ summary, currency }: { summary: SimpleSummary; cur
       value: amount(summary.customersOweYou),
       hint: 'Outstanding loan receivable',
       icon: HandCoins,
-      accent: 'from-cyan-500 to-blue-600',
+      accent: 'bg-cyan-500',
       valueClass: 'text-cyan-700',
     },
     {
@@ -292,7 +292,7 @@ function SimpleSummaryCards({ summary, currency }: { summary: SimpleSummary; cur
       value: amount(summary.incomeEarned),
       hint: 'Earned in selected period',
       icon: TrendingUp,
-      accent: 'from-blue-500 to-indigo-600',
+      accent: 'bg-blue-500',
       valueClass: 'text-blue-700',
     },
     {
@@ -300,7 +300,7 @@ function SimpleSummaryCards({ summary, currency }: { summary: SimpleSummary; cur
       value: amount(summary.moneySpent),
       hint: 'Expenses in selected period',
       icon: TrendingDown,
-      accent: 'from-rose-500 to-red-600',
+      accent: 'bg-rose-500',
       valueClass: 'text-rose-700',
     },
   ];
@@ -310,7 +310,7 @@ function SimpleSummaryCards({ summary, currency }: { summary: SimpleSummary; cur
       {cards.map((card) => {
         const Icon = card.icon;
         return (
-          <div key={card.label} className="rounded-2xl border border-violet-100 bg-white/90 p-3.5 shadow-sm">
+          <div key={card.label} className="rounded-2xl border border-violet-100 bg-white p-3.5 shadow-sm">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{card.label}</p>
@@ -319,7 +319,7 @@ function SimpleSummaryCards({ summary, currency }: { summary: SimpleSummary; cur
                 </p>
                 <p className="mt-1 text-[10px] text-slate-500">{card.hint}</p>
               </div>
-              <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${card.accent} text-white`}>
+              <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg r ${card.accent} text-white`}>
                 <Icon className="h-3.5 w-3.5" />
               </div>
             </div>
@@ -352,7 +352,7 @@ function SimpleAccountCard({ row, currency }: { row: SimpleLedgerLine; currency:
     <div className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${row.accent} text-white`}>
+          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl r ${row.accent} text-white`}>
             <Icon className="h-4 w-4" />
           </div>
           <div className="min-w-0">

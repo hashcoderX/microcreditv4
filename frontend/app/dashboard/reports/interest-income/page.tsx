@@ -1,5 +1,6 @@
 'use client';
 
+import PageSkeleton from '@/app/components/PageSkeleton';
 import axios, { type AxiosError } from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -313,9 +314,7 @@ export default function InterestIncomeReportPage() {
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -337,7 +336,7 @@ export default function InterestIncomeReportPage() {
       <ReportFilters companies={companies} selectedCompanyId={selectedCompanyId} fromDate={fromDate} toDate={toDate} onCompanyChange={(value) => { setSelectedCompanyId(value); setRouteFilter('all'); setCenterFilter('all'); setOfficerFilter('all'); }} onFromDateChange={setFromDate} onToDateChange={setToDate} onApply={() => fetchReport()} onReset={() => { const nextFrom = monthStartIso(); const nextTo = todayIso(); setFromDate(nextFrom); setToDate(nextTo); setProductType('all'); setRouteFilter('all'); setCenterFilter('all'); setOfficerFilter('all'); fetchReport({ from_date: nextFrom, to_date: nextTo, product_type: 'all' }); }} loadingCompanies={loadingCompanies}
         extraFilters={<><div><label className={accountingLabelClass}>Product</label><select value={productType} onChange={(e) => { setProductType(e.target.value); setRouteFilter('all'); setCenterFilter('all'); setOfficerFilter('all'); }} className={accountingInputClass}><option value="all">All products</option><option value="finance">Finance</option><option value="microfinance">Micro Credit</option><option value="mortgage">Mortgage</option><option value="instant">Instant Loan</option></select></div><div><label className={accountingLabelClass}>Route</label><select value={routeFilter} onChange={(e) => { setRouteFilter(e.target.value); setCenterFilter('all'); setOfficerFilter('all'); }} className={accountingInputClass} disabled={productType !== 'microfinance'}><option value="all">All routes</option>{routeOptions.map((route) => <option key={route} value={route}>{route}</option>)}</select></div><div><label className={accountingLabelClass}>Center</label><select value={centerFilter} onChange={(e) => { setCenterFilter(e.target.value); setOfficerFilter('all'); }} className={accountingInputClass} disabled={productType !== 'microfinance'}><option value="all">All centers</option>{centerOptions.map((center) => <option key={center} value={center}>{center}</option>)}</select></div><div><label className={accountingLabelClass}>Officer</label><select value={officerFilter} onChange={(e) => setOfficerFilter(e.target.value)} className={accountingInputClass} disabled={productType !== 'microfinance'}><option value="all">All officers</option>{officerOptions.map((officer) => <option key={officer} value={officer}>{officer}</option>)}</select></div></>}
       />
-      <div className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm chart-animate-panel">
+      <div className="rounded-xl border border-violet-100 bg-white p-5 shadow-sm chart-animate-panel">
         <h2 className="text-lg font-bold text-black">Management Brief</h2>
         <p className="text-xs text-slate-600 mt-1">Highlights for concentration and quality of earnings in the selected reporting window.</p>
         <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">

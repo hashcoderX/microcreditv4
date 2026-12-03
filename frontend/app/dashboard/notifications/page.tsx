@@ -636,16 +636,16 @@ export default function NotificationsPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-white to-amber-50 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-none space-y-6">
-        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white/80 p-3 shadow-lg backdrop-blur-lg">
+        <nav className="relative z-10 rounded-2xl border border-white/20 bg-white p-3 shadow-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500">
+                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-cyan-700">
                   <span className="text-sm font-bold text-white">DOF</span>
                 </div>
-                <h1 className="max-w-[220px] truncate bg-gradient-to-r from-emerald-600 to-cyan-600 bg-clip-text text-base font-bold text-transparent sm:max-w-none sm:text-xl">
+                <h1 className="max-w-[220px] truncate text-base font-bold text-slate-900 sm:max-w-none sm:text-xl">
                   <CompanyNameText />
                 </h1>
               </div>
@@ -677,7 +677,7 @@ export default function NotificationsPage() {
                 </span>
               </button>
 
-              <div className="hidden items-center rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-left sm:flex">
+              <div className="hidden items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left sm:flex">
                 <div className="leading-tight">
                   <p className="max-w-[220px] truncate text-xs font-semibold text-slate-900">{displayName}</p>
                   <p className="truncate text-[11px] text-slate-500">{roleName}</p>
@@ -687,7 +687,7 @@ export default function NotificationsPage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-medium text-white shadow-lg transition-all duration-300 hover:from-emerald-600 hover:to-cyan-600 hover:shadow-xl sm:w-auto sm:px-6 sm:text-sm"
+                className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:w-auto"
               >
                 Logout
               </button>
@@ -695,7 +695,7 @@ export default function NotificationsPage() {
           </div>
         </nav>
 
-        <div className="rounded-3xl border border-white/80 bg-white/85 p-5 shadow-xl backdrop-blur sm:p-7">
+        <div className="rounded-xl border border-white/80 bg-white p-5 shadow-md sm:p-7">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-amber-700">
@@ -728,21 +728,21 @@ export default function NotificationsPage() {
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-white/80 bg-white/90 p-4 shadow-sm">
+          <div className="rounded-2xl border border-white/80 bg-white p-4 shadow-sm">
             <p className="text-xs uppercase tracking-wide text-slate-500">Total</p>
             <p className="mt-1 text-2xl font-bold text-slate-900">{totalCount}</p>
           </div>
-          <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50 to-white p-4 shadow-sm">
+          <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 shadow-sm">
             <p className="text-xs uppercase tracking-wide text-amber-600">Unread</p>
             <p className="mt-1 text-2xl font-bold text-amber-700">{unreadCount}</p>
           </div>
-          <div className="rounded-2xl border border-rose-100 bg-gradient-to-br from-rose-50 to-white p-4 shadow-sm">
+          <div className="rounded-2xl border border-rose-100 bg-rose-50 p-4 shadow-sm">
             <p className="text-xs uppercase tracking-wide text-rose-600">Important</p>
             <p className="mt-1 text-2xl font-bold text-rose-700">{importantCount}</p>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white/90 p-3 shadow-lg">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
           <div className="flex items-center justify-between gap-2">
             <h3 className="px-2 text-xs font-bold uppercase tracking-wide text-slate-600">Dashboard Action Center</h3>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600">Quick Filter</span>
@@ -770,7 +770,7 @@ export default function NotificationsPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/80 bg-white/90 p-4 shadow-lg">
+        <div className="rounded-2xl border border-white/80 bg-white p-4 shadow-lg">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex gap-2">
               {(['all', 'unread', 'important'] as const).map((key) => (
@@ -813,11 +813,11 @@ export default function NotificationsPage() {
 
         <div className="space-y-3">
           {loading ? (
-            <div className="rounded-2xl border border-slate-200 bg-white/90 p-8 text-center text-slate-500 shadow-sm">
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500 shadow-sm">
               Loading notifications...
             </div>
           ) : scopedNotifications.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white/90 p-8 text-center text-slate-500 shadow-sm">
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500 shadow-sm">
               No notifications found for this filter.
             </div>
           ) : (
@@ -825,7 +825,7 @@ export default function NotificationsPage() {
               <div
                 key={row.id}
                 className={`rounded-2xl border p-4 shadow-sm transition ${
-                  row.read ? 'border-slate-200 bg-white/90' : 'border-amber-200 bg-amber-50/60'
+                  row.read ? 'border-slate-200 bg-white' : 'border-amber-200 bg-amber-50/60'
                 }`}
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -888,7 +888,7 @@ export default function NotificationsPage() {
           )}
 
           {!loading && scopedNotifications.length > 0 && (
-            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Showing {(currentPage - 1) * notificationsPerPage + 1}
                 {' - '}
