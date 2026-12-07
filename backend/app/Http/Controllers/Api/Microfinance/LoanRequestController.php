@@ -5870,12 +5870,8 @@ class LoanRequestController extends Controller
             ], 422);
         }
 
-        $template = CompanyDocumentTemplate::query()
-            ->where('company_id', $companyId)
-            ->where('template_type', $templateType)
-            ->where('is_active', true)
-            ->latest('id')
-            ->first();
+        // Microfinance's own template first (e.g. mf_loan_agreement), then the shared old type.
+        $template = CompanyDocumentTemplate::activeFor($companyId, $templateType);
 
         if (!$template) {
             Log::warning('Download loan document failed: No active template found', [
@@ -5994,7 +5990,7 @@ class LoanRequestController extends Controller
             ], 403);
         }
 
-        return $this->downloadLoanDocumentByTemplate($loanRequest, 'loan_agreement', 'loan_agreement');
+        return $this->downloadLoanDocumentByTemplate($loanRequest, 'mf_loan_agreement', 'loan_agreement');
     }
 
     public function downloadReminderLetter(Request $request, MicrofinanceLoanRequest $loanRequest)
@@ -6005,7 +6001,7 @@ class LoanRequestController extends Controller
             ], 403);
         }
 
-        return $this->downloadLoanDocumentByTemplate($loanRequest, 'reminder_letter', 'reminder_letter');
+        return $this->downloadLoanDocumentByTemplate($loanRequest, 'mf_reminder_letter', 'reminder_letter');
     }
 
     public function downloadLegalLetter(Request $request, MicrofinanceLoanRequest $loanRequest)
@@ -6016,7 +6012,7 @@ class LoanRequestController extends Controller
             ], 403);
         }
 
-        return $this->downloadLoanDocumentByTemplate($loanRequest, 'arrears_letter', 'legal_letter');
+        return $this->downloadLoanDocumentByTemplate($loanRequest, 'mf_arrears_letter', 'legal_letter');
     }
 
     public function destroy(Request $request, MicrofinanceLoanRequest $loanRequest)

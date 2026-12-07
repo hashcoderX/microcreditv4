@@ -205,9 +205,13 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::post('companies/{company}/logo', [CompanyController::class, 'uploadLogo']);
     Route::get('companies/{company}/backup', [CompanyController::class, 'backup']);
     Route::get('companies/{company}/database-backup', [CompanyController::class, 'databaseBackup']);
+    Route::get('document-template-types', [CompanyDocumentTemplateController::class, 'types']);
     Route::get('companies/{company}/document-templates', [CompanyDocumentTemplateController::class, 'index']);
     Route::post('companies/{company}/document-templates', [CompanyDocumentTemplateController::class, 'store']);
     Route::get('companies/{company}/document-templates/{template}/view', [CompanyDocumentTemplateController::class, 'view']);
+    Route::get('companies/{company}/document-templates/{template}/fields', [CompanyDocumentTemplateController::class, 'fields']);
+    Route::post('companies/{company}/document-templates/{template}/analyze', [CompanyDocumentTemplateController::class, 'analyze']);
+    Route::patch('companies/{company}/document-templates/{template}/fields/{field}', [CompanyDocumentTemplateController::class, 'updateField']);
     Route::delete('companies/{company}/document-templates/{template}', [CompanyDocumentTemplateController::class, 'destroy']);
     Route::get('companies/{company}/accounts', [CompanyAccountController::class, 'index']);
     Route::post('companies/{company}/accounts', [CompanyAccountController::class, 'store']);
@@ -389,6 +393,7 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::delete('finances/{finance}/collections/{collection}', [FinanceController::class, 'destroyCollection']);
     Route::get('finances/{finance}/documents', [FinanceController::class, 'documents']);
     Route::post('finances/{finance}/documents', [FinanceController::class, 'storeDocument']);
+    Route::get('finances/{finance}/agreement/download', [FinanceController::class, 'downloadAgreement']);
     Route::get('finance-product-types', [FinanceProductTypeController::class, 'index']);
     Route::post('finance-product-types', [FinanceProductTypeController::class, 'store']);
 

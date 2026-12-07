@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AccountingExpense;
 use App\Models\AccountingRefund;
 use App\Models\Company;
+use App\Models\CompanyDocumentTemplate;
 use App\Models\CompanyAccount;
 use App\Models\Customer;
 use App\Models\DraftLoan;
@@ -31,12 +32,17 @@ use App\Models\User;
 use App\Services\SmsGatewayService;
 use App\Services\WhatsappGatewayService;
 use App\Services\SpeedDraftCalculator;
+use App\Services\Documents\DocumentTemplateAnalyzer;
+use App\Services\Documents\DocumentTemplateTypes;
+use App\Services\Documents\DocxPdfConverter;
+use App\Services\Documents\DocxTemplateFiller;
 use Carbon\Carbon;
 use Illuminate\Support\Arr;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class FinanceController extends Controller
 {
@@ -5834,5 +5840,118 @@ class FinanceController extends Controller
             'message' => 'Document uploaded successfully',
             'document' => $document,
         ], 201);
+    }
+
+    /**
+     * Download agreement: fills the branch's active "Loan Agreement" template
+     * (Company Settings → Document templates) with this finance's details.
+     *
+     * No AI here. The template was analysed once on upload (DocumentTemplateAnalyzer):
+     * each fill-in spot's Word position and data field are saved in
+     * document_template_fields. This only writes the values at those positions.
+     * Result: PDF (same layout as the template), or the filled .docx when no
+     * PDF converter is available on the server.
+     */
+    public function downloadAgreement(
+        Request $request,
+        int $id,
+        DocxTemplateFiller $filler,
+        DocumentTemplateAnalyzer $analyzer,
+        DocxPdfConverter $converter
+    ) {
+        $finance = $this->resolveFinanceOrFail($request, $id, ['customer']);
+
+        // Speed Draft: own agreement first, then the leasing agreement, then the shared one.
+        $templateType = self::isDraftLoanProductType((string) $finance->product_type) ? 'speed_draft_agreement' : 'finance_agreement';
+        $template = CompanyDocumentTemplate::activeFor((int) $finance->branch_id, $templateType);
+        if (!$template) {
+            return response()->json([
+                'message' => 'No active "' . DocumentTemplateTypes::label($templateType) . '" template for this branch. Upload one in Company Settings → Document templates.',
+            ], 404);
+        }
+
+        $workDir = storage_path('app/tmp/agreements');
+        if (!is_dir($workDir)) {
+            mkdir($workDir, 0775, true);
+        }
+        $baseName = 'agreement_FIN-' . str_pad((string) $finance->id, 6, '0', STR_PAD_LEFT);
+        $docxPath = $workDir . DIRECTORY_SEPARATOR . $baseName . '_' . Str::random(8) . '.docx';
+
+        try {
+            // Templates uploaded before this feature are analysed here once, then saved.
+            $template = $analyzer->ensureReady($template);
+            $fills = $analyzer->fillsFor($template, $this->agreementFieldValues($finance));
+            $filled = $filler->fillAt($analyzer->templatePath($template), $fills, $docxPath);
+        } catch (\RuntimeException $e) {
+            @unlink($docxPath);
+
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        // PDF only: the Word file is a working copy and is never sent to the user.
+        $pdfPath = $converter->convert($docxPath);
+        @unlink($docxPath);
+        if ($pdfPath === null) {
+            return response()->json([
+                'message' => 'The agreement PDF could not be created on the server. Microsoft Word (or LibreOffice) must be installed on the server. Details are in the backend log.',
+            ], 500);
+        }
+
+        return response()->download($pdfPath, $baseName . '.pdf', [
+            'Content-Type' => 'application/pdf',
+            'X-Agreement-Format' => 'pdf',
+            'X-Agreement-Mapping' => (string) $template->analysis_source,
+            'X-Agreement-Filled' => (string) $filled,
+            'Access-Control-Expose-Headers' => 'Content-Disposition, X-Agreement-Mapping, X-Agreement-Filled, X-Agreement-Format',
+        ])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Real values for the agreement, worked out on the server with the same helpers
+     * as the rest of the Finance module. Never sent to Claude.
+     *
+     * @return array<string, string>
+     */
+    private function agreementFieldValues(Finance $finance): array
+    {
+        $customer = $finance->customer ? $this->normalizeFinanceCustomer($finance->customer) : null;
+        $company = Company::query()->find((int) $finance->branch_id);
+        $vehicle = is_array($finance->vehicle_details) ? $finance->vehicle_details : [];
+        $money = static fn ($value): string => number_format((float) $value, 2);
+        $date = static fn ($value): string => $value ? Carbon::parse((string) $value)->format('Y-m-d') : '';
+
+        $endDate = $this->resolveFinanceScheduleEndDate($finance);
+        $schedule = $this->financeContractSchedule($finance);
+        $frequency = strtolower(trim((string) $finance->installment_frequency));
+
+        return array_map(static fn ($value) => trim((string) $value), [
+            'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+            'customer_address' => (string) ($customer?->permanent_address ?: $customer?->current_address ?: ''),
+            'customer_phone' => (string) ($customer?->phone ?? ''),
+            'customer_nic' => (string) ($customer?->nic_passport ?: $customer?->old_nic ?: $customer?->passport_no ?: ''),
+            'customer_code' => (string) ($customer?->customer_code ?? ''),
+            'finance_ref' => 'FIN-' . str_pad((string) $finance->id, 6, '0', STR_PAD_LEFT),
+            'loan_date' => $date($finance->start_date),
+            'complete_date' => $endDate ? $endDate->format('Y-m-d') : '',
+            'loan_amount' => $money($finance->financed_amount ?: $finance->amount),
+            'interest_rate' => number_format((float) $finance->interest_rate, 2) . '% per year',
+            'loan_period' => ((int) $finance->tenure_months) > 0 ? ((int) $finance->tenure_months) . ' months' : '',
+            'installment_amount' => $money($finance->installment_amount),
+            'installment_count' => count($schedule) > 0 ? (string) count($schedule) : '',
+            'installment_frequency' => $frequency !== '' ? ucfirst($frequency) : '',
+            'first_due_date' => count($schedule) > 0 ? $schedule[0]['due_date']->format('Y-m-d') : '',
+            'maturity_amount' => $money($this->resolveFinanceRefundAmount($finance)),
+            'down_payment' => (float) $finance->down_payment > 0 ? $money($finance->down_payment) : '',
+            'product_name' => (string) ($finance->product_type ?? ''),
+            'vehicle_reg_no' => (string) ($vehicle['vehicle_no'] ?? $vehicle['registration_no'] ?? ''),
+            'vehicle_engine_no' => (string) ($vehicle['engine_no'] ?? ''),
+            'vehicle_chassis_no' => (string) ($vehicle['chassis_no'] ?? ''),
+            'vehicle_make_model' => (string) ($vehicle['make_model'] ?? ''),
+            'vehicle_year' => (string) ($vehicle['year'] ?? ''),
+            'agreement_date' => $this->businessToday()->format('Y-m-d'),
+            'company_name' => (string) ($company?->name ?? ''),
+            'company_address' => (string) ($company?->address ?? ''),
+            'company_phone' => (string) ($company?->phone ?? ''),
+        ]);
     }
 }

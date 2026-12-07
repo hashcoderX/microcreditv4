@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    // Claude AI (Anthropic). The key lives only in .env – never in code or git.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
+        'timeout' => (float) env('ANTHROPIC_TIMEOUT', 120),
+    ],
+
+    // Agreement PDF: LibreOffice (path to soffice.exe) if set, else Microsoft Word on Windows.
+    'documents' => [
+        'libreoffice_path' => env('DOCUMENT_PDF_LIBREOFFICE_PATH'),
+        'use_ms_word' => (bool) env('DOCUMENT_PDF_USE_MS_WORD', true),
+    ],
+
 ];

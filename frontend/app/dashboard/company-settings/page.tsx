@@ -16,6 +16,7 @@ import {
   Eye,
   FileText,
   Globe,
+  ListChecks,
   Mail,
   MapPin,
   MessageCircle,
@@ -469,17 +470,44 @@ type Company = {
 
 type CompanyTemplate = {
   id: number;
-  template_type:
-    | 'loan_agreement'
-    | 'reminder_letter'
-    | 'arrears_letter'
-    | 'mortgage_agreement'
-    | 'mortgage_reminder'
-    | 'mortgage_legal_letter';
+  /** Key from GET /api/document-template-types (e.g. finance_agreement, mf_loan_agreement). */
+  template_type: string;
   original_name: string;
   is_active: boolean;
   created_at?: string;
   file_url?: string;
+  /** pending | ready | unsupported | failed – set when the template is analysed on upload. */
+  analysis_status?: 'pending' | 'ready' | 'unsupported' | 'failed';
+  /** claude | basic */
+  analysis_source?: string | null;
+  analysis_message?: string | null;
+  analyzed_at?: string | null;
+  fields_count?: number;
+  mapped_fields_count?: number;
+};
+
+/** One saved fill-in spot of a template (Word position + data field). */
+type TemplateFieldRow = {
+  id: number;
+  slot_no: number;
+  kind: 'table_cell' | 'line';
+  label: string;
+  position: string;
+  field_key: string;
+  mapped_by: string;
+};
+
+/** Template types grouped by module (one source of truth on the server: DocumentTemplateTypes). */
+type TemplateTypeGroup = {
+  key: string;
+  label: string;
+  types: { key: string; label: string; description: string; auto_fill: boolean }[];
+};
+
+type TemplateFieldsModal = {
+  template: CompanyTemplate;
+  fields: TemplateFieldRow[];
+  options: { key: string; description: string }[];
 };
 
 type MFHoliday = {
@@ -540,10 +568,15 @@ export default function CompanySettingsPage() {
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showNoticeModal, setShowNoticeModal] = useState(false);
   const [templates, setTemplates] = useState<CompanyTemplate[]>([]);
-  const [templateType, setTemplateType] = useState<CompanyTemplate['template_type']>('loan_agreement');
+  const [templateType, setTemplateType] = useState<string>('finance_agreement');
+  const [templateTypeGroups, setTemplateTypeGroups] = useState<TemplateTypeGroup[]>([]);
   const [templateFile, setTemplateFile] = useState<File | null>(null);
   const [uploadingTemplate, setUploadingTemplate] = useState(false);
   const [deletingTemplateId, setDeletingTemplateId] = useState<number | null>(null);
+  const [fieldsModal, setFieldsModal] = useState<TemplateFieldsModal | null>(null);
+  const [fieldsLoadingId, setFieldsLoadingId] = useState<number | null>(null);
+  const [analysingTemplate, setAnalysingTemplate] = useState(false);
+  const [savingFieldId, setSavingFieldId] = useState<number | null>(null);
   const [backingUp, setBackingUp] = useState(false);
   const [backingUpDatabase, setBackingUpDatabase] = useState(false);
   const [dbBackupProgressPercent, setDbBackupProgressPercent] = useState(0);
@@ -794,13 +827,33 @@ export default function CompanySettingsPage() {
     setLogoFile(null);
   };
 
-  const templateLabel = (type: CompanyTemplate['template_type']) => {
-    if (type === 'loan_agreement') return 'Loan Agreement';
-    if (type === 'reminder_letter') return 'Reminder Letter';
-    if (type === 'arrears_letter') return 'Arrears Letter';
-    if (type === 'mortgage_agreement') return 'Mortgage Agreement';
-    if (type === 'mortgage_reminder') return 'Mortgage Reminder';
-    return 'Mortgage Legal Letter';
+  const templateTypeInfo = useMemo(() => {
+    const map: Record<string, { label: string; group: string; description: string; autoFill: boolean }> = {};
+    templateTypeGroups.forEach((group) => {
+      group.types.forEach((type) => {
+        map[type.key] = { label: type.label, group: group.label, description: type.description, autoFill: type.auto_fill };
+      });
+    });
+    return map;
+  }, [templateTypeGroups]);
+
+  /** "Leasing / Hire Purchase Agreement" (module name added when the label alone is not clear). */
+  const templateLabel = (type: string) => {
+    const info = templateTypeInfo[type];
+    if (!info) return type.replace(/_/g, ' ');
+    const groupName = info.group.split(' (')[0];
+    return info.label.includes(groupName) || info.group.startsWith('Shared') ? info.label : `${groupName} – ${info.label}`;
+  };
+
+  const fetchTemplateTypes = async (authToken: string) => {
+    try {
+      const response = await axios.get('/api/document-template-types', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      setTemplateTypeGroups(Array.isArray(response.data?.groups) ? response.data.groups : []);
+    } catch {
+      setTemplateTypeGroups([]);
+    }
   };
 
   const formatDate = (value?: string | null) => {
@@ -941,7 +994,7 @@ export default function CompanySettingsPage() {
         const firstId = Number(rows[0].id);
         setSelectedCompanyId(firstId);
         loadFormFromCompany(rows[0]);
-        await fetchTemplates(authToken, firstId);
+        await Promise.all([fetchTemplates(authToken, firstId), fetchTemplateTypes(authToken)]);
       } else {
         setSelectedCompanyId(null);
         loadFormFromCompany(null);
@@ -1483,16 +1536,28 @@ export default function CompanySettingsPage() {
     formData.append('template', templateFile);
 
     try {
-      await axios.post(`/api/companies/${selectedCompanyId}/document-templates`, formData, {
+      const response = await axios.post(`/api/companies/${selectedCompanyId}/document-templates`, formData, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'multipart/form-data',
         },
+        timeout: 180000,
       });
 
       await fetchTemplates(token, selectedCompanyId);
       setTemplateFile(null);
-      setNotice({ type: 'success', text: `${templateLabel(templateType)} template uploaded successfully.` });
+      const saved = response.data?.data as CompanyTemplate | undefined;
+      const label = templateLabel(templateType);
+      if (saved?.analysis_status === 'ready') {
+        setNotice({
+          type: 'success',
+          text: `${label} template uploaded and analysed: ${saved.mapped_fields_count ?? 0} of ${saved.fields_count ?? 0} spots will be filled automatically.${saved.analysis_message ? ` ${saved.analysis_message}` : ''} Click "Fields" to check them.`,
+        });
+      } else if (saved?.analysis_status === 'failed') {
+        setNotice({ type: 'error', text: `${label} template uploaded, but it could not be analysed: ${saved.analysis_message || 'unknown error'}` });
+      } else {
+        setNotice({ type: 'success', text: `${label} template uploaded successfully.${saved?.analysis_message ? ` ${saved.analysis_message}` : ''}` });
+      }
     } catch (error: any) {
       const validationErrors = error?.response?.data?.errors;
       if (validationErrors) {
@@ -1529,6 +1594,79 @@ export default function CompanySettingsPage() {
       setTimeout(() => window.URL.revokeObjectURL(url), 10000);
     } catch (error: any) {
       setNotice({ type: 'error', text: error?.response?.data?.message || 'Unable to open template file.' });
+    }
+  };
+
+  const applyFieldsPayload = (data: any) => {
+    const template = data?.template as CompanyTemplate | undefined;
+    if (!template) return;
+    setFieldsModal({
+      template,
+      fields: Array.isArray(data?.fields) ? (data.fields as TemplateFieldRow[]) : [],
+      options: Array.isArray(data?.field_options) ? data.field_options : [],
+    });
+    setTemplates((current) => current.map((row) => (row.id === template.id ? { ...row, ...template } : row)));
+  };
+
+  /** Opens the saved fill-in spots of a template (analysed on upload). */
+  const handleTemplateFields = async (templateId: number) => {
+    if (!token || !selectedCompanyId) return;
+    setFieldsLoadingId(templateId);
+    try {
+      const response = await axios.get(
+        `/api/companies/${selectedCompanyId}/document-templates/${templateId}/fields`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      applyFieldsPayload(response.data);
+    } catch (error: any) {
+      setNotice({ type: 'error', text: error?.response?.data?.message || 'Unable to load template fields.' });
+    } finally {
+      setFieldsLoadingId(null);
+    }
+  };
+
+  /** Runs the Claude analysis again. Replaces all saved spots, including manual changes. */
+  const handleTemplateAnalyse = async () => {
+    if (!token || !selectedCompanyId || !fieldsModal) return;
+    const hasManual = fieldsModal.fields.some((field) => field.mapped_by === 'manual');
+    if (hasManual && !window.confirm('Analyse again will replace your manual field changes. Continue?')) return;
+    setAnalysingTemplate(true);
+    try {
+      const response = await axios.post(
+        `/api/companies/${selectedCompanyId}/document-templates/${fieldsModal.template.id}/analyze`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` }, timeout: 180000 }
+      );
+      applyFieldsPayload(response.data);
+    } catch (error: any) {
+      setNotice({ type: 'error', text: error?.response?.data?.message || 'Template analysis failed.' });
+    } finally {
+      setAnalysingTemplate(false);
+    }
+  };
+
+  /** Staff correction: which data field goes in one spot ("none" = leave empty). */
+  const handleTemplateFieldChange = async (fieldId: number, fieldKey: string) => {
+    if (!token || !selectedCompanyId || !fieldsModal) return;
+    setSavingFieldId(fieldId);
+    try {
+      const response = await axios.patch(
+        `/api/companies/${selectedCompanyId}/document-templates/${fieldsModal.template.id}/fields/${fieldId}`,
+        { field_key: fieldKey },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const saved = response.data?.field as TemplateFieldRow | undefined;
+      if (saved) {
+        const fields = fieldsModal.fields.map((field) => (field.id === saved.id ? saved : field));
+        const mapped = fields.filter((field) => field.field_key !== 'none').length;
+        const templateId = fieldsModal.template.id;
+        setFieldsModal({ ...fieldsModal, fields, template: { ...fieldsModal.template, mapped_fields_count: mapped } });
+        setTemplates((rows) => rows.map((row) => (row.id === templateId ? { ...row, mapped_fields_count: mapped } : row)));
+      }
+    } catch (error: any) {
+      setNotice({ type: 'error', text: error?.response?.data?.message || 'Unable to save the field.' });
+    } finally {
+      setSavingFieldId(null);
     }
   };
 
@@ -2817,10 +2955,12 @@ export default function CompanySettingsPage() {
                     <div className="rounded-2xl border border-indigo-100 bg-indigo-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Documentation templates</p>
                       <p className="text-xs text-slate-600 mt-0.5">
-                        Upload .docx templates. On loan approval, the system fills placeholders automatically.
+                        Upload a .docx template with labels and empty spaces (for example a table row &quot;Name | empty cell&quot; or a line &quot;ENGINE NO:&quot;).
+                        On upload, Claude AI reads only the labels once and saves where each value goes. Downloads then fill the document from the saved
+                        positions with no AI, so AI credits are used only once per template. Customer details are never sent to Claude.
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-2 font-mono">
-                        Placeholders: customer_name, customer_no, issue_date, installment, principal, total_payable, loan_product, request_no, company_name
+                      <p className="text-[11px] text-slate-500 mt-2">
+                        Click <span className="font-bold">Fields</span> on a template to check each spot or change its field.
                       </p>
                     </div>
 
@@ -2829,16 +2969,27 @@ export default function CompanySettingsPage() {
                         <label className={labelClass}>Template type</label>
                         <select
                           value={templateType}
-                          onChange={(e) => setTemplateType(e.target.value as CompanyTemplate['template_type'])}
+                          onChange={(e) => setTemplateType(e.target.value)}
                           className={inputClass}
                         >
-                          <option value="loan_agreement">Loan Agreement</option>
-                          <option value="reminder_letter">Reminder Letter</option>
-                          <option value="arrears_letter">Arrears Letter</option>
-                          <option value="mortgage_agreement">Mortgage Agreement</option>
-                          <option value="mortgage_reminder">Mortgage Reminder</option>
-                          <option value="mortgage_legal_letter">Mortgage Legal Letter</option>
+                          {templateTypeGroups.length === 0 && <option value={templateType}>Loading types…</option>}
+                          {templateTypeGroups.map((group) => (
+                            <optgroup key={group.key} label={group.label}>
+                              {group.types.map((type) => (
+                                <option key={type.key} value={type.key}>
+                                  {type.label}
+                                  {type.auto_fill ? ' (auto-fill)' : ''}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
                         </select>
+                        {templateTypeInfo[templateType] && (
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            {templateTypeInfo[templateType].description}
+                            {!templateTypeInfo[templateType].autoFill && ' Stored for staff to download and print; not filled automatically yet.'}
+                          </p>
+                        )}
                       </div>
 
                       <div>
@@ -2858,7 +3009,7 @@ export default function CompanySettingsPage() {
                           className="inline-flex w-full lg:w-auto items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
                         >
                           <Upload className="h-4 w-4" />
-                          {uploadingTemplate ? 'Uploading…' : 'Upload template'}
+                          {uploadingTemplate ? 'Uploading & analysing…' : 'Upload template'}
                         </button>
                       </div>
                     </form>
@@ -2870,6 +3021,7 @@ export default function CompanySettingsPage() {
                             <th className="px-4 py-3">Type</th>
                             <th className="px-4 py-3">File</th>
                             <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3">Auto-fill</th>
                             <th className="px-4 py-3">Uploaded</th>
                             <th className="px-4 py-3 text-right">Actions</th>
                           </tr>
@@ -2877,7 +3029,7 @@ export default function CompanySettingsPage() {
                         <tbody className="divide-y divide-cyan-50">
                           {templates.length === 0 ? (
                             <tr>
-                              <td colSpan={5} className="px-4 py-10 text-center">
+                              <td colSpan={6} className="px-4 py-10 text-center">
                                 <FileText className="h-8 w-8 text-cyan-400 mx-auto" />
                                 <p className="mt-2 text-sm font-semibold text-slate-700">No templates uploaded yet</p>
                               </td>
@@ -2898,6 +3050,22 @@ export default function CompanySettingsPage() {
                                     {item.is_active ? 'Active' : 'Archived'}
                                   </span>
                                 </td>
+                                <td className="px-4 py-3 text-xs" title={item.analysis_message || ''}>
+                                  {item.analysis_status === 'ready' ? (
+                                    <span className="font-semibold text-emerald-700">
+                                      {item.mapped_fields_count ?? 0} of {item.fields_count ?? 0} spots
+                                      <span className="ml-1 font-normal text-slate-500">
+                                        ({item.analysis_source === 'claude' ? 'Claude AI' : 'basic match'})
+                                      </span>
+                                    </span>
+                                  ) : item.analysis_status === 'failed' ? (
+                                    <span className="font-semibold text-rose-700">Analysis failed</span>
+                                  ) : item.analysis_status === 'unsupported' ? (
+                                    <span className="text-slate-500">Not filled automatically</span>
+                                  ) : (
+                                    <span className="text-amber-700">Not analysed yet</span>
+                                  )}
+                                </td>
                                 <td className="px-4 py-3 text-slate-600">{item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</td>
                                 <td className="px-4 py-3">
                                   <div className="flex items-center justify-end gap-2">
@@ -2909,6 +3077,17 @@ export default function CompanySettingsPage() {
                                       <Eye className="h-3.5 w-3.5" />
                                       View
                                     </button>
+                                    {item.analysis_status !== 'unsupported' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleTemplateFields(item.id)}
+                                        disabled={fieldsLoadingId === item.id}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+                                      >
+                                        <ListChecks className="h-3.5 w-3.5" />
+                                        {fieldsLoadingId === item.id ? '…' : 'Fields'}
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -4727,6 +4906,123 @@ export default function CompanySettingsPage() {
                   Go to login
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {fieldsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-xl border border-indigo-200 bg-white shadow-2xl overflow-hidden">
+            <div className="bg-indigo-600 px-6 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <ListChecks className="h-5 w-5 text-white shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-lg font-extrabold text-white">Template fields</h3>
+                  <p className="text-xs text-indigo-100 truncate">
+                    {templateLabel(fieldsModal.template.template_type)} · {fieldsModal.template.original_name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFieldsModal(null)}
+                className="rounded-lg p-1.5 text-white hover:bg-white/15"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="px-6 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div className="text-xs text-slate-600">
+                {fieldsModal.template.analysis_status === 'ready' ? (
+                  <>
+                    <span className="font-bold text-emerald-700">
+                      {fieldsModal.template.mapped_fields_count ?? 0} of {fieldsModal.template.fields_count ?? fieldsModal.fields.length} spots filled
+                    </span>{' '}
+                    · analysed by {fieldsModal.template.analysis_source === 'claude' ? 'Claude AI' : 'basic word match'}
+                    {fieldsModal.template.analyzed_at ? ` on ${new Date(fieldsModal.template.analyzed_at).toLocaleString()}` : ''}
+                  </>
+                ) : (
+                  <span className="font-bold text-rose-700">Not ready: {fieldsModal.template.analysis_message || 'not analysed yet'}</span>
+                )}
+                {fieldsModal.template.analysis_status === 'ready' && fieldsModal.template.analysis_message && (
+                  <p className="mt-1 text-amber-700">{fieldsModal.template.analysis_message}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleTemplateAnalyse}
+                disabled={analysingTemplate}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60"
+                title="Ask Claude AI to read the template again (uses AI credits once)"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${analysingTemplate ? 'animate-spin' : ''}`} />
+                {analysingTemplate ? 'Analysing…' : 'Analyse again'}
+              </button>
+            </div>
+
+            <div className="overflow-y-auto">
+              {fieldsModal.fields.length === 0 ? (
+                <p className="px-6 py-10 text-center text-sm text-slate-500">No fill-in spots saved for this template.</p>
+              ) : (
+                <table className="min-w-full text-sm text-left text-slate-700">
+                  <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                    <tr>
+                      <th className="px-4 py-2">#</th>
+                      <th className="px-4 py-2">Label in template</th>
+                      <th className="px-4 py-2">Position in Word file</th>
+                      <th className="px-4 py-2">Fill with</th>
+                      <th className="px-4 py-2">Set by</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {fieldsModal.fields.map((field) => (
+                      <tr key={field.id} className={field.field_key === 'none' ? 'bg-slate-50/60' : ''}>
+                        <td className="px-4 py-2 text-xs text-slate-500">{field.slot_no + 1}</td>
+                        <td className="px-4 py-2 font-semibold text-slate-900">{field.label}</td>
+                        <td className="px-4 py-2 text-xs text-slate-600">{field.position}</td>
+                        <td className="px-4 py-2">
+                          <select
+                            value={field.field_key}
+                            disabled={savingFieldId === field.id || analysingTemplate}
+                            onChange={(e) => handleTemplateFieldChange(field.id, e.target.value)}
+                            className="w-full min-w-[220px] rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs disabled:opacity-60"
+                          >
+                            <option value="none">— Leave empty —</option>
+                            {fieldsModal.options.map((option) => (
+                              <option key={option.key} value={option.key}>
+                                {option.description}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-4 py-2 text-xs text-slate-500">
+                          {savingFieldId === field.id
+                            ? 'Saving…'
+                            : field.mapped_by === 'claude'
+                              ? 'Claude AI'
+                              : field.mapped_by === 'manual'
+                                ? 'Staff'
+                                : 'Basic match'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="px-6 py-3 border-t border-slate-100 flex items-center justify-between gap-3">
+              <p className="text-[11px] text-slate-500">Changes save at once. Downloads use these saved spots with no AI.</p>
+              <button
+                type="button"
+                onClick={() => setFieldsModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

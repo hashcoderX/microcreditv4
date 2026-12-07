@@ -11,6 +11,172 @@ Each update says:
 
 ---
 
+## 2026-12-07 – Download Agreement gives PDF only (PDF failed under the web server)
+
+**Problem**
+- Download Agreement gave a Word (.docx) file instead of a PDF.
+- Cause 1: `php artisan serve` starts the web server with almost no Windows environment variables (it keeps only `SYSTEMROOT` in capitals; Windows writes `SystemRoot`). PowerShell could not start: error 8009001d. Then the system fell back to the .docx.
+- Cause 2: without `TEMP`, the process helper tried to write temp files to `C:\Windows` (not allowed).
+- Cause 3: the Word script called `Quit` the wrong way, so **Word stayed open in the background after every PDF**.
+
+**What we changed**
+- The PDF converter now gives PowerShell and Word the Windows variables they need, and writes its temp files to `backend/storage/app/tmp`.
+- The Word script fills the user's folders (profile, AppData, temp) from Windows itself when they are missing, turns off all Word prompts and macros, and closes Word correctly.
+- Download Agreement now sends **PDF only**. If the PDF cannot be made, the user sees a clear error. The Word file is never sent.
+- Errors from PowerShell are now readable in `laravel.log`.
+- Tested with an empty environment (same as `artisan serve`): PDF made in about 4 seconds, no Word left running.
+- Closed 4 hidden Word processes left over from the tests.
+
+**Files**
+- `backend/app/Services/Documents/DocxPdfConverter.php`
+- `backend/scripts/windows/docx-to-pdf.ps1`
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `frontend/app/dashboard/finance/approvals/page.tsx`
+
+**You need to do**
+- Microsoft Word must stay installed on the server PC (or set `DOCUMENT_PDF_LIBREOFFICE_PATH` in `.env`).
+
+---
+
+## 2026-12-07 – More document template types, one set per module
+
+**Problem**
+- Only 6 template types. Microfinance and Finance (leasing) both used the same "Loan Agreement" file, and a branch can have only one active. A leasing agreement and a microfinance agreement could not both be kept.
+- No types for Instant Loan, Speed Draft, application forms, guarantor agreements, valuation reports or settlement letters.
+- The type list was a fixed database list (ENUM), so each new type needed a database change.
+
+**What we changed**
+- 34 template types, grouped by module in the upload dropdown:
+  - **Microfinance**: Loan Application Form, Loan Agreement, Guarantor Agreement, Group / Center Agreement, Loan Release Voucher, Payment Reminder Letter, Arrears / Legal Letter, Loan Settlement Letter
+  - **Instant Loan**: Application Form, Agreement, Reminder Letter, Arrears / Legal Letter, Settlement Letter
+  - **Finance (Vehicle Leasing / Hire Purchase)**: Leasing Application Form, Leasing / Hire Purchase Agreement, Guarantor Agreement, Vehicle Inspection / Valuation Report, RMV Letter (Absolute Owner), Rental Reminder Letter, Default / Termination Notice, Settlement & Ownership Transfer Letter
+  - **Speed Draft**: Agreement, Reminder Letter, Settlement Letter
+  - **Mortgage**: Application Form, Agreement, Mortgage Bond (Deed), Guarantor Agreement, Property Valuation Report, Reminder, Legal Letter, Release Letter
+  - **Shared (old)**: Loan Agreement, Reminder Letter, Arrears Letter. These still work as a fallback.
+- The list lives in one place: `DocumentTemplateTypes` (backend). The dropdown loads it from `GET /api/document-template-types`. To add a type later, edit only that file.
+- `template_type` column changed from ENUM to text (VARCHAR 60). Existing values are kept.
+- Download buttons now look for the module's own template first, then the shared old one:
+  - Finance **Download Agreement**: Leasing / Hire Purchase Agreement → shared Loan Agreement
+  - Speed Draft products: Speed Draft Agreement → Leasing Agreement → shared Loan Agreement
+  - Microfinance agreement / reminder / legal letter: Microfinance type → shared type
+- Auto-fill (analysed once on upload) works for: Leasing / Hire Purchase Agreement, Speed Draft Agreement and the shared Loan Agreement. Other types are stored for staff to download and print; they are not filled automatically yet.
+
+**Files**
+- `backend/app/Services/Documents/DocumentTemplateTypes.php` (new)
+- `backend/database/migrations/2026_12_07_110000_change_template_type_to_string_on_company_document_templates.php` (new)
+- `backend/app/Models/CompanyDocumentTemplate.php` (`activeFor()`)
+- `backend/app/Services/Documents/DocumentFieldCatalogue.php`
+- `backend/app/Http/Controllers/Api/CompanyDocumentTemplateController.php`, `FinanceController.php`, `Microfinance/LoanRequestController.php`
+- `backend/routes/api.php`
+- `frontend/app/dashboard/company-settings/page.tsx`
+
+**You need to do**
+- Backup before the change: `backend/storage/app/backups/company_document_templates_20261207_124706.sql`.
+- The old Agreement_Template.docx was deleted from the settings page at 12:42 (Activity Log, can be restored). Upload it again as **Finance → Leasing / Hire Purchase Agreement**.
+- Live deploy: `php artisan migrate`, then `php artisan cache:clear`.
+- Instant Loan and Mortgage have no download buttons yet. Their templates are only stored for now.
+
+---
+
+## 2026-12-07 – Document templates: Claude AI analyses the template once on upload, downloads use no AI
+
+**Problem**
+- Each agreement download depended on Claude AI (the answer was only kept in the cache). If the cache was cleared, Claude was asked again, using AI credits.
+- Nobody could see or correct where each value is written in the template.
+
+**What we changed**
+- **On upload** (Company Settings → Document templates), the system reads the .docx once. Claude AI gets **only the labels** (for example "NIC No", "CHASSISS NO"), never customer data, and says which field goes in each spot.
+- Each fill-in spot is saved in a **new table `document_template_fields`** with its position in the Word file:
+  - table spot: table / row / column of the empty cell (like X / Y in a grid)
+  - line spot: paragraph number
+  - the field to write there (`field_key`), and who set it (`claude`, `basic` or `manual`)
+- New columns on `company_document_templates`: `file_hash`, `analysis_status` (pending / ready / unsupported / failed), `analysis_source`, `analysis_message`, `analyzed_at`.
+- **On download** (Download Agreement button), the values are written at the saved positions. **No AI call.** Tested: two downloads of FIN-000075, 26 spots filled each time, 0 Claude calls.
+- Safety: if a saved position no longer has the same label (template file changed), the download stops with a clear message instead of writing in the wrong place. If the file on disk changes, it is analysed again automatically.
+- If Claude is not available on upload, a simple word match is used and the page says to check the fields.
+- Settings page: new "Auto-fill" column (for example "26 of 31 spots (Claude AI)") and a **Fields** button. It opens a list of every spot (label, position, field). Staff can change a field (saved at once, marked "Staff") or click **Analyse again**.
+- The old template (Agreement_Template.docx) was analysed once: 31 spots, 26 filled, 5 left empty (headings like "VEHICLE", "Loan Details").
+- The field list now lives in one place (`DocumentFieldCatalogue`) for upload, the Fields editor and the download.
+- Only "Loan Agreement" templates are filled for now. Other types show "Not filled automatically". `.doc` files must be saved as `.docx`.
+
+**Files**
+- `backend/database/migrations/2026_12_07_100000_create_document_template_fields_table.php` (new)
+- `backend/app/Models/DocumentTemplateField.php` (new), `backend/app/Models/CompanyDocumentTemplate.php`
+- `backend/app/Services/Documents/DocumentTemplateAnalyzer.php` (new), `DocumentFieldCatalogue.php` (new), `DocxTemplateFiller.php`, `AgreementFieldMapper.php`
+- `backend/app/Http/Controllers/Api/CompanyDocumentTemplateController.php`, `backend/app/Http/Controllers/Api/FinanceController.php`
+- `backend/routes/api.php` (new: `GET .../document-templates/{template}/fields`, `POST .../{template}/analyze`, `PATCH .../{template}/fields/{field}`)
+- `frontend/app/dashboard/company-settings/page.tsx`
+
+**You need to do**
+- Backup taken before the change: `backend/storage/app/backups/company_document_templates_20261207_123820.sql`.
+- Live deploy: `php artisan migrate`, then `php artisan cache:clear`. Old templates are analysed on their first download (one Claude call each), or open Fields → Analyse again.
+- Restart the backend (`php artisan serve`) so the `zip` extension is on.
+
+---
+
+## 2026-12-07 – Finance approvals: Download Agreement and Upload Agreement buttons
+
+**Problem**
+- Staff had to type the loan agreement by hand for every vehicle / finance loan.
+- There was no place to keep the signed agreement with the loan.
+
+**What we changed**
+- New **Download Agreement** button on each card in Finance → Pending Approval Queue.
+  - It takes the branch's active "Loan Agreement" template (Company Settings → Document templates, must be `.docx`).
+  - It fills in the customer, loan and vehicle details (name, address, NIC, loan amount, interest rate, period, installment, maturity amount, engine / chassis / reg no, dates...).
+  - It gives a PDF with the same layout as the template (made with Microsoft Word on this PC). If PDF cannot be made, it gives the filled Word file.
+  - Claude AI reads **only the template labels** (for example "NIC No", "CHASSISS NO") and says which field goes there. Customer details are never sent to Claude. The answer is saved, so Claude is asked only once per template. If Claude is not available, a simple word match is used.
+- New **Upload Agreement** button. It saves the signed agreement (PDF, photo or Word, max 10 MB) with the loan's documents, type `signed_agreement`. After upload a green "Signed agreement uploaded" link shows on the card.
+- New API: `GET /api/finances/{id}/agreement/download`.
+- Tested on 2026-12-07 with FIN-000075: PDF created, all 18 data labels matched correctly, headings left empty.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `backend/app/Services/Documents/DocxTemplateFiller.php`
+- `backend/app/Services/Documents/AgreementFieldMapper.php`
+- `backend/app/Services/Documents/DocxPdfConverter.php`
+- `backend/scripts/windows/docx-to-pdf.ps1`
+- `backend/config/services.php`
+- `backend/routes/api.php`
+- `frontend/app/dashboard/finance/approvals/page.tsx`
+
+**You need to do**
+- The PHP `zip` extension must be on (`extension=zip` in `C:\xampp\php\php.ini`). It is on now. **Restart the backend** (`php artisan serve`) so it is used.
+- Microsoft Word must be installed on the server for PDF output. Or set `DOCUMENT_PDF_LIBREOFFICE_PATH` in `.env` to LibreOffice's `soffice.exe`.
+- Each branch needs its own active Loan Agreement template (`.docx`). Branches without one get a clear message.
+
+---
+
+## 2026-12-07 – Claude AI (Anthropic API) connected to the backend
+
+**Problem**
+- The system had no connection to the Claude AI API.
+
+**What we changed**
+- Installed the official Anthropic PHP SDK (`anthropic-ai/sdk` 1.17).
+- New settings in `config/services.php` → `anthropic` (key, model, timeout). They are read from `.env`.
+- New service `App\Services\AI\ClaudeClient`. Call `ask($prompt, $system)` from any backend code. It returns Claude's text answer and the token counts.
+  - Model: `claude-opus-5-5`.
+  - If Claude declines a request for a safety reason, the API retries it on a backup model.
+- New command `php artisan ai:test "your message"` sends one test message. It shows the answer, or a clear error if the key is wrong.
+- Tested on 2026-12-07: "Hello, world" got an answer (13 input tokens, 55 output tokens).
+- No feature uses Claude yet. This is only the connection.
+
+**Files**
+- `backend/composer.json`, `backend/composer.lock`
+- `backend/config/services.php`
+- `backend/app/Services/AI/ClaudeClient.php`
+- `backend/app/Console/Commands/TestClaudeApi.php`
+- `backend/.env.example` (empty placeholder)
+
+**You need to do**
+- The API key is only in `backend/.env`. Never commit it. On the live server, add the same three lines (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_TIMEOUT`) to its `.env`.
+- Live deploy: `composer install`, then `php artisan config:clear`, then `php artisan ai:test`.
+- Do not send customer names, NIC numbers, phone numbers or emails to Claude.
+- This PC runs PHP 8.5. One old package (used by dompdf) says it supports PHP up to 8.4 only, so on this PC Composer needs `--ignore-platform-req=php`.
+
+---
+
 ## 2026-12-04 – Attendance CSV upload fixed, pay sheets from uploaded attendance
 
 **Problem** (each one tested with sample CSV files; the tests were rolled back)

@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import { getApiBaseUrl, resolveStorageAssetUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
-import { ArrowLeft, CheckCircle2, ClipboardCheck, Clock3, Eye, Sparkles, Trash2, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ClipboardCheck, Clock3, Download, Eye, FileCheck2, Sparkles, Trash2, Upload, XCircle } from 'lucide-react';
 
 type FinanceApprovalRow = {
   id: number;
@@ -586,6 +586,9 @@ function resolveFinanceCollateralType(finance: FinanceApprovalRow): { type: 'veh
   return { type: 'other', label: 'Other Details' };
 }
 
+/** document_type used for the signed loan agreement uploaded from this page. */
+const SIGNED_AGREEMENT_DOCUMENT_TYPE = 'signed_agreement';
+
 const FINANCE_WORKFLOW_STEPS = [
   'CRO Check Pending',
   'Pending Call Confirmation',
@@ -687,6 +690,89 @@ export default function FinanceApprovalsPage() {
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<string[]>([]);
   const [widgetNotice, setWidgetNotice] = useState('');
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [agreementBusy, setAgreementBusy] = useState<{ id: number; action: 'download' | 'upload' } | null>(null);
+  const [agreementNotices, setAgreementNotices] = useState<Record<number, { tone: 'ok' | 'error'; text: string }>>({});
+
+  const setAgreementNotice = (financeId: number, tone: 'ok' | 'error', text: string) => {
+    setAgreementNotices((current) => ({ ...current, [financeId]: { tone, text } }));
+  };
+
+  /** Fills the branch's Loan Agreement template on the server and downloads it. */
+  const downloadAgreement = async (financeId: number) => {
+    if (!token || agreementBusy) return;
+    setAgreementBusy({ id: financeId, action: 'download' });
+    setAgreementNotices((current) => {
+      const next = { ...current };
+      delete next[financeId];
+      return next;
+    });
+    try {
+      const response = await axios.get(`/api/finances/${financeId}/agreement/download`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/pdf, application/json' },
+        responseType: 'blob',
+        timeout: 120000,
+      });
+      const disposition = String(response.headers['content-disposition'] || '');
+      const nameMatch = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+      const fileName = nameMatch ? decodeURIComponent(nameMatch[1]) : `agreement_${financeId}.pdf`;
+
+      const url = URL.createObjectURL(response.data as Blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+      setAgreementNotice(financeId, 'ok', 'Agreement PDF downloaded. Print it, get it signed, then upload it.');
+    } catch (error) {
+      let message = 'Could not create the agreement. Please try again.';
+      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await error.response.data.text()) as { message?: string };
+          if (parsed?.message) message = parsed.message;
+        } catch {
+          // keep the default message
+        }
+      }
+      setAgreementNotice(financeId, 'error', message);
+    } finally {
+      setAgreementBusy(null);
+    }
+  };
+
+  /** Saves the signed agreement with this finance's documents. */
+  const uploadSignedAgreement = async (financeId: number, file: File | null) => {
+    if (!file || !token || agreementBusy) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setAgreementNotice(financeId, 'error', 'The file is larger than 10 MB. Please scan it at a lower size.');
+      return;
+    }
+    setAgreementBusy({ id: financeId, action: 'upload' });
+    try {
+      const formData = new FormData();
+      formData.append('document_type', SIGNED_AGREEMENT_DOCUMENT_TYPE);
+      formData.append('file', file);
+      const response = await axios.post(`/api/finances/${financeId}/documents`, formData, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      const saved = response.data?.document as NonNullable<FinanceApprovalRow['documents']>[number] | undefined;
+      if (saved) {
+        setRows((current) => current.map((row) => (
+          row.id === financeId ? { ...row, documents: [...(row.documents || []), saved] } : row
+        )));
+      }
+      setAgreementNotice(financeId, 'ok', `Signed agreement uploaded (${file.name}).`);
+    } catch (error) {
+      const message = axios.isAxiosError(error)
+        ? String(error.response?.data?.message || 'Upload failed. Please try again.')
+        : 'Upload failed. Please try again.';
+      setAgreementNotice(financeId, 'error', message);
+    } finally {
+      setAgreementBusy(null);
+    }
+  };
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
@@ -2797,6 +2883,8 @@ export default function FinanceApprovalsPage() {
                     ? Number(toNumber(row.total_paid_amount)).toFixed(2)
                     : '0.00';
                   const customerPhoto = resolveFinanceCustomerPhotoUrl(row);
+                  const signedAgreement = [...(row.documents || [])].reverse().find((doc) => doc.document_type === SIGNED_AGREEMENT_DOCUMENT_TYPE) || null;
+                  const agreementNotice = agreementNotices[row.id];
 
                   return (
                     <div key={row.id} className="rounded-lg border border-amber-200/80 bg-[#fffdf7] p-4 shadow-sm">
@@ -2909,7 +2997,49 @@ export default function FinanceApprovalsPage() {
 
                       <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-[11px] text-slate-500">Auto next payment date will be calculated during approval workflow progression.</p>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          {signedAgreement && (
+                            <a
+                              href={resolveStorageAssetUrl(String(signedAgreement.file_path || signedAgreement.file_url || ''))}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100"
+                              title={signedAgreement.original_name || 'Signed agreement'}
+                            >
+                              <FileCheck2 className="h-3 w-3" />
+                              Signed agreement uploaded
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void downloadAgreement(row.id)}
+                            disabled={agreementBusy !== null}
+                            className="rounded-lg bg-sky-600 hover:bg-sky-700 border border-sky-700 px-4 py-2 text-xs font-bold text-white inline-flex items-center gap-1.5 disabled:opacity-60"
+                            title="Fill the Loan Agreement template with this loan's details"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            {agreementBusy?.id === row.id && agreementBusy.action === 'download' ? 'Preparing…' : 'Download Agreement'}
+                          </button>
+                          <label
+                            className={`rounded-lg bg-emerald-600 hover:bg-emerald-700 border border-emerald-700 px-4 py-2 text-xs font-bold text-white inline-flex items-center gap-1.5 ${agreementBusy !== null ? 'pointer-events-none opacity-60' : 'cursor-pointer'}`}
+                            title="Upload the signed agreement (PDF, photo or Word, max 10 MB)"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            {agreementBusy?.id === row.id && agreementBusy.action === 'upload'
+                              ? 'Uploading…'
+                              : signedAgreement ? 'Upload Again' : 'Upload Agreement'}
+                            <input
+                              type="file"
+                              accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                              className="sr-only"
+                              disabled={agreementBusy !== null}
+                              onChange={(event) => {
+                                const file = event.target.files?.[0] || null;
+                                event.target.value = '';
+                                void uploadSignedAgreement(row.id, file);
+                              }}
+                            />
+                          </label>
                           {isSuperAdmin && (
                             <button
                               type="button"
@@ -2933,6 +3063,11 @@ export default function FinanceApprovalsPage() {
                           </button>
                         </div>
                       </div>
+                      {agreementNotice && (
+                        <p className={`mt-2 rounded-md border px-3 py-1.5 text-[11px] font-semibold ${agreementNotice.tone === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>
+                          {agreementNotice.text}
+                        </p>
+                      )}
                     </div>
                   );
                 })}
