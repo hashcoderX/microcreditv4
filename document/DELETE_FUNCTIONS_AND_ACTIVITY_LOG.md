@@ -2,7 +2,14 @@
 
 Date: 2026-12-03
 For: developers of the MicroCredit system.
-Status: findings and design only. **No code or data was changed.**
+Status: findings and design written 2026-12-03.
+**Update 2026-12-03 – Phase 1 (delete log) and Phase 5 (screen) are built:**
+- Table `activity_logs` (append-only, no foreign keys) + file copy `storage/logs/activity-YYYY-MM-DD.log`.
+- Middleware `LogDeleteActivity` records every successful DELETE API call, plus system reset, full system reset, saving penalty settings and removing a role from a user. Who, when (UTC + business date), description, reason (if the page sends `deletion_reason` / `reason`), copy of the record before the delete, linked record counts, amount.
+- Route list and descriptions: `backend/app/Services/ActivityLog/DeleteActivityMap.php`. A DELETE route not in the list is still logged with a plain description.
+- Screen: `dashboard/activity-log`, **Super Admin only** (server checks `User::isSuperAdmin()`).
+- **Restore (2026-12-03):** before each delete a full copy is saved in `storage/app/activity-restore/<uuid>/`: the record, every cascade / controller-removed row (found from the real foreign keys + `DeleteActivityMap::restoreRules()`), cleared links and files. A Super Admin can "Check restore" (dry run) and "Restore now" (reason required). See `RestoreSnapshot` and `ActivityRestorer`. Not restorable: system reset, full reset, penalty settings.
+- Not done yet: Phase 0 safety fixes, Phase 2 soft delete, Phase 3 penalty rule ids, required reason box on every delete button, hash chain, CSV export.
 
 How this was checked:
 - Every `Route::delete` / `apiResource` route in `backend/routes/api.php`

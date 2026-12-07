@@ -151,6 +151,7 @@ class PayrollController extends Controller
             ->get();
 
         $generatedPayrolls = [];
+        $skippedNoAttendance = [];
 
         foreach ($employees as $employee) {
             // Check if payroll already exists
@@ -159,48 +160,21 @@ class PayrollController extends Controller
                 ->first();
 
             if ($existingPayroll) {
-                continue; // Skip if already generated
+                continue; // Skip if already generated (use Recalculate to update pending pay sheets)
             }
 
-            // Get attendance for the month
-            $attendance = Attendance::where('employee_id', $employee->id)
-                ->whereRaw("DATE_FORMAT(date, '%Y-%m') = ?", [$monthYear])
-                ->get();
+            $data = $this->buildPayrollData($employee, (int) $branchId, $monthStart, $monthEnd);
+            if (!$this->shouldCreatePayroll($employee, $data)) {
+                $skippedNoAttendance[] = (string) $employee->employee_code;
+                continue;
+            }
 
-            $workingDays = $attendance->count();
-            $presentDays = $attendance->where('status', 'present')->count();
-            $absentDays = $attendance->where('status', 'absent')->count();
-
-            // Calculate salary based on attendance
-            $dailyRate = $employee->basic_salary / 30; // Assuming 30 working days
-            $earnedSalary = $dailyRate * $presentDays;
-
-            $monthlyTarget = (float) ($employee->monthly_target ?? 0);
-            $achievedAmount = $this->calculateMonthlyAchievement($employee, (int) $branchId, $monthStart, $monthEnd);
-            $isTargetMet = $monthlyTarget <= 0 ? true : $achievedAmount >= $monthlyTarget;
-            $commissionRate = (float) ($employee->commission ?? 0);
-            $commissionAmount = $isTargetMet ? round($earnedSalary * ($commissionRate / 100), 2) : 0;
-
-            // Simple allowances and deductions (can be expanded)
-            $allowances = $commissionAmount; // Commission is included only when monthly target is met.
-            $deductions = 0; // Add logic for deductions
-
-            $netSalary = $earnedSalary + $allowances - $deductions;
-
-            $payroll = Payroll::create([
+            $payroll = Payroll::create($data + [
                 'tenant_id' => $tenantId,
                 'branch_id' => $branchId,
                 'employee_id' => $employee->id,
                 'month_year' => $monthYear,
-                'basic_salary' => $employee->basic_salary,
-                'allowances' => $allowances,
-                'deductions' => $deductions,
-                'net_salary' => $netSalary,
-                'working_days' => $workingDays,
-                'present_days' => $presentDays,
-                'absent_days' => $absentDays,
-                'overtime_hours' => 0, // Add overtime calculation
-                'overtime_amount' => 0,
+                'deductions' => 0,
                 'status' => 'pending',
             ]);
 
@@ -210,7 +184,165 @@ class PayrollController extends Controller
         return response()->json([
             'message' => 'Payroll generated successfully',
             'payrolls' => $generatedPayrolls,
+            'skipped_no_attendance' => $skippedNoAttendance,
         ]);
+    }
+
+    /**
+     * Create missing pay sheets and update pending ones for a month (for example after an attendance CSV upload).
+     * Processed and paid pay sheets are never changed.
+     * On an updated pay sheet the hand-entered part of allowances and the deductions are kept.
+     */
+    public function recalculate(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'branch_id' => 'nullable|exists:companies,id',
+            'month_year' => 'required|date_format:Y-m',
+        ]);
+
+        $tenantId = 1; // Default tenant for now (same as generate)
+        $monthYear = $validated['month_year'];
+        $monthStart = Carbon::createFromFormat('Y-m', $monthYear)->startOfMonth();
+        $monthEnd = (clone $monthStart)->endOfMonth();
+
+        $employees = Employee::query()
+            ->where('tenant_id', $tenantId)
+            ->where('status', 'active')
+            ->when(!empty($validated['branch_id']), fn ($query) => $query->where('branch_id', (int) $validated['branch_id']))
+            ->orderBy('id')
+            ->get();
+
+        $summary = ['created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped_paid' => 0, 'skipped_processed' => 0, 'skipped_no_attendance' => 0];
+        $skippedNoAttendance = [];
+
+        DB::transaction(function () use ($employees, $monthYear, $monthStart, $monthEnd, $tenantId, &$summary, &$skippedNoAttendance) {
+            foreach ($employees as $employee) {
+                $branchId = (int) $employee->branch_id;
+                $data = $this->buildPayrollData($employee, $branchId, $monthStart, $monthEnd);
+                $existing = Payroll::query()
+                    ->where('employee_id', $employee->id)
+                    ->where('month_year', $monthYear)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing) {
+                    if ($existing->status === 'paid') {
+                        $summary['skipped_paid']++;
+                        continue;
+                    }
+                    if ($existing->status === 'processed') {
+                        $summary['skipped_processed']++;
+                        continue;
+                    }
+
+                    // Keep what staff typed by hand: allowances above the old commission, and the deductions.
+                    $manualAllowance = max(round((float) $existing->allowances - (float) $existing->commission_amount, 2), 0);
+                    $deductions = round((float) $existing->deductions, 2);
+                    $data['allowances'] = round($data['commission_amount'] + $manualAllowance, 2);
+                    $data['net_salary'] = round($data['earned_salary'] + $data['allowances'] - $deductions, 2);
+
+                    $existing->fill($data);
+                    if ($existing->isDirty()) {
+                        $existing->save();
+                        $summary['updated']++;
+                    } else {
+                        $summary['unchanged']++;
+                    }
+                    continue;
+                }
+
+                if (!$this->shouldCreatePayroll($employee, $data)) {
+                    $summary['skipped_no_attendance']++;
+                    $skippedNoAttendance[] = (string) $employee->employee_code;
+                    continue;
+                }
+
+                Payroll::create($data + [
+                    'tenant_id' => $tenantId,
+                    'branch_id' => $branchId,
+                    'employee_id' => $employee->id,
+                    'month_year' => $monthYear,
+                    'deductions' => 0,
+                    'status' => 'pending',
+                ]);
+                $summary['created']++;
+            }
+        });
+
+        return response()->json([
+            'message' => 'Payroll recalculated',
+            'summary' => $summary,
+            'skipped_no_attendance' => $skippedNoAttendance,
+        ]);
+    }
+
+    /**
+     * Pay for one employee for one month, from attendance (owner decisions 2026-12-04):
+     * - paid days = present + late + 0.5 x half day (late day = full day, half day = half a day)
+     * - monthly: basic salary / 30 x paid days; per day and per shift: rate x paid days;
+     *   per hour: rate x work hours (present, late and half days); per task: 0 (entered by hand as an allowance)
+     * - commission: as before, rate % of the earned salary when the monthly target is met
+     */
+    private function buildPayrollData(Employee $employee, int $branchId, Carbon $monthStart, Carbon $monthEnd): array
+    {
+        $attendance = Attendance::query()
+            ->where('employee_id', $employee->id)
+            ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get(['status', 'work_hours']);
+
+        $presentOnly = $attendance->where('status', 'present')->count();
+        $lateDays = $attendance->where('status', 'late')->count();
+        $halfDays = $attendance->where('status', 'half_day')->count();
+        $absentDays = $attendance->where('status', 'absent')->count();
+        $paidDays = $presentOnly + $lateDays + 0.5 * $halfDays;
+        $workHours = round((float) $attendance
+            ->whereIn('status', ['present', 'late', 'half_day'])
+            ->sum(fn ($row) => (float) ($row->work_hours ?? 0)), 2);
+
+        $payBasis = (string) ($employee->pay_basis ?: 'monthly');
+        $payRate = round((float) ($employee->pay_rate ?? 0), 2);
+        $basicSalary = round((float) $employee->basic_salary, 2);
+
+        $earnedSalary = round(match ($payBasis) {
+            'daily', 'per_shift' => $payRate * $paidDays,
+            'hourly' => $payRate * $workHours,
+            'per_task' => 0.0,
+            default => ($basicSalary / 30) * $paidDays, // Assuming 30 days, as before
+        }, 2);
+
+        $commissionAmount = 0.0;
+        $commissionRate = (float) ($employee->commission ?? 0);
+        if ($commissionRate > 0 && $earnedSalary > 0) {
+            $monthlyTarget = (float) ($employee->monthly_target ?? 0);
+            $isTargetMet = $monthlyTarget <= 0
+                || $this->calculateMonthlyAchievement($employee, $branchId, $monthStart, $monthEnd) >= $monthlyTarget;
+            $commissionAmount = $isTargetMet ? round($earnedSalary * ($commissionRate / 100), 2) : 0.0;
+        }
+
+        return [
+            'basic_salary' => $basicSalary,
+            'pay_basis' => $payBasis,
+            'pay_rate' => $payBasis === 'monthly' ? null : $payRate,
+            'earned_salary' => $earnedSalary,
+            'commission_amount' => $commissionAmount,
+            'allowances' => $commissionAmount, // Commission is included only when monthly target is met.
+            'net_salary' => round($earnedSalary + $commissionAmount, 2), // deductions start at 0
+            'working_days' => $attendance->count(),
+            'present_days' => $presentOnly + $lateDays,
+            'late_days' => $lateDays,
+            'half_days' => $halfDays,
+            'paid_days' => $paidDays,
+            'work_hours' => $workHours,
+            'absent_days' => $absentDays,
+            'overtime_hours' => 0, // Add overtime calculation
+            'overtime_amount' => 0,
+        ];
+    }
+
+    /** A pay sheet is made when the employee has attendance that month (per task employees always get one, to enter the amount). */
+    private function shouldCreatePayroll(Employee $employee, array $data): bool
+    {
+        return $data['working_days'] > 0 || ($employee->pay_basis ?? 'monthly') === 'per_task';
     }
 
     /**

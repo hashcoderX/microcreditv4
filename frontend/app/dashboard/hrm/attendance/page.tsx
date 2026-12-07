@@ -33,6 +33,34 @@ interface AttendanceRecord {
   employee: Employee;
 }
 
+type CsvUploadMonth = { month_year: string; branch_id: number; branch_name: string; rows: number; employees: number };
+
+type CsvUploadResult = {
+  ok: boolean;
+  check_only: boolean;
+  message?: string;
+  created_records: number;
+  updated_records: number;
+  unchanged_records: number;
+  skipped_rows: number;
+  error_rows: number;
+  errors: string[];
+  months: CsvUploadMonth[];
+  columns_used?: Record<string, string>;
+};
+
+/** Today's date on this computer (YYYY-MM-DD). Not toISOString(): that is the UTC date, which is yesterday before 5:30 AM in Sri Lanka. */
+function localDateString(date: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function formatMonthLabel(monthYear: string): string {
+  const [year, month] = monthYear.split('-').map(Number);
+  if (!year || !month) return monthYear;
+  return new Date(year, month - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+}
+
 export default function AttendancePage() {
   const apiBase = getApiBaseUrl();
   const widgetPrefix = 'hrm_attendance_widget_';
@@ -44,12 +72,13 @@ export default function AttendancePage() {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'mark' | 'upload' | 'history' | 'machine'>('mark');
   const [csvFile, setCsvFile] = useState<File | null>(null);
-  const [uploadResult, setUploadResult] = useState<any>(null);
+  const [uploadResult, setUploadResult] = useState<CsvUploadResult | null>(null);
+  const [payrollRuns, setPayrollRuns] = useState<Record<string, { loading: boolean; message?: string; error?: string }>>({});
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [attendanceHistory, setAttendanceHistory] = useState<AttendanceRecord[]>([]);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [selectedMarkDate, setSelectedMarkDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedMarkDate, setSelectedMarkDate] = useState(localDateString());
   const [todayAttendance, setTodayAttendance] = useState<{[key: number]: AttendanceRecord}>({});
   const [showMarkModal, setShowMarkModal] = useState(false);
   const [markingEmployee, setMarkingEmployee] = useState<Employee | null>(null);
@@ -68,7 +97,7 @@ export default function AttendancePage() {
     deviceId: '',
     requestTimeout: 10,
   });
-  const [fingerprintSyncDate, setFingerprintSyncDate] = useState(new Date().toISOString().split('T')[0]);
+  const [fingerprintSyncDate, setFingerprintSyncDate] = useState(localDateString());
   const [fingerprintSyncResult, setFingerprintSyncResult] = useState<{
     created_records?: number;
     updated_records?: number;
@@ -195,7 +224,7 @@ export default function AttendancePage() {
     const tokenToUse = authToken || token;
     if (!tokenToUse) return;
     try {
-      const dateToUse = targetDate || selectedMarkDate || new Date().toISOString().split('T')[0];
+      const dateToUse = targetDate || selectedMarkDate || localDateString();
       const response = await axios.get(`${apiBase}/hr/attendance?date=${dateToUse}`, {
         headers: { Authorization: `Bearer ${tokenToUse}` },
       });
@@ -305,7 +334,7 @@ export default function AttendancePage() {
         out_time: outTime,
         date: markingOutAttendance?.date
           ? String(markingOutAttendance.date).split('T')[0]
-          : new Date().toISOString().split('T')[0]
+          : localDateString()
       };
       
       if (notes) payload.notes = notes;
@@ -339,7 +368,7 @@ export default function AttendancePage() {
     markOut(markingOutAttendance.id, markOutTimeInput, markOutNotes || undefined);
   };
 
-  const handleCsvUpload = async () => {
+  const handleCsvUpload = async (checkOnly: boolean) => {
     if (!csvFile) {
       openNoticeModal('info', 'CSV Required', 'Please select a CSV file first.');
       return;
@@ -347,6 +376,7 @@ export default function AttendancePage() {
     setLoading(true);
     const formData = new FormData();
     formData.append('csv_file', csvFile);
+    if (checkOnly) formData.append('check_only', '1');
 
     try {
       const response = await axios.post(
@@ -359,19 +389,79 @@ export default function AttendancePage() {
           },
         }
       );
-      setUploadResult(response.data);
-      openNoticeModal(
-        'success',
-        'Upload Completed',
-        `Upload processed. Created ${response.data.created_records || 0}, Updated ${response.data.updated_records || 0}.`
-      );
-      fetchTodayAttendance(undefined, selectedMarkDate);
+      const data = response.data as CsvUploadResult;
+      setUploadResult(data);
+      setPayrollRuns({});
+      if (!checkOnly) {
+        openNoticeModal(
+          'success',
+          'Upload Completed',
+          `Saved: ${data.created_records || 0} new, ${data.updated_records || 0} updated, ${data.unchanged_records || 0} already the same.`
+            + (data.error_rows ? ` ${data.error_rows} row(s) have errors and were not saved.` : '')
+        );
+        fetchTodayAttendance(undefined, selectedMarkDate);
+      }
     } catch (error: any) {
       console.error('Error uploading CSV:', error);
-      openNoticeModal('error', 'Upload Failed', 'Failed to upload CSV: ' + (error.response?.data?.error || error.message));
+      setUploadResult(null);
+      openNoticeModal('error', checkOnly ? 'Check Failed' : 'Upload Failed', error.response?.data?.error || error.response?.data?.message || error.message);
     } finally {
       setLoading(false);
     }
+  };
+
+  const generatePaySheets = async (month: CsvUploadMonth) => {
+    const key = `${month.month_year}|${month.branch_id}`;
+    if (!window.confirm(
+      `Create / update pay sheets for ${formatMonthLabel(month.month_year)} – ${month.branch_name}?\n\n`
+      + 'Pending pay sheets are worked out again from attendance. Processed and paid pay sheets are not changed.'
+    )) {
+      return;
+    }
+
+    setPayrollRuns((prev) => ({ ...prev, [key]: { loading: true } }));
+    try {
+      const response = await axios.post(
+        `${apiBase}/hr/payrolls/recalculate`,
+        { month_year: month.month_year, branch_id: month.branch_id },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const s = response.data?.summary || {};
+      const parts = [
+        `${s.created ?? 0} created`,
+        `${s.updated ?? 0} updated`,
+        `${s.unchanged ?? 0} unchanged`,
+      ];
+      if (s.skipped_paid) parts.push(`${s.skipped_paid} paid (not changed)`);
+      if (s.skipped_processed) parts.push(`${s.skipped_processed} processed (not changed)`);
+      if (s.skipped_no_attendance) parts.push(`${s.skipped_no_attendance} without attendance (no pay sheet)`);
+      setPayrollRuns((prev) => ({ ...prev, [key]: { loading: false, message: `Pay sheets: ${parts.join(', ')}.` } }));
+    } catch (error: any) {
+      console.error('Error generating pay sheets:', error);
+      setPayrollRuns((prev) => ({
+        ...prev,
+        [key]: { loading: false, error: error.response?.data?.message || 'Could not create the pay sheets. Please try again.' },
+      }));
+    }
+  };
+
+  const downloadCsvTemplate = () => {
+    const content = [
+      'employee_code,date,in_time,out_time,status,notes',
+      'EMP0001,03/11/2026,08:30,17:00,present,',
+      'EMP0001,04/11/2026,08:50,17:00,late,Traffic',
+      'EMP0001,05/11/2026,08:30,12:30,half_day,',
+      'EMP0001,06/11/2026,,,absent,Sick',
+      'EMP0002,03/11/2026,22:00,06:00,present,Night shift',
+    ].join('\r\n');
+    const url = window.URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'attendance_template.csv');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   };
 
   const fetchAttendanceHistory = async () => {
@@ -740,7 +830,7 @@ export default function AttendancePage() {
         )}
 
         {activeTab === 'upload' && !hiddenWidgetKeys.includes(`${widgetPrefix}upload_section`) && (
-          <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-8 relative">
+          <div className="relative space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
             <WidgetCloseGate>
               <button
                 type="button"
@@ -752,45 +842,195 @@ export default function AttendancePage() {
                 ×
               </button>
             </WidgetCloseGate>
-            <h3 className="text-2xl font-bold text-gray-900 mb-4">Upload Attendance CSV</h3>
-            <p className="text-gray-600 mb-6">
-              Upload a CSV from your fingerprint machine. Supported headers include both legacy format and fingerprint format.
-            </p>
-            <div className="mb-6 p-4 rounded-lg bg-orange-50 border border-orange-200 text-sm text-gray-700">
-              <p className="font-semibold text-orange-800 mb-2">Fingerprint sample format:</p>
-              <p>Employee_ID, Employee_Name, Date, Check_In, Check_Out, Total_Hours, Status, Device_ID</p>
+
+            <div>
+              <h3 className="text-xl font-bold text-slate-900">Upload Attendance CSV</h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Upload the CSV from your fingerprint machine or the template below. Check the file first, then save it.
+                After saving, you can create the pay sheets for that month.
+              </p>
             </div>
-            <div className="mb-6">
-              <input
-                type="file"
-                accept=".csv"
-                onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
-                className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100"
-              />
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                <p className="mb-2 font-semibold text-slate-900">Accepted columns</p>
+                <ul className="space-y-1 text-xs">
+                  <li><span className="font-semibold">Employee code</span> (required) – employee_code or Employee_ID. Must match the employee code (e.g. EMP0001).</li>
+                  <li><span className="font-semibold">Date</span> (required) – 2026-11-09 or 09/11/2026 (day / month / year).</li>
+                  <li><span className="font-semibold">In / Out time</span> – in_time / Check_In and out_time / Check_Out: 08:30, 08:30:00 or 8:30 AM.</li>
+                  <li><span className="font-semibold">Status</span> – present, late, half day or absent. Empty = present if there is an in time.</li>
+                  <li><span className="font-semibold">Notes</span> – optional. Other columns (name, device, total hours) are ignored.</li>
+                </ul>
+              </div>
+              <div className="rounded-lg border border-cyan-100 bg-cyan-50/60 p-4 text-xs text-cyan-900">
+                <p className="mb-2 text-sm font-semibold">Good to know</p>
+                <ul className="list-disc space-y-1 pl-4">
+                  <li>Uploading the same employee and date again <span className="font-semibold">updates</span> that day. Nothing is doubled, so you can upload a corrected file.</li>
+                  <li>Night shift: an out time earlier than the in time is the next morning (22:00 → 06:00 = 8 hours).</li>
+                  <li>Future dates and unknown employee codes are not saved. They are listed as errors.</li>
+                  <li>Pay sheets: late day = full day, half day = half a day.</li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={downloadCsvTemplate}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-cyan-300 bg-white px-3 py-1.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-50"
+                >
+                  Download CSV template
+                </button>
+              </div>
             </div>
-            <button
-              onClick={handleCsvUpload}
-              disabled={!csvFile || loading}
-              className="px-4 py-2 bg-cyan-700 text-white rounded-md font-medium hover:bg-cyan-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? 'Uploading...' : 'Upload CSV'}
-            </button>
+
+            <div className="flex flex-col gap-3 rounded-lg border border-dashed border-slate-300 p-4 sm:flex-row sm:items-center">
+              <label className="flex flex-1 cursor-pointer items-center gap-3 text-sm text-slate-600">
+                <span className="rounded-md bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-100">Choose CSV file</span>
+                <span className="truncate">{csvFile ? `${csvFile.name} (${Math.max(1, Math.round(csvFile.size / 1024))} KB)` : 'No file selected'}</span>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) => {
+                    setCsvFile(e.target.files?.[0] || null);
+                    setUploadResult(null);
+                    setPayrollRuns({});
+                    e.target.value = '';
+                  }}
+                  className="sr-only"
+                />
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCsvUpload(true)}
+                  disabled={!csvFile || loading}
+                  className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loading ? 'Please wait…' : 'Check file'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCsvUpload(false)}
+                  disabled={!csvFile || loading}
+                  className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loading ? 'Please wait…' : 'Upload & save'}
+                </button>
+              </div>
+            </div>
+
             {uploadResult && (
-              <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-                <h4 className="font-semibold text-green-800">Upload Result</h4>
-                <p className="text-green-700">Created {uploadResult.created_records || 0} records</p>
-                <p className="text-green-700">Updated {uploadResult.updated_records || 0} records</p>
-                {typeof uploadResult.skipped_rows === 'number' && (
-                  <p className="text-amber-700">Skipped empty rows: {uploadResult.skipped_rows}</p>
+              <div className={`rounded-lg border p-4 ${uploadResult.check_only ? 'border-amber-200 bg-amber-50/60' : 'border-emerald-200 bg-emerald-50/60'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className={`font-semibold ${uploadResult.check_only ? 'text-amber-900' : 'text-emerald-900'}`}>
+                    {uploadResult.check_only ? 'Check result – nothing saved yet' : 'Upload result – saved'}
+                  </h4>
+                  {uploadResult.check_only && uploadResult.created_records + uploadResult.updated_records > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleCsvUpload(false)}
+                      disabled={loading}
+                      className="rounded-md bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-800 disabled:opacity-50"
+                    >
+                      Looks good – save it
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {[
+                    { label: uploadResult.check_only ? 'Will be added' : 'Added', value: uploadResult.created_records, tone: 'text-emerald-700' },
+                    { label: uploadResult.check_only ? 'Will be updated' : 'Updated', value: uploadResult.updated_records, tone: 'text-cyan-700' },
+                    { label: 'Already the same', value: uploadResult.unchanged_records, tone: 'text-slate-700' },
+                    { label: 'Blank rows skipped', value: uploadResult.skipped_rows, tone: 'text-slate-500' },
+                    { label: 'Rows with errors', value: uploadResult.error_rows, tone: uploadResult.error_rows > 0 ? 'text-rose-700' : 'text-slate-500' },
+                  ].map((box) => (
+                    <div key={box.label} className="rounded-md border border-white bg-white/80 px-3 py-2">
+                      <p className="text-[11px] font-semibold text-slate-500">{box.label}</p>
+                      <p className={`text-lg font-bold ${box.tone}`}>{box.value ?? 0}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {uploadResult.columns_used && Object.keys(uploadResult.columns_used).length > 0 && (
+                  <p className="mt-2 text-xs text-slate-600">
+                    Columns used:{' '}
+                    {Object.entries(uploadResult.columns_used).map(([field, column]) => `${column} → ${field.replace('_', ' ')}`).join(' · ')}
+                  </p>
                 )}
+
                 {uploadResult.errors.length > 0 && (
-                  <div className="mt-2">
-                    <p className="text-red-700 font-semibold">Errors:</p>
-                    <ul className="list-disc list-inside text-red-600">
-                      {uploadResult.errors.map((error: string, index: number) => (
+                  <div className="mt-3 rounded-md border border-rose-200 bg-white p-3">
+                    <p className="text-sm font-semibold text-rose-700">Rows not saved – please fix and upload again:</p>
+                    <ul className="mt-1 max-h-48 list-inside list-disc overflow-y-auto text-xs text-rose-700">
+                      {uploadResult.errors.map((error, index) => (
                         <li key={index}>{error}</li>
                       ))}
                     </ul>
+                    {uploadResult.error_rows > uploadResult.errors.length && (
+                      <p className="mt-1 text-xs text-rose-600">…and {uploadResult.error_rows - uploadResult.errors.length} more.</p>
+                    )}
+                  </div>
+                )}
+
+                {uploadResult.months.length > 0 && (
+                  <div className="mt-4">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {uploadResult.check_only ? 'Months in this file' : 'Pay sheets for the uploaded months'}
+                    </p>
+                    <div className="mt-2 overflow-x-auto rounded-md border border-slate-200 bg-white">
+                      <table className="min-w-full text-left text-sm text-slate-700">
+                        <thead className="bg-slate-50 text-xs text-slate-600">
+                          <tr>
+                            <th className="px-3 py-2 font-semibold">Month</th>
+                            <th className="px-3 py-2 font-semibold">Branch</th>
+                            <th className="px-3 py-2 text-right font-semibold">Employees</th>
+                            <th className="px-3 py-2 text-right font-semibold">Days</th>
+                            <th className="px-3 py-2 font-semibold">Pay sheets</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {uploadResult.months.map((month) => {
+                            const key = `${month.month_year}|${month.branch_id}`;
+                            const run = payrollRuns[key];
+                            return (
+                              <tr key={key} className="border-t border-slate-100 align-top">
+                                <td className="whitespace-nowrap px-3 py-2 font-medium">{formatMonthLabel(month.month_year)}</td>
+                                <td className="px-3 py-2">{month.branch_name}</td>
+                                <td className="px-3 py-2 text-right">{month.employees}</td>
+                                <td className="px-3 py-2 text-right">{month.rows}</td>
+                                <td className="px-3 py-2">
+                                  {uploadResult.check_only ? (
+                                    <span className="text-xs text-slate-500">Save the file first</span>
+                                  ) : (
+                                    <div className="space-y-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => generatePaySheets(month)}
+                                        disabled={run?.loading}
+                                        className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                      >
+                                        {run?.loading ? 'Working…' : run?.message ? 'Update again' : 'Create / update pay sheets'}
+                                      </button>
+                                      {run?.message && (
+                                        <p className="text-xs text-emerald-800">
+                                          {run.message}{' '}
+                                          <button
+                                            type="button"
+                                            onClick={() => router.push('/dashboard/hrm/payroll')}
+                                            className="font-semibold text-cyan-700 underline"
+                                          >
+                                            Open Payroll
+                                          </button>
+                                        </p>
+                                      )}
+                                      {run?.error && <p className="text-xs text-rose-700">{run.error}</p>}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
               </div>

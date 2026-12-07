@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\HR\EmployeeWorkPattern;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreEmployeeRequest extends FormRequest
@@ -55,6 +56,7 @@ class StoreEmployeeRequest extends FormRequest
             'status' => 'in:active,inactive,resigned',
             'create_wallet' => 'nullable|boolean',
             'wallet_opening_balance' => 'nullable|numeric|min:0',
+            ...EmployeeWorkPattern::rules(),
         ];
     }
 }

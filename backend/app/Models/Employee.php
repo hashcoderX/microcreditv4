@@ -51,6 +51,14 @@ class Employee extends Model
         'apit_tax_amount',
         'apit_tax_rate',
         'employee_type',
+        'pay_basis',
+        'pay_rate',
+        'work_shift',
+        'hours_per_day',
+        'working_days_per_week',
+        'contract_start_date',
+        'contract_end_date',
+        'work_notes',
         'status',
         'resigned_at',
         'resigned_by',
@@ -75,6 +83,11 @@ class Employee extends Model
         'tax_relief_eligible' => 'boolean',
         'resigned_at' => 'date',
         'resignation_meta' => 'array',
+        'pay_rate' => 'decimal:2',
+        'hours_per_day' => 'decimal:2',
+        'working_days_per_week' => 'integer',
+        'contract_start_date' => 'date',
+        'contract_end_date' => 'date',
     ];
 
     public function getPhoneAttribute(): ?string

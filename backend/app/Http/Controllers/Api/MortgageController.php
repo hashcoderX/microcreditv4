@@ -20,6 +20,7 @@ use App\Models\MortgagePayment;
 use App\Models\MortgageDocument;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
+use App\Services\Penalty\PenaltyFormula;
 use App\Services\SmsGatewayService;
 use App\Services\WhatsappGatewayService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -932,6 +933,349 @@ class MortgageController extends Controller
             });
 
         return response()->json(['data' => $payments]);
+    }
+
+    /**
+     * Contract schedule of a mortgage (owner decision 2026-12-03, same rule as leasing):
+     * due date n = contract start date + n periods (counted from the start each time, no month-end drift),
+     * amount n = installment n of the mortgage's own schedule (or installment_amount when there is none).
+     *
+     * @return list<array{installment_no: int, due_date: Carbon, amount: float}>
+     */
+    private function mortgageContractSchedule(Mortgage $mortgage): array
+    {
+        $startRaw = $mortgage->start_date ?? $mortgage->approved_at;
+        if (!$startRaw) {
+            return [];
+        }
+        $start = Carbon::parse($startRaw)->startOfDay();
+
+        $amounts = MortgageSchedule::query()
+            ->where('mortgage_id', $mortgage->id)
+            ->orderBy('installment_no')
+            ->pluck('total_amount')
+            ->map(static fn ($amount) => round((float) $amount, 2))
+            ->all();
+
+        if ($amounts === []) {
+            $installment = round(max((float) ($mortgage->installment_amount ?? 0), 0), 2);
+            $tenure = max((int) ($mortgage->tenure_months ?? 0), 0);
+            $count = match (strtolower((string) $mortgage->installment_frequency)) {
+                'weekly' => (int) round($tenure * 52 / 12),
+                'quarterly' => (int) ceil($tenure / 3),
+                'yearly', 'annually' => (int) ceil($tenure / 12),
+                default => $tenure,
+            };
+            $amounts = $installment > 0 ? array_fill(0, $count, $installment) : [];
+        }
+
+        $rows = [];
+        foreach ($amounts as $index => $amount) {
+            $step = $index + 1;
+            $rows[] = [
+                'installment_no' => $step,
+                'due_date' => match (strtolower((string) $mortgage->installment_frequency)) {
+                    'weekly' => $start->copy()->addWeeks($step),
+                    'quarterly' => $start->copy()->addMonthsNoOverflow(3 * $step),
+                    'yearly', 'annually' => $start->copy()->addYears($step),
+                    default => $start->copy()->addMonthsNoOverflow($step),
+                },
+                'amount' => $amount,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Penalty of each contract installment, worked out day by day up to yesterday (today is not complete yet).
+     *
+     * - Payments pay the oldest unpaid installment first; money paid ahead is used when the next installment falls due.
+     * - An installment is late from (due date + grace days) until the day it is fully paid.
+     *   Paid on day P => late days = P - due date - grace days (same count as microfinance).
+     * - Base "installment_amount": the full installment, for each late installment.
+     *   Base "arrears_amount" (percentage): the unpaid part of each late installment (together = the arrears).
+     *   Base "loan_amount", or a fixed amount on arrears: charged once per day for the whole mortgage
+     *   (booked on the oldest late installment), not once per installment.
+     * - one_time: charged once when an installment becomes late.
+     * The formula itself is App\Services\Penalty\PenaltyFormula (shared with microfinance).
+     *
+     * @param list<array{installment_no: int, due_date: Carbon, amount: float}> $schedule
+     * @param iterable<MortgagePayment> $payments
+     * @param array{scheme_type:string,value_mode:string,amount_or_rate:float,penalty_base:string}|null $rule
+     * @return array{by_installment: array<int, float>, total: float}
+     */
+    private function mortgagePenaltyByInstallment(array $schedule, iterable $payments, Carbon $today, int $graceDays, ?array $rule, float $loanAmount): array
+    {
+        $result = ['by_installment' => [], 'total' => 0.0];
+        if ($rule === null || (float) ($rule['amount_or_rate'] ?? 0) <= 0 || $schedule === []) {
+            return $result;
+        }
+
+        $scheme = (string) $rule['scheme_type'];
+        $mode = (string) $rule['value_mode'];
+        $rate = (float) $rule['amount_or_rate'];
+        $base = (string) $rule['penalty_base'];
+        $perInstallment = $base === 'installment_amount' || ($base === 'arrears_amount' && $mode === 'percentage');
+
+        $paidByDate = [];
+        foreach ($payments as $payment) {
+            if (!$payment->paid_date) {
+                continue;
+            }
+            $key = Carbon::parse($payment->paid_date)->toDateString();
+            $paidByDate[$key] = round(($paidByDate[$key] ?? 0) + (float) $payment->amount, 2);
+        }
+
+        $dueByDate = [];
+        foreach ($schedule as $index => $row) {
+            $dueByDate[$row['due_date']->toDateString()][] = $index;
+        }
+
+        $firstDate = $schedule[0]['due_date']->copy();
+        if ($paidByDate !== []) {
+            $firstPaid = Carbon::parse(min(array_keys($paidByDate)))->startOfDay();
+            if ($firstPaid->lt($firstDate)) {
+                $firstDate = $firstPaid;
+            }
+        }
+
+        $penalty = [];
+        foreach ($schedule as $row) {
+            $penalty[$row['installment_no']] = 0.0;
+        }
+        $unpaid = [];
+        $credit = 0.0;
+
+        for ($day = $firstDate->copy(); $day->lt($today); $day->addDay()) {
+            $key = $day->toDateString();
+
+            // 1. Installments that fall due today (money paid ahead is used first).
+            foreach ($dueByDate[$key] ?? [] as $index) {
+                $use = min($credit, $schedule[$index]['amount']);
+                $credit = round($credit - $use, 2);
+                $unpaid[$index] = round($schedule[$index]['amount'] - $use, 2);
+            }
+
+            // 2. Payments of today pay the oldest unpaid installment first.
+            if (isset($paidByDate[$key])) {
+                $money = $paidByDate[$key];
+                foreach ($unpaid as $index => $left) {
+                    if ($money <= 0.009) {
+                        break;
+                    }
+                    if ($left <= 0.009) {
+                        continue;
+                    }
+                    $use = min($money, $left);
+                    $unpaid[$index] = round($left - $use, 2);
+                    $money = round($money - $use, 2);
+                }
+                $credit = round($credit + max($money, 0), 2);
+            }
+
+            // 3. Penalty for today on installments that are late and still unpaid after today's payments.
+            $oldestLate = null;
+            $lateUnpaid = 0.0;
+            foreach ($unpaid as $index => $left) {
+                if ($left <= 0.009) {
+                    continue;
+                }
+                $lateFrom = $schedule[$index]['due_date']->copy()->addDays($graceDays);
+                if ($day->lt($lateFrom)) {
+                    continue;
+                }
+                $oldestLate ??= $index;
+                $lateUnpaid += $left;
+                $number = $schedule[$index]['installment_no'];
+
+                if ($scheme === 'one_time') {
+                    if ($day->eq($lateFrom)) {
+                        $baseAmount = match ($base) {
+                            'arrears_amount' => $left,
+                            'loan_amount' => $loanAmount,
+                            default => $schedule[$index]['amount'],
+                        };
+                        $penalty[$number] += PenaltyFormula::oneTime($mode, $rate, $baseAmount);
+                    }
+                    continue;
+                }
+
+                if ($perInstallment) {
+                    $baseAmount = $base === 'arrears_amount' ? $left : $schedule[$index]['amount'];
+                    $penalty[$number] += PenaltyFormula::forLateDays($scheme, $mode, $rate, $baseAmount, 1);
+                }
+            }
+
+            if ($scheme !== 'one_time' && !$perInstallment && $oldestLate !== null) {
+                $baseAmount = $base === 'loan_amount' ? $loanAmount : $lateUnpaid;
+                $penalty[$schedule[$oldestLate]['installment_no']] += PenaltyFormula::forLateDays($scheme, $mode, $rate, $baseAmount, 1);
+            }
+        }
+
+        foreach ($penalty as $number => $amount) {
+            $result['by_installment'][$number] = round($amount, 2);
+        }
+        $result['total'] = round(array_sum($result['by_installment']), 2);
+
+        return $result;
+    }
+
+    /**
+     * Payment History pop-up (read-only, nothing is saved).
+     * Lines in date order: each payment, and each contract installment whose due date (+ grace days) has passed.
+     * Arrears after each line = installments due so far − paid so far, kept between 0 and what is still owed.
+     * Loan balance after each line = contract total − paid so far.
+     * The stored arrears_amount is returned as well, so the screen can show when it differs.
+     */
+    public function paymentHistory(Request $request, int $id): JsonResponse
+    {
+        $mortgage = $this->resolveMortgageOrFail($request, $id);
+        $mortgage->loadMissing('customer:id,customer_code,first_name,last_name');
+
+        $today = Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString())->startOfDay();
+        $graceDays = $this->resolveMortgageGraceDays($mortgage);
+        $schedule = $this->mortgageContractSchedule($mortgage);
+        $contractTotal = round(array_sum(array_column($schedule, 'amount')), 2);
+
+        $payments = MortgagePayment::query()
+            ->where('mortgage_id', $mortgage->id)
+            ->orderBy('paid_date')
+            ->orderBy('id')
+            ->get();
+
+        $events = [];
+        $nextDue = null;
+        foreach ($schedule as $row) {
+            if ($today->gt($row['due_date']->copy()->addDays($graceDays))) {
+                $events[] = ['kind' => 'due', 'date' => $row['due_date']->toDateString(), 'order' => 0, 'id' => $row['installment_no'], 'amount' => $row['amount']];
+            } elseif ($nextDue === null) {
+                $nextDue = ['date' => $row['due_date']->toDateString(), 'amount' => $row['amount'], 'installment_no' => $row['installment_no']];
+            }
+        }
+        foreach ($payments as $payment) {
+            $events[] = [
+                'kind' => 'payment',
+                'date' => $payment->paid_date?->format('Y-m-d') ?? (string) $payment->paid_date,
+                'order' => 1,
+                'id' => (int) $payment->id,
+                'amount' => round((float) $payment->amount, 2),
+                'payment' => $payment,
+            ];
+        }
+        // Same day: the installment falls due first, then the payment of that day pays it.
+        usort($events, static fn ($a, $b) => [$a['date'], $a['order'], $a['id']] <=> [$b['date'], $b['order'], $b['id']]);
+
+        $dueSoFar = 0.0;
+        $paidSoFar = 0.0;
+        $arrears = 0.0;
+        $lines = [];
+        foreach ($events as $event) {
+            $previousArrears = $arrears;
+            if ($event['kind'] === 'due') {
+                $dueSoFar = round($dueSoFar + $event['amount'], 2);
+            } else {
+                $paidSoFar = round($paidSoFar + $event['amount'], 2);
+            }
+            $balance = round(max($contractTotal - $paidSoFar, 0), 2);
+            $arrears = round(min(max($dueSoFar - $paidSoFar, 0), $balance), 2);
+
+            $line = [
+                'key' => $event['kind'] . '-' . $event['id'],
+                'kind' => $event['kind'],
+                'date' => $event['date'],
+                'paid' => $event['kind'] === 'payment' ? $event['amount'] : null,
+                'installment_no' => $event['kind'] === 'due' ? $event['id'] : null,
+                'installment_amount' => $event['kind'] === 'due' ? $event['amount'] : null,
+                'arrears_added' => $event['kind'] === 'due' ? round(max($arrears - $previousArrears, 0), 2) : null,
+                'arrears_balance' => $arrears,
+                'balance' => $balance,
+                'status' => null,
+                'late_days' => null,
+            ];
+
+            if ($event['kind'] === 'payment') {
+                $payment = $event['payment'];
+                $line['interest'] = round((float) ($payment->interest_amount ?? 0), 2);
+                $line['principal'] = round((float) ($payment->principal_amount ?? 0), 2);
+                $line['principal_after'] = $payment->outstanding_principal_after !== null ? round((float) $payment->outstanding_principal_after, 2) : null;
+                $line['method'] = $payment->payment_method;
+                $line['remarks'] = $payment->remarks;
+            }
+
+            $lines[] = $line;
+        }
+
+        // Which installments are still unpaid today: the arrears now belong to the latest due installments.
+        $stillUnpaid = $arrears;
+        for ($i = count($lines) - 1; $i >= 0; $i--) {
+            if ($lines[$i]['kind'] !== 'due') {
+                continue;
+            }
+            $unpaidPart = round(min($lines[$i]['installment_amount'], max($stillUnpaid, 0)), 2);
+            if ($unpaidPart > 0.009) {
+                $lines[$i]['status'] = 'not_paid';
+                $lines[$i]['unpaid_amount'] = $unpaidPart;
+                $lines[$i]['late_days'] = Carbon::parse($lines[$i]['date'])->diffInDays($today);
+                $stillUnpaid = round($stillUnpaid - $unpaidPart, 2);
+            } elseif ($lines[$i]['arrears_added'] <= 0.009) {
+                $lines[$i]['status'] = 'covered';
+            } else {
+                $lines[$i]['status'] = 'paid_later';
+            }
+        }
+
+        // Penalty by the mortgage's own penalty scheme (shown only – mortgage payments do not collect penalty).
+        $penaltyRule = $this->resolveMortgagePenaltyRule((string) ($mortgage->penalty_scheme ?? ''));
+        $loanAmount = round((float) ($mortgage->approved_amount ?? $mortgage->requested_amount ?? 0), 2);
+        $penalty = $this->mortgagePenaltyByInstallment($schedule, $payments, $today, $graceDays, $penaltyRule, $loanAmount);
+        foreach ($lines as &$line) {
+            if ($line['kind'] === 'due') {
+                $line['penalty'] = $penalty['by_installment'][$line['installment_no']] ?? 0.0;
+            }
+        }
+        unset($line);
+
+        $customer = $mortgage->customer;
+
+        return response()->json([
+            'data' => [
+                'mortgage' => [
+                    'id' => (int) $mortgage->id,
+                    'customer_code' => $customer?->customer_code,
+                    'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                    'mortgage_type' => $mortgage->mortgage_type,
+                    'status' => $mortgage->status,
+                    'start_date' => $mortgage->start_date?->format('Y-m-d'),
+                    'installment_amount' => round((float) ($mortgage->installment_amount ?? 0), 2),
+                    'installment_frequency' => $mortgage->installment_frequency,
+                    'tenure_months' => (int) ($mortgage->tenure_months ?? 0),
+                    'approved_amount' => round((float) ($mortgage->approved_amount ?? $mortgage->requested_amount ?? 0), 2),
+                ],
+                'as_of' => $today->toDateString(),
+                'grace_days' => $graceDays,
+                'contract_total' => $contractTotal,
+                'installments_total' => count($schedule),
+                'installments_due' => count(array_filter($events, static fn ($e) => $e['kind'] === 'due')),
+                'total_paid' => round($paidSoFar, 2),
+                'balance_now' => round(max($contractTotal - $paidSoFar, 0), 2),
+                'arrears_now' => $arrears,
+                'stored_arrears' => round((float) ($mortgage->arrears_amount ?? 0), 2),
+                'penalty_now' => $penalty['total'],
+                'penalty_scheme' => [
+                    'configured' => $penaltyRule !== null,
+                    'stored_scheme' => $mortgage->penalty_scheme,
+                    'scheme_type' => $penaltyRule['scheme_type'] ?? null,
+                    'label' => $penaltyRule ? $this->penaltySchemeLabel((string) $penaltyRule['scheme_type']) : null,
+                    'value_mode' => $penaltyRule['value_mode'] ?? null,
+                    'amount_or_rate' => $penaltyRule ? round((float) $penaltyRule['amount_or_rate'], 4) : null,
+                    'penalty_base' => $penaltyRule['penalty_base'] ?? null,
+                ],
+                'next_due' => $nextDue,
+                'schedule_end_date' => $schedule !== [] ? $schedule[count($schedule) - 1]['due_date']->toDateString() : null,
+                'lines' => $lines,
+            ],
+        ]);
     }
 
     public function exportPaymentsCsv(Request $request, int $id): StreamedResponse

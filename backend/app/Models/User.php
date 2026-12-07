@@ -179,6 +179,35 @@ class User extends Authenticatable
         })->exists();
     }
 
+    /**
+     * Strict Super Admin check (configured super admin e-mail, or a role / designation
+     * named "Super Admin"). Narrower than isSystemAdmin(), which also matches any role
+     * containing "Admin" or "MD". Used for the activity log screen.
+     */
+    public function isSuperAdmin(): bool
+    {
+        if ($this->isConfiguredSuperAdminEmail()) {
+            return true;
+        }
+
+        $designationName = $this->normalizeAccessText((string) optional($this->designation)->name);
+        if ($designationName !== '' && str_contains($designationName, 'super admin')) {
+            return true;
+        }
+
+        $roleNames = $this->relationLoaded('roles')
+            ? $this->roles->pluck('name')
+            : $this->roles()->pluck('name');
+
+        foreach ($roleNames as $roleName) {
+            if (str_contains($this->normalizeAccessText((string) $roleName), 'super admin')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function isSystemAdmin(): bool
     {
         if ($this->isConfiguredSuperAdminEmail()) {

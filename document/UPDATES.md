@@ -11,6 +11,474 @@ Each update says:
 
 ---
 
+## 2026-12-04 – Attendance CSV upload fixed, pay sheets from uploaded attendance
+
+**Problem** (each one tested with sample CSV files; the tests were rolled back)
+- The fingerprint machine format shown on the page was refused: "Missing required headers".
+- CSV files saved by Excel (with a BOM) were refused.
+- Times with seconds (08:30:00) and status "Present" with a capital P were refused.
+- 09/11/2026 was saved as **11 September** instead of 9 November.
+- Future dates were accepted.
+- A night shift (22:00 → 06:00) was saved as 16 hours instead of 8.
+- Uploading the same file again gave a "duplicate" error for every row. A corrected file could not be uploaded.
+- Payroll paid only "present" days. A **late** day and a **half day** earned nothing.
+- Payroll paid daily, hourly and per shift employees 0.
+- The payroll **Recalculate** button called an address that did not exist, so it always failed.
+- The payslip pop-up showed the full basic salary as "Earned Basic" and showed commission twice.
+
+**What we changed**
+- **CSV upload** (new `AttendanceCsvImporter`):
+  - Accepts the system template and fingerprint exports. Column names are matched loosely (Employee_ID / employee_code, Check_In / in_time …) and other columns are ignored.
+  - Accepts Excel BOM, comma / semicolon / tab separators and blank lines.
+  - Dates: 2026-11-09 or **day/month/year** 09/11/2026 (owner decision). Future dates are refused.
+  - Times: 08:30, 08:30:00 or 8:30 AM. An out time earlier than the in time is the next day (night shift).
+  - Status: present / late / half day / absent, any case. If the status is empty, the row is present when it has an in time, otherwise absent.
+  - The same employee + date again **updates** that day. Nothing is doubled.
+  - New **Check file** button: shows what would be added or updated and lists the errors. It saves nothing.
+  - Each error row is listed with its row number. Good rows are saved in one transaction.
+- **Upload screen**:
+  - Explains the accepted columns and has a **Download CSV template** button.
+  - The result shows boxes for added / updated / already the same / blank rows / rows with errors, plus a list of the months in the file.
+  - Each month has a **Create / update pay sheets** button.
+- **Pay sheets** (owner decisions 2026-12-04):
+  - Paid days = present + late + ½ × half days. A late day is a full day; a half day is half a day.
+  - Monthly: basic ÷ 30 × paid days. Per day and per shift: rate × paid days. Per hour: rate × work hours. Per task: 0, entered by hand as an allowance.
+  - Commission stays as before.
+  - Pay sheets are made only for employees with attendance that month (per task employees always get one).
+- **Recalculate** (new `POST /api/hr/payrolls/recalculate`):
+  - Creates missing pay sheets and updates **pending** ones.
+  - **Processed and paid pay sheets are never changed.**
+  - Hand-entered extra allowances and deductions are kept.
+  - Running it twice changes nothing.
+- New pay sheet fields: pay type, rate, paid days, late days, half days, work hours, earned salary, commission.
+- **Payslip pop-up** shows the pay type, paid days (present / late / half / absent), work hours, the real earned salary, and "Other allowances" without the commission.
+- The attendance page now uses the local date, not the UTC date. Before 5:30 AM the UTC date is still yesterday.
+
+**Checked (test data rolled back, nothing saved)**
+
+| Employee | Pay type | Attendance | Pay sheet |
+|---|---|---|---|
+| EMP0001 | Monthly 100,000 | 1 present, 1 late, 1 half day, 1 absent = 2.5 days | 100,000 ÷ 30 × 2.5 = 8,333.33 |
+| EMP0004 | 400 per hour (night shift) | 8 + 8.5 hours | 400 × 16.5 = 6,600.00 |
+| EMP0005 | 2,500 per day | 1 present, 1 late, 1 half day = 2.5 days | 6,250.00 + 1% commission 62.50 = 6,312.50 |
+
+- Recalculate after more attendance: EMP0001 went to 3.5 days = 11,666.67. The hand-entered +1,000 allowance and the −500 deduction were kept, so net = 12,166.67. The paid pay sheet was not changed.
+
+**Files**
+- `backend/app/Services/HR/AttendanceCsvImporter.php` (new)
+- `backend/app/Http/Controllers/Api/HR/AttendanceController.php` – `uploadCsv()`
+- `backend/app/Http/Controllers/Api/HR/PayrollController.php` – shared `buildPayrollData()`, `generate()`, new `recalculate()`
+- `backend/app/Models/Payroll.php`
+- `backend/routes/api.php` – `payrolls/recalculate`
+- `backend/database/migrations/2026_12_04_100000_add_pay_details_to_payrolls_table.php` (new)
+- `frontend/app/dashboard/hrm/attendance/page.tsx`
+- `frontend/app/dashboard/hrm/payroll/page.tsx`
+
+**Backup**
+- `backend/storage/app/backups/payrolls_attendance_before_pay_details_20261204_000320.sql` (both tables were empty)
+
+**You need to do**
+- On the live server, run `php artisan migrate` (after a backup).
+- The machine's employee ID must be the same as the employee code in the system (e.g. EMP0001).
+- Not done yet (owner decision needed): EPF / ETF / APIT, late-hour deduction and overtime are **not** taken off or added on the pay sheet. They were not before either. The "Download payslip" button saves data, not a real PDF.
+
+---
+
+## 2026-12-03 – Candidate form: clearer layout
+
+**Problem**
+- The Add / Edit Candidate form was one long column of fields in no clear order.
+- The file pickers did not show clearly which file was chosen, or whether a CV or photo was already saved.
+
+**What we changed**
+- The form is now split into section cards:
+  1. **Personal Details** – First name, Last name, Email, Phone, Address
+  2. **Application** – Position applied, Expected salary, Notes
+  3. **CV & Photo** – upload boxes that show the chosen file name and size. There is a button to remove the chosen file. When editing, the box says if a CV or photo is already saved.
+  4. **Hiring Progress** (edit only) – Status buttons (Applied, Shortlisted, Interviewed, Selected, Rejected, Hired), Interview date and time, Joining date, Offered salary, Interview notes
+- 2 fields per row, so the form is shorter.
+- Required fields have a red *.
+- Position Applied suggests the designations, and you can still type any position.
+- The title bar and the Cancel / Create buttons stay visible while you scroll.
+- The browser no longer fills in the email by itself.
+- Only the layout changed. The same fields are saved in the same way.
+
+**Files**
+- `frontend/app/dashboard/hrm/candidates/page.tsx`
+
+---
+
+## 2026-12-03 – Employees: employment type, shifts and pay rate (data for pay sheets)
+
+**Problem**
+- Some employees work part time, some get a daily wage, some work fixed shifts, and some are freelance.
+- The system could only save a monthly basic salary. Every employee was saved as "full time".
+- Pay sheets had no data about how each employee is paid.
+
+**What we changed**
+- New section in the employee form: **Employment Type & Work Pattern**.
+  - **Employment type:** Full Time, Part Time, Daily Wage, Shift Worker or Freelance.
+  - **Shift** (only for shift workers):
+
+    | Shift | Time |
+    |---|---|
+    | Morning | 6:00 AM – 2:00 PM |
+    | Evening | 2:00 PM – 10:00 PM |
+    | Night | 10:00 PM – 6:00 AM (next day) |
+
+  - **Pay type**, which depends on the employment type:
+
+    | Employment type | Pay types you can choose |
+    |---|---|
+    | Full Time | Monthly salary |
+    | Part Time | Per hour, or Monthly salary |
+    | Daily Wage | Per day |
+    | Shift Worker | Monthly salary, or Per shift |
+    | Freelance | Per task / job, Per hour, Per day, or Monthly salary |
+
+  - **Pay rate** (LKR), for every pay type except monthly. Monthly pay uses the Basic Salary.
+  - **Hours per day** (shift workers get 8 by default) and **working days per week**.
+  - **Contract start / end date**, for all types except Full Time.
+  - **Work notes**. For freelance this is the work and agreement details.
+  - A **pay sheet summary** line, for example "Shift Worker · Night shift · LKR 3,000.00 per shift · 8 h/day".
+- Basic Salary is now required only when the pay type is monthly.
+- The employee profile shows the employment type, shift, pay, contract dates and notes.
+- The server checks the data:
+  - a pay rate is required when pay is not monthly;
+  - a shift is required for shift workers;
+  - the pay type must fit the employment type;
+  - the contract end date can not be before the start date.
+- Values that do not belong to the chosen type are cleared, so pay sheets never read old values.
+- New database columns on `employees`: `pay_basis`, `pay_rate`, `work_shift`, `hours_per_day`, `working_days_per_week`, `contract_start_date`, `contract_end_date`, `work_notes`. The employee type list now also has `daily_wage`, `shift` and `freelance`.
+- All 12 existing employees stay **Full Time / Monthly salary**. No pay amounts changed.
+
+**Checked**
+- 12 save cases (good and bad input) gave the expected result.
+- A real update was tested inside a transaction and rolled back. The employee is unchanged.
+
+**Files**
+- `backend/database/migrations/2026_12_03_150000_add_work_pattern_to_employees_table.php` (new)
+- `backend/app/Services/HR/EmployeeWorkPattern.php` (new – types, shifts, rules)
+- `backend/app/Http/Requests/StoreEmployeeRequest.php`
+- `backend/app/Http/Controllers/Api/HR/EmployeeController.php`
+- `backend/app/Models/Employee.php`
+- `frontend/app/dashboard/hrm/employees/page.tsx`
+
+**Backup**
+- `backend/storage/app/backups/employees_before_work_pattern_20261203_234157.sql`
+
+**You need to do**
+- On the live server, run `php artisan migrate` (after a backup).
+- Payroll does **not** use the new data yet. It still pays everyone "basic salary ÷ 30 × present days". So a daily wage, hourly, per shift or freelance employee with no basic salary would get 0. The owner needs to decide the payroll rules before payroll is changed.
+
+---
+
+## 2026-12-03 – Employee form: clearer layout
+
+**Problem**
+- The Add / Edit Employee form was one long list of fields in no clear order.
+  - Login fields were mixed with personal details.
+  - Branch and Designation were at the very bottom.
+- The browser filled in a saved email and password by itself when the form opened.
+- The Save button was only at the very end of a long form.
+
+**What we changed**
+- The form is now split into clear sections, each in its own card:
+  1. **Personal Details** – First name, Last name, NIC, Date of birth, Phone, Email, Address, Profile image
+  2. **Job Details** – Branch, Department, Designation, Hire date, Status, Reporting person
+  3. **Login Account** – User ID, Password (with a show / hide button), System role (set from the Designation)
+  4. **Salary & Commission** – Basic salary, Overtime per hour, Deduction per late hour, Commission base, Commission %, Monthly target
+  5. **EPF / ETF & Tax** – EPF / ETF % and the PAYE / APIT setup with the monthly estimate
+  6. **Employee Wallet** – only when adding a new employee
+  7. **Leave Details** – leave balances
+- 3 fields per row on wide screens, so the form is shorter.
+- Required fields have a red *.
+- The title bar and the Cancel / Create buttons stay visible while you scroll.
+- The browser no longer fills in the Email, User ID or Password by itself.
+- Only the layout changed. The same fields are saved in the same way.
+
+**Files**
+- `frontend/app/dashboard/hrm/employees/page.tsx`
+
+---
+
+## 2026-12-03 – Mortgage Payment History: penalty by the penalty scheme
+
+**Problem**
+- The mortgage Payment History pop-up showed arrears, but no penalty.
+- There was no penalty calculation for mortgages at all. Only the scheme settings existed.
+
+**What we changed**
+- The pop-up now calculates penalty with the mortgage's own penalty scheme. The scheme is the "mortgage" rule in Penalty Settings.
+- New "Penalty now" box. New "Penalty" column, which shows the penalty for each installment.
+- A line under the boxes says which scheme is used. If there is no scheme, it says no penalty is calculated.
+- How penalty is counted:
+  - Payments pay the oldest unpaid installment first.
+  - An installment is late from its due date (+ grace days) until the day it is fully paid. If it is still unpaid, it is late until today.
+  - Late days = paid date − due date − grace days. This is the same count as microfinance.
+  - Base "installment amount": the full installment, for each late installment.
+  - Base "arrears amount" (%): the unpaid part of each late installment. Together these equal the arrears.
+  - Base "loan amount", or a fixed amount on arrears: charged once per day for the whole mortgage, not once per installment.
+  - Daily = per late day. Weekly = late days / 7. Monthly = late days / 30. One-time = once per late installment.
+- Penalty is **shown only**. Mortgage payments do not collect penalty. Penalty is not added to arrears or to the balance. No data is changed.
+- The penalty formula is now in one shared place, `PenaltyFormula`. Microfinance collections use the same formula. The math did not change: old and new gave the same result in 20,000 random tests.
+
+**Checked**
+- Today, none of the 4 mortgages has a penalty scheme, and there is no active "mortgage" penalty rule. So penalty shows 0.00 with the note "No penalty scheme is set on this mortgage".
+- We tested sample schemes on mortgage #8's real payments (direct test, nothing saved). Each result matched a separate hand calculation:
+
+| Sample scheme | Result | Hand check |
+|---|---|---|
+| 0.1% of installment per day | 8,229.55 | 8,229.54 (rounding) |
+| 5% of arrears per month | 12,171.24 | 12,171.22 (rounding) |
+| 50.00 fixed per day | 41,150.00 | 41,150.00 |
+| 500.00 one-time | 5,500.00 | 11 late installments × 500 |
+| 0.01% of loan amount (150,000) per day | 4,560.00 | 304 days in arrears × 15.00 |
+
+**Files**
+- `backend/app/Services/Penalty/PenaltyFormula.php` (new)
+- `backend/app/Http/Controllers/Api/MortgageController.php` – new `mortgagePenaltyByInstallment()`; `paymentHistory()` returns the penalty
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php` – uses the shared formula (same result)
+- `frontend/app/dashboard/mortgages/collections/page.tsx` – Penalty box, line and column
+
+**You need to do**
+- To see a penalty, create an active penalty rule for "mortgage" in Penalty Settings. Then pick it on each mortgage.
+- Please check the penalty method above with the owner before you turn on a non-zero mortgage penalty.
+
+---
+
+## 2026-12-03 – Mortgage collections: Payment History opens in a pop-up
+
+**Problem**
+- On the mortgage collections page, the History button opened a new page.
+- That page showed only the payments. It did not show arrears or the balance after each line.
+
+**What we changed**
+- The History button now opens a pop-up on the same page. It looks like the finance Payment History.
+- At the top are 4 boxes: Contract total, Total paid, Loan balance now and Arrears now.
+- The table has these columns: #, Date, Details, Paid Amount, Arrears Amount, Arrears Balance and Loan Balance.
+- Each payment row shows the method, the interest and capital split, and any remarks.
+- An installment that is still unpaid shows in red with "N days late".
+- Arrears use the **contract dates**. Installment 1 is due 1 month after the start date, installment 2 is due 2 months after it, and so on. Each amount comes from the mortgage's own schedule.
+- An installment counts as due the day after its due date (grace days are 0).
+- Arrears = installments due so far − paid so far. This is never below 0 and never more than the balance.
+- Loan balance = contract total − paid so far.
+- The pop-up only shows information. It does **not** change the arrears saved on the mortgage.
+- If the saved arrears are different, a yellow note shows the saved amount.
+- The old page `/dashboard/mortgages/{id}/payments` still works. It is not changed.
+- New read-only API: `GET /api/mortgages/{id}/payment-history`.
+
+**Checked against real data (today 2026-12-03)**
+
+| Mortgage | Contract total | Paid | Balance | Arrears (contract dates) | Saved arrears |
+|---|---|---|---|---|---|
+| #5 | 356,941.20 | 42,050.00 | 314,891.20 | 86,845.39 | 223,075.75 |
+| #6 | 613,350.00 | 348,500.00 | 264,850.00 | 0.00 | 0.00 |
+| #7 | 400,400.00 | 39,800.00 | 360,600.00 | 104,788.86 | 238,728.44 |
+| #8 | 179,990.00 | 62,900.00 | 117,090.00 | 47,093.84 | 72,226.39 |
+
+- For #5, #7 and #8, the saved arrears are higher than the arrears by contract dates. No data was changed. The owner should decide whether the saved arrears should be fixed.
+
+**Files**
+- `backend/app/Http/Controllers/Api/MortgageController.php` – new `paymentHistory()` and `mortgageContractSchedule()`
+- `backend/routes/api.php` – new route
+- `frontend/app/dashboard/mortgages/collections/page.tsx` – History pop-up
+
+**You need to do**
+- Decide whether the saved mortgage arrears (#5, #7, #8) should be fixed to match the contract dates. If yes, we will build a repair command with a dry run first.
+
+---
+
+## 2026-12-03 – Activity log: delete selected entries or clear all
+
+**Problem**
+- There was no way to remove old or test entries from the activity log.
+
+**What we changed** (owner decision 2026-12-03: delete for real)
+- **Activity Log screen:**
+  - New checkbox on every row, plus a header checkbox to select the whole page.
+  - **Delete selected (N)** deletes the ticked entries.
+  - **Clear all** deletes every entry, on all pages and across all filters.
+  - Both open a confirm box. You must type DELETE; a reason is optional.
+- The entries are deleted from the database together with their restore copies, so **those deletes can no longer be restored**.
+- One summary entry ("Deleted N activity log entries", with who, when, reason and the deleted ids) is always written. Summary entries have no checkbox and are never deleted. This keeps a trace that the log was cleared.
+- The daily log files (`storage/logs/activity-*.log`) are not touched.
+- Super Admin only (server checks). New API: `POST /api/activity-logs/clear` with `{ids: [...]}` or `{all: true}`.
+
+**Files**
+- `backend/app/Http/Controllers/Api/ActivityLogController.php` (`clear()`)
+- `backend/routes/api.php`
+- `frontend/app/dashboard/activity-log/page.tsx`
+
+**Checked**
+- Rolled-back test:
+  - delete selected removed only the chosen entry and its restore copy;
+  - clear all removed every entry except the summary entries;
+  - a second clear all found nothing left to delete;
+  - an empty selection was refused (422), and a cashier was refused (403).
+- The real restore copy for payment #8294 was copied aside before the test and put back after it.
+- PHP lint, TypeScript check: 0 errors. ESLint clean.
+- Payment #8294 was restored by Super Admin at 18:39 Sri Lanka time (entry #43, reason "wrong deletion"). Checked:
+  - payment back;
+  - loan 20 balance 24,666.35, arrears 12,000.00, next payment 2026-12-03;
+  - wallet 3,567,380.00. Exactly as before the delete.
+
+---
+
+## 2026-12-03 – Restore button in the Activity Log list; payment #8294 can be restored
+
+**Problem**
+- The list only had a "View" button. Restore was inside the View pop-up, so it was hard to find.
+- Payment #8294 (loan RL-TDM-DL-002-L0010, 1,000.00) was deleted at 18:16 Sri Lanka time, with reason "Wrong Data", before restore existed. It had no saved copy, so it could not be restored.
+- Found while checking it: deleting a microfinance payment recalculates the loan in a wrong way (see "Open issue" below). For this loan:
+
+  | Field | Before delete (backup 08:37) | After delete |
+  |---|---|---|
+  | Loan balance | 24,666.35 | 25,333.02 |
+  | Arrears | 12,000.00 owed | −104,000.00 (shown as paid ahead) |
+  | Next payment date | 2026-12-03 | 2027-03-04 |
+  | Due date | 2026-12-03 | 2026-12-02 |
+  | Penalty starts on | 2026-12-06 | 2026-12-05 |
+
+**What we changed**
+- New green **Restore** button in the row, next to View, for every delete that can be restored. It opens the entry and runs "Check restore" at once. "Restore now" still needs a reason.
+- New one-off command `activity:attach-restore-copy-8294` (dry run unless `--apply`). It saves a restore copy for payment #8294:
+  - the "before" values are taken from the backup `mf_loan_requests_before_scheme_column_20261203_083756.sql`. Nothing else changed on this loan between that backup and the delete.
+  - the collector wallet gets back the 1,000.00.
+- Applied 2026-12-03. A second run changed nothing. The log row was backed up first to `storage/app/backups/activity_logs_before_restore_copy_8294_20261203_183628.json`.
+  - This only attaches the copy. **The payment is still deleted** until a Super Admin clicks Restore.
+- Activity log rows can now get a restore copy attached later. Who, when, what and why still can never be changed.
+
+**Files**
+- `frontend/app/dashboard/activity-log/page.tsx`
+- `backend/app/Console/Commands/AttachRestoreCopyPayment8294.php` (new)
+- `backend/app/Models/ActivityLog.php`
+
+**Checked**
+- Check restore for #8294 (rolled back):
+  - payment un-deleted;
+  - loan 20 back to balance 24,666.35, arrears 12,000.00, next payment 2026-12-03, due 2026-12-03, penalty starts 2026-12-06;
+  - wallet back to 3,567,380.00.
+- After the rollback nothing had changed.
+- PHP lint, TypeScript check: 0 errors. ESLint clean.
+
+**Open issue (needs owner decision)**
+- Deleting a microfinance payment runs `rebuildLoanStateFromCollections`, which works arrears out again from zero. It counts installments only up to the last payment date and moves the next payment date one step for every payment. This breaks the rule "never rebuild arrears from zero".
+- Loans that had a payment deleted before may have wrong arrears or next payment dates. 94 deleted payments exist. They should be audited.
+
+**You need to do**
+- If payment #8294 should come back: System → Activity Log → **Restore** on that row → check the result → enter a reason → **Restore now**. Do it before tonight's night job (00:10). The night job changes arrears, and after that the loan cannot get its exact old values back.
+
+---
+
+## 2026-12-03 – Activity log: restore a deleted record as it was
+
+**Problem**
+- The activity log showed what was deleted, but a wrong delete could not be undone.
+
+**What we changed**
+- Before every delete, the system now saves a full copy of what the delete will remove:
+  - the record itself;
+  - every linked row removed with it, for example a route's loans, payments and guarantors, a customer's finance loans and savings, or an employee's login user and roles;
+  - links the delete clears or moves, for example the "created by" user on payments or staff moved to another designation;
+  - uploaded files.
+- The copy is kept in `storage/app/activity-restore/<id>/` (not in the database).
+- In **System → Activity Log → View**, a Super Admin now has:
+  1. **Check restore** – a dry run. The server does the full restore, then undoes it, and shows what would be put back. Nothing is saved.
+  2. **Restore now** – needs a reason. Puts everything back with the same ids, then writes a new "Restore" entry in the log. The deleted entry is marked "Restored", with who and when.
+- **How "as before" is kept:**
+  - Missing rows are put back exactly as saved.
+  - Soft-deleted rows (finance loans and payments, microfinance payments, candidates) are un-deleted.
+  - Links and balances the delete changed are put back only if nobody changed them since. Money balances (collector wallet, loan balance after an extra charge) get back exactly the amount the delete took off.
+  - A microfinance or finance payment gets its loan and other payments back with their exact old values. Only if the loan was changed after the delete (new payment, night job) is it recalculated with the system's normal rebuild. The screen then says so.
+  - A savings transaction is recalculated with the same running-balance code as the delete. That code is now one shared method.
+  - A holiday is put back and the loan dates are moved forward again by the same code that adds a holiday.
+- **Cannot be restored:** system reset, full reset, saving penalty settings, and deletes made before this update (no copy was saved).
+- A restore is refused if it was already done, if the record exists again, or if a code or number is now used by another record. In those cases nothing is changed.
+
+**Files**
+- `backend/database/migrations/2026_12_03_140000_add_restore_columns_to_activity_logs_table.php` (new)
+- `backend/app/Services/ActivityLog/RestoreSnapshot.php` (new)
+- `backend/app/Services/ActivityLog/ActivityRestorer.php` (new)
+- `backend/app/Services/ActivityLog/DeleteActivityMap.php`, `ActivityLogger.php`
+- `backend/app/Http/Middleware/LogDeleteActivity.php`
+- `backend/app/Http/Controllers/Api/ActivityLogController.php` (new `POST activity-logs/{id}/restore`)
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php` (`rebuildLoanAfterRestore`, `clearIndexCache`)
+- `backend/app/Http/Controllers/Api/Microfinance/HolidayController.php` (`reapplyHolidayAfterRestore`)
+- `backend/app/Http/Controllers/Api/SavingsAccountController.php` (running balance code shared by delete and restore)
+- `backend/app/Models/ActivityLog.php`, `backend/routes/api.php`
+- `frontend/app/dashboard/activity-log/page.tsx`
+
+**Checked**
+- Tested with real records inside a rolled-back transaction: delete, then check restore, then restore, then compare every linked table with the state before the delete:
+
+  | Deleted | Result after restore |
+  |---|---|
+  | Microfinance payment (loan, other payments, collector wallet) | Same as before |
+  | Finance payment #524 (loan #55 and its payments) | Same as before |
+  | Savings transaction | Same as before |
+  | Loan extra charge 13,200 (finance #55 balance) | Same as before |
+  | Holiday (loan dates) | Same as before |
+  | Route Ingiriya (11 loans, 239 payments, 18 guarantors) | Same as before |
+  | Employee (login user, roles, wallet, 7 payments' "created by") | Same as before |
+  | Customer (finance loan, savings account, documents) | Same as before |
+  | Designation (2 staff moved back) | Same as before, but the empty "Unassigned Designation" the delete creates stays |
+  | Payment where the loan changed after the delete | Changed value kept, loan recalculated, warning shown |
+
+- Check mode changed nothing. A second restore was refused. A cashier was refused (403). Restore without a reason was refused.
+- PHP lint, TypeScript check: 0 errors. ESLint clean.
+
+**You need to do**
+- On the live server: `php artisan migrate`, `php artisan config:clear`, `route:clear`, `cache:clear`, rebuild the frontend.
+- Add `backend/storage/app/activity-restore/` to the server backup. It holds the copies needed for restore and contains customer data, so keep it private.
+- Note: a finance payment delete still rebuilds the whole ledger, which drops extra charges from the contract total (issue L3/L4). Restore puts the old values back, but the delete itself still has this problem.
+
+---
+
+## 2026-12-03 – Activity log: every delete is saved (Super Admin only)
+
+**Problem**
+- When someone deleted a payment, loan, customer, route, expense or any other record, the system did not save who did it, when, or what was removed. Only microfinance payments kept "deleted by".
+
+**What we changed**
+- New table `activity_logs`. Every successful delete is saved with:
+  - **User** – name, e-mail and role at that moment
+  - **Date and time** – UTC time and the Sri Lanka business date
+  - **Description** – written by the system, e.g. "Deleted microfinance payment #8294 of loan RL-TDM-DL-002-L0010. Amount 1,000.00 paid on 2026-12-02 (capital 666.67, interest 333.33, penalty 0.00)."
+  - **Reason** – the reason typed by the user, when the page sends one
+  - A copy of the record before it was deleted, the linked records at that time (e.g. a route with 11 loans and 237 payments) and the amount
+  - IP address and browser
+- Covers all 38 delete actions in the system, plus system reset, full system reset, saving penalty settings and removing a role from a user. A new delete route that is not in the list is still saved with a plain description. Own notifications and own dashboard layout are not logged.
+- Failed deletes (no permission, not found, error) are not logged.
+- Entries cannot be changed or deleted from the system. A copy of each entry is also written to `storage/logs/activity-YYYY-MM-DD.log`, so it is kept even after a system reset.
+- New page **System → Activity Log** (`/dashboard/activity-log`). Only Super Admin sees the menu item and the page; the server also refuses everyone else. Filters: date range, module, user, level, search. "View" shows the full entry and the record before delete.
+- No existing data was changed. No change to how any delete works.
+
+**Files**
+- `backend/database/migrations/2026_12_03_130000_create_activity_logs_table.php` (new)
+- `backend/app/Models/ActivityLog.php` (new)
+- `backend/app/Services/ActivityLog/ActivityLogger.php` (new)
+- `backend/app/Services/ActivityLog/DeleteActivityMap.php` (new)
+- `backend/app/Http/Middleware/LogDeleteActivity.php` (new)
+- `backend/app/Http/Controllers/Api/ActivityLogController.php` (new)
+- `backend/app/Models/User.php` (`isSuperAdmin()`)
+- `backend/bootstrap/app.php`, `backend/routes/api.php`, `backend/config/logging.php`
+- `frontend/app/dashboard/activity-log/page.tsx` (new)
+- `frontend/app/components/DashboardSidebar.tsx`
+- `document/DELETE_FUNCTIONS_AND_ACTIVITY_LOG.md` (status)
+
+**Checked**
+- Test inside a rolled-back transaction with real records: deleting a payment and a holiday as Super Admin saved 2 correct entries (with reason); a delete of a missing record (404) and a cashier delete (403) saved nothing; a cashier opening the log got 403; changing or deleting a log entry was blocked. After rollback nothing was changed.
+- Description built from real records for all 42 logged actions.
+- PHP lint, TypeScript check: 0 errors. ESLint clean.
+
+**You need to do**
+- On the live server: `php artisan migrate`, then `php artisan config:clear`, `php artisan route:clear`, `php artisan cache:clear`, and rebuild the frontend.
+- Add `backend/storage/logs/activity-*.log` to the server backup and never delete these files.
+- Note: a system reset still wipes the `activity_logs` table (the file copy stays). Please decide on switching off system reset on the live server (section 8 of the delete document).
+
+---
+
 ## 2026-12-03 – Delete functions list and activity log design
 
 **Problem**

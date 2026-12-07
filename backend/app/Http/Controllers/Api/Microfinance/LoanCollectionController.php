@@ -10,6 +10,7 @@ use App\Models\MicrofinanceLoanCollection;
 use App\Models\MicrofinanceLoanRequest;
 use App\Models\User;
 use App\Services\Microfinance\LoanScheduleCalendar;
+use App\Services\Penalty\PenaltyFormula;
 use App\Services\SmsGatewayService;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -172,26 +173,10 @@ class LoanCollectionController extends Controller
             ];
         }
 
-        $penaltyAmount = 0.0;
-        if ($scheme === 'one_time') {
-            $penaltyAmount = $valueMode === 'percentage'
-                ? ($baseAmount * $rateOrAmount) / 100
-                : $rateOrAmount;
-        } elseif ($scheme === 'fixed_weekly' || $scheme === 'weekly_percentage') {
-            $lateWeeks = $lateDays / 7;
-            $penaltyAmount = $valueMode === 'percentage'
-                ? ($baseAmount * $rateOrAmount * $lateWeeks) / 100
-                : ($rateOrAmount * $lateWeeks);
-        } elseif ($scheme === 'monthly_percentage') {
-            $lateMonths = $lateDays / 30;
-            $penaltyAmount = $valueMode === 'percentage'
-                ? ($baseAmount * $rateOrAmount * $lateMonths) / 100
-                : ($rateOrAmount * $lateMonths);
-        } else {
-            $penaltyAmount = $valueMode === 'percentage'
-                ? ($baseAmount * $rateOrAmount * $lateDays) / 100
-                : ($rateOrAmount * $lateDays);
-        }
+        // Shared formula (same as the mortgage Payment History).
+        $penaltyAmount = $scheme === 'one_time'
+            ? PenaltyFormula::oneTime($valueMode, $rateOrAmount, $baseAmount)
+            : PenaltyFormula::forLateDays($scheme, $valueMode, $rateOrAmount, $baseAmount, $lateDays);
 
         return [
             'penalty_amount' => round(max($penaltyAmount, 0), 2),
@@ -1181,6 +1166,24 @@ class LoanCollectionController extends Controller
         return response()->json([
             'message' => 'Invoice deleted successfully. Loan balances and related totals were reversed.',
         ]);
+    }
+
+    /**
+     * Activity log restore: a deleted payment is back, but the loan was changed after the delete,
+     * so its old values cannot simply be put back. Rebuild the loan from its payments (same as destroy()).
+     */
+    public function rebuildLoanAfterRestore(int $loanRequestId): void
+    {
+        $loanRequest = MicrofinanceLoanRequest::find($loanRequestId);
+        if ($loanRequest) {
+            $this->rebuildLoanStateFromCollections($loanRequest);
+        }
+    }
+
+    /** Activity log restore: loan / payment lists must show the restored rows. */
+    public function clearIndexCache(): void
+    {
+        $this->invalidateIndexCache();
     }
 
     public function settleEarly(Request $request)

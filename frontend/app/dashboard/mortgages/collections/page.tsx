@@ -2,7 +2,7 @@
 
 import ModuleTopBar from '@/app/components/ModuleTopBar';
 import CompanyNameText from '@/app/components/CompanyNameText';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import Badge from '../_components/Badge';
@@ -104,6 +104,63 @@ type MortgageRow = {
     address?: string | null;
     description?: string | null;
   } | null;
+};
+
+type MortgageHistoryLine = {
+  key: string;
+  kind: 'due' | 'payment';
+  date: string;
+  paid: number | null;
+  installment_no: number | null;
+  installment_amount: number | null;
+  arrears_added: number | null;
+  arrears_balance: number;
+  balance: number;
+  status: 'not_paid' | 'paid_later' | 'covered' | null;
+  late_days: number | null;
+  unpaid_amount?: number;
+  penalty?: number;
+  interest?: number;
+  principal?: number;
+  principal_after?: number | null;
+  method?: string | null;
+  remarks?: string | null;
+};
+
+type MortgageHistoryData = {
+  mortgage: {
+    id: number;
+    customer_code?: string | null;
+    customer_name?: string | null;
+    mortgage_type?: string | null;
+    status?: string | null;
+    start_date?: string | null;
+    installment_amount?: number;
+    installment_frequency?: string | null;
+    tenure_months?: number;
+  };
+  as_of: string;
+  grace_days: number;
+  contract_total: number;
+  installments_total: number;
+  installments_due: number;
+  total_paid: number;
+  balance_now: number;
+  arrears_now: number;
+  stored_arrears: number;
+  penalty_now: number;
+  penalty_scheme: {
+    configured: boolean;
+    stored_scheme?: string | null;
+    scheme_type?: string | null;
+    label?: string | null;
+    value_mode?: string | null;
+    amount_or_rate?: number | null;
+    penalty_base?: string | null;
+  };
+  next_due: { date: string; amount: number; installment_no: number } | null;
+  schedule_end_date: string | null;
+  lines: MortgageHistoryLine[];
 };
 
 type AuthUser = {
@@ -350,6 +407,34 @@ function getInstallmentCount(tenureMonths: unknown, frequency: unknown): number 
   return Math.max(1, Math.round(years * perYear));
 }
 
+function describeHistoryPenaltyScheme(data: MortgageHistoryData): string {
+  const scheme = data.penalty_scheme;
+  if (!scheme?.configured) {
+    return scheme?.stored_scheme
+      ? `Penalty scheme "${scheme.stored_scheme}" is not active for mortgages, so no penalty is calculated.`
+      : 'No penalty scheme is set on this mortgage, so no penalty is calculated.';
+  }
+
+  const value = Number(scheme.amount_or_rate ?? 0);
+  const type = String(scheme.scheme_type || '');
+  const per = type === 'one_time'
+    ? 'once per late installment'
+    : type.includes('weekly')
+      ? 'per late week'
+      : type.includes('monthly')
+        ? 'per late month (30 days)'
+        : 'per late day';
+  const baseLabel = scheme.penalty_base === 'arrears_amount'
+    ? 'the unpaid arrears'
+    : scheme.penalty_base === 'loan_amount'
+      ? 'the loan amount'
+      : 'the installment';
+  const amount = scheme.value_mode === 'amount' ? formatAmount(value) : `${value.toFixed(2)}% of ${baseLabel}`;
+  const grace = data.grace_days > 0 ? `, after ${data.grace_days} grace day${data.grace_days === 1 ? '' : 's'}` : '';
+
+  return `Penalty scheme: ${scheme.label || type} – ${amount} ${per}${grace}.`;
+}
+
 function formatPenaltyValue(row: MortgageRow): string {
   const mode = String(row.penalty_value_mode || '').toLowerCase();
   const configured = toNumber(row.penalty_amount_or_rate);
@@ -456,6 +541,15 @@ export default function MortgageCollectionsPage() {
   } | null>(null);
 
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+
+  const [historyState, setHistoryState] = useState<{
+    open: boolean;
+    mortgageId: number | null;
+    loading: boolean;
+    error: string;
+    data: MortgageHistoryData | null;
+  }>({ open: false, mortgageId: null, loading: false, error: '', data: null });
+  const historyRequestRef = useRef(0);
 
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [adjustRow, setAdjustRow] = useState<MortgageRow | null>(null);
@@ -715,6 +809,36 @@ export default function MortgageCollectionsPage() {
     }
   };
 
+  const openHistoryModal = async (mortgageId: number) => {
+    const requestId = historyRequestRef.current + 1;
+    historyRequestRef.current = requestId;
+    setHistoryState({ open: true, mortgageId, loading: true, error: '', data: null });
+    if (!token) {
+      setHistoryState({ open: true, mortgageId, loading: false, error: 'Please sign in again.', data: null });
+      return;
+    }
+
+    try {
+      const response = await axios.get(`${getApiBaseUrl()}/mortgages/${mortgageId}/payment-history`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      if (historyRequestRef.current !== requestId) return;
+      const data = (response?.data?.data ?? null) as MortgageHistoryData | null;
+      setHistoryState({ open: true, mortgageId, loading: false, error: data ? '' : 'No history data returned.', data });
+    } catch (error: unknown) {
+      if (historyRequestRef.current !== requestId) return;
+      const message = axios.isAxiosError(error)
+        ? String((error.response?.data as { message?: string } | undefined)?.message || 'Could not load the payment history.')
+        : 'Could not load the payment history.';
+      setHistoryState({ open: true, mortgageId, loading: false, error: message, data: null });
+    }
+  };
+
+  const closeHistoryModal = () => {
+    historyRequestRef.current += 1;
+    setHistoryState({ open: false, mortgageId: null, loading: false, error: '', data: null });
+  };
+
   const submitPayment = async () => {
     if (!token || !paymentRow) return;
 
@@ -926,7 +1050,7 @@ export default function MortgageCollectionsPage() {
       </button>
       <button
         type="button"
-        onClick={() => router.push(`/dashboard/mortgages/${row.id}/payments`)}
+        onClick={() => void openHistoryModal(row.id)}
         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100"
       >
         <ReceiptText className="h-3.5 w-3.5" />
@@ -1585,6 +1709,213 @@ export default function MortgageCollectionsPage() {
                 >
                   {savingAdjust ? 'Saving...' : 'Apply Adjustment'}
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Payment History modal (contract dates, read-only) */}
+        {historyState.open && (
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/55 px-4 py-6"
+            onClick={closeHistoryModal}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="mortgage-history-title"
+              className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-cyan-100 bg-white shadow-xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-cyan-100 bg-cyan-50 px-5 py-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700">Payment History</p>
+                  <h3 id="mortgage-history-title" className="mt-1 text-lg font-extrabold text-slate-900">
+                    Mortgage #{historyState.mortgageId}
+                    {historyState.data?.mortgage.customer_name ? ` · ${historyState.data.mortgage.customer_name}` : ''}
+                  </h3>
+                  {historyState.data && (
+                    <p className="mt-1 text-xs text-slate-600">
+                      {historyState.data.mortgage.mortgage_type || '-'}
+                      {historyState.data.mortgage.customer_code ? ` · ${historyState.data.mortgage.customer_code}` : ''}
+                      {historyState.data.mortgage.status ? ` · ${historyState.data.mortgage.status}` : ''}
+                      {historyState.data.mortgage.start_date ? ` · Start ${formatDate(historyState.data.mortgage.start_date)}` : ''}
+                      {` · ${historyState.data.installments_due} of ${historyState.data.installments_total} installments due`}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={closeHistoryModal}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-cyan-200 bg-white text-cyan-700 hover:bg-cyan-50"
+                  aria-label="Close payment history"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5">
+                {historyState.loading ? (
+                  <div className="space-y-2" aria-busy="true">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {[0, 1, 2, 3].map((i) => (
+                        <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100" />
+                      ))}
+                    </div>
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <div key={i} className="h-8 animate-pulse rounded bg-slate-100" />
+                    ))}
+                  </div>
+                ) : historyState.error ? (
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                    <p>{historyState.error}</p>
+                    <button
+                      type="button"
+                      onClick={() => historyState.mortgageId && void openHistoryModal(historyState.mortgageId)}
+                      className="mt-2 rounded-md border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : historyState.data ? (
+                  <>
+                    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                      <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 px-3 py-2">
+                        <p className="text-[11px] font-semibold text-slate-500">Contract total</p>
+                        <p className="text-sm font-bold text-slate-900">{formatAmount(historyState.data.contract_total)}</p>
+                      </div>
+                      <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 px-3 py-2">
+                        <p className="text-[11px] font-semibold text-slate-500">Total paid</p>
+                        <p className="text-sm font-bold text-emerald-700">{formatAmount(historyState.data.total_paid)}</p>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                        <p className="text-[11px] font-semibold text-slate-500">Loan balance now</p>
+                        <p className="text-sm font-bold text-slate-900">{formatAmount(historyState.data.balance_now)}</p>
+                      </div>
+                      <div className="rounded-lg border border-rose-100 bg-rose-50/40 px-3 py-2">
+                        <p className="text-[11px] font-semibold text-slate-500">Arrears now</p>
+                        <p className={`text-sm font-bold ${historyState.data.arrears_now > 0.009 ? 'text-rose-700' : 'text-slate-900'}`}>
+                          {formatAmount(historyState.data.arrears_now)}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-amber-100 bg-amber-50/40 px-3 py-2">
+                        <p className="text-[11px] font-semibold text-slate-500">Penalty now</p>
+                        <p className={`text-sm font-bold ${historyState.data.penalty_now > 0.009 ? 'text-amber-800' : 'text-slate-900'}`}>
+                          {formatAmount(historyState.data.penalty_now)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="mb-2 text-xs text-slate-600">
+                      {describeHistoryPenaltyScheme(historyState.data)}
+                      {historyState.data.penalty_scheme?.configured ? ' Penalty is shown only – mortgage payments do not collect penalty.' : ''}
+                    </p>
+
+                    {historyState.data.next_due && (
+                      <p className="mb-3 text-xs text-slate-600">
+                        Next installment: <span className="font-semibold text-slate-800">#{historyState.data.next_due.installment_no}</span> on{' '}
+                        <span className="font-semibold text-slate-800">{formatDate(historyState.data.next_due.date)}</span> –{' '}
+                        <span className="font-semibold text-slate-800">{formatAmount(historyState.data.next_due.amount)}</span>
+                        {historyState.data.schedule_end_date ? ` · Last installment ${formatDate(historyState.data.schedule_end_date)}` : ''}
+                      </p>
+                    )}
+
+                    {Math.abs(historyState.data.arrears_now - historyState.data.stored_arrears) > 0.009 && (
+                      <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        Arrears on this screen follow the contract dates (start date + 1 month for each installment).
+                        The arrears saved on this mortgage is <span className="font-semibold">{formatAmount(historyState.data.stored_arrears)}</span>.
+                        This screen only shows the history – nothing was changed.
+                      </div>
+                    )}
+
+                    {historyState.data.lines.length === 0 ? (
+                      <div className="rounded-lg border border-cyan-100 bg-cyan-50/35 p-6 text-center text-sm text-slate-600">
+                        No payments recorded and no installment is due yet.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto rounded-lg border border-cyan-100">
+                        <table className="min-w-full bg-white text-left text-sm text-slate-700">
+                          <thead className="bg-cyan-50/70 text-slate-700">
+                            <tr>
+                              <th className="px-3 py-2 font-semibold">#</th>
+                              <th className="px-3 py-2 font-semibold">Date</th>
+                              <th className="px-3 py-2 font-semibold">Details</th>
+                              <th className="px-3 py-2 text-right font-semibold">Paid Amount</th>
+                              <th className="px-3 py-2 text-right font-semibold" title="Installment that fell due and was not paid by then">Arrears Amount</th>
+                              <th className="px-3 py-2 text-right font-semibold" title="Penalty for this installment by the penalty scheme, up to the day it was paid (or up to today)">Penalty</th>
+                              <th className="px-3 py-2 text-right font-semibold" title="Total arrears still unpaid after this line">Arrears Balance</th>
+                              <th className="px-3 py-2 text-right font-semibold" title="Contract total minus everything paid so far">Loan Balance</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {historyState.data.lines.map((line, index) => {
+                              const isPayment = line.kind === 'payment';
+                              const added = line.arrears_added ?? 0;
+                              const rowTone = !isPayment && added > 0.009 ? 'bg-rose-50/60' : '';
+                              return (
+                                <tr key={line.key} className={`border-b border-cyan-100 last:border-b-0 ${rowTone}`}>
+                                  <td className="px-3 py-2 text-slate-500">{index + 1}</td>
+                                  <td className="whitespace-nowrap px-3 py-2">{formatDate(line.date)}</td>
+                                  <td className="px-3 py-2 text-xs">
+                                    {isPayment ? (
+                                      <>
+                                        <span className="font-semibold text-emerald-800">Payment received</span>
+                                        {line.method ? <span className="text-slate-500"> · {line.method}</span> : null}
+                                        {((line.interest ?? 0) > 0.009 || (line.principal ?? 0) > 0.009) && (
+                                          <span className="block text-[11px] text-slate-500">
+                                            Interest {formatAmount(line.interest ?? 0)} · Capital {formatAmount(line.principal ?? 0)}
+                                          </span>
+                                        )}
+                                        {line.remarks ? <span className="block text-[11px] text-slate-500">{line.remarks}</span> : null}
+                                      </>
+                                    ) : line.status === 'not_paid' ? (
+                                      <>
+                                        <span className="font-semibold text-rose-800">
+                                          Installment {line.installment_no} due –{' '}
+                                          {(line.unpaid_amount ?? 0) < (line.installment_amount ?? 0) - 0.009
+                                            ? `${formatAmount(line.unpaid_amount ?? 0)} not paid`
+                                            : 'not paid'}
+                                        </span>
+                                        {line.late_days !== null && line.late_days > 0 && (
+                                          <span className="block text-[11px] text-slate-500">{line.late_days} day{line.late_days === 1 ? '' : 's'} late</span>
+                                        )}
+                                      </>
+                                    ) : line.status === 'paid_later' ? (
+                                      <span className="font-semibold text-rose-800">Installment {line.installment_no} due – paid later</span>
+                                    ) : (
+                                      <span className="font-semibold text-slate-600">Installment {line.installment_no} due – covered by earlier payment</span>
+                                    )}
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                                    {line.paid !== null ? <span className="font-semibold text-emerald-700">{formatAmount(line.paid)}</span> : <span className="text-slate-400">—</span>}
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                                    {!isPayment && added > 0.009 ? (
+                                      <span className="font-semibold text-rose-700">+{formatAmount(added)}</span>
+                                    ) : (
+                                      <span className="text-slate-400">—</span>
+                                    )}
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                                    {!isPayment && (line.penalty ?? 0) > 0.009 ? (
+                                      <span className="font-semibold text-amber-800">{formatAmount(line.penalty ?? 0)}</span>
+                                    ) : (
+                                      <span className="text-slate-400">—</span>
+                                    )}
+                                  </td>
+                                  <td className={`whitespace-nowrap px-3 py-2 text-right ${line.arrears_balance > 0.009 ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>
+                                    {formatAmount(line.arrears_balance)}
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-slate-900">{formatAmount(line.balance)}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                ) : null}
               </div>
             </div>
           </div>

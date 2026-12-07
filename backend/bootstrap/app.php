@@ -16,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(\Illuminate\Http\Middleware\HandleCors::class);
 
+        // Activity log: records every delete (who, when, what, why). See DeleteActivityMap.
+        $middleware->appendToGroup('api', \App\Http\Middleware\LogDeleteActivity::class);
+
         $middleware->redirectGuestsTo(function (Request $request): ?string {
             if ($request->is('api/*')) {
                 return null;

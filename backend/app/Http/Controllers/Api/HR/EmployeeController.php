@@ -12,6 +12,7 @@ use App\Models\EmployeeWalletCashHandover;
 use App\Models\User;
 use App\Models\UserDashboardWidget;
 use App\Http\Requests\StoreEmployeeRequest;
+use App\Services\HR\EmployeeWorkPattern;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -615,9 +616,11 @@ class EmployeeController extends Controller
             'tax_relief_eligible' => (bool) ($validated['tax_relief_eligible'] ?? false),
             'apit_tax_amount' => $validated['apit_tax_amount'] ?? null,
             'apit_tax_rate' => $validated['apit_tax_rate'] ?? null,
-            'employee_type' => 'full_time', // Default type
             'status' => $validated['status'] ?? 'active',
         ];
+
+        // Employment type and pay pattern (part time, daily wage, shift, freelance).
+        $employeeData = array_merge($employeeData, EmployeeWorkPattern::normalize($validated, true, (float) $validated['basic_salary']));
 
         // Generate a collision-safe employee code, including soft-deleted rows.
         $latestCode = Employee::withTrashed()
@@ -1763,6 +1766,7 @@ class EmployeeController extends Controller
             'designation_id' => 'sometimes|required|exists:designations,id',
             'branch_id' => 'sometimes|required|exists:companies,id',
             'status' => 'in:active,inactive,resigned',
+            ...EmployeeWorkPattern::rules(),
         ]);
 
         // Map frontend fields to backend fields
@@ -1802,6 +1806,9 @@ class EmployeeController extends Controller
             'apit_tax_rate' => array_key_exists('apit_tax_rate', $validated) ? ($validated['apit_tax_rate'] ?: null) : $employee->apit_tax_rate,
             'status' => $validated['status'] ?? $employee->status,
         ];
+
+        // Employment type and pay pattern: only changed when the form sends employee_type.
+        $updateData = array_merge($updateData, EmployeeWorkPattern::normalize($validated, false, (float) $updateData['basic_salary']));
 
         $employee->update($updateData);
 

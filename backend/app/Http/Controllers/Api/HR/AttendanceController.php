@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Carbon\Carbon;
 use App\Models\Employee;
+use App\Services\HR\AttendanceCsvImporter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -402,100 +403,31 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Upload CSV file to bulk mark attendance
+     * Upload an attendance CSV (system template or fingerprint machine export).
+     * check_only = 1: shows what would be saved and saves nothing.
+     * The same employee + date again updates the saved record, so a corrected file can be uploaded again.
      */
     public function uploadCsv(Request $request): JsonResponse
     {
         $request->validate([
             'csv_file' => 'required|file|mimes:csv,txt|max:2048', // 2MB max
+            'check_only' => 'nullable|boolean',
         ]);
 
-        $file = $request->file('csv_file');
-        $path = $file->getRealPath();
-        $data = array_map('str_getcsv', file($path));
+        $today = Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString();
+        $result = app(AttendanceCsvImporter::class)->import(
+            (string) $request->file('csv_file')->getRealPath(),
+            !$request->boolean('check_only'),
+            $today
+        );
 
-        if (empty($data)) {
-            return response()->json(['error' => 'CSV file is empty'], 400);
+        if (!($result['ok'] ?? false)) {
+            return response()->json(['error' => $result['error'] ?? 'The CSV file could not be read.'], 422);
         }
 
-        $header = array_shift($data); // Remove header row
-        $header = array_map('strtolower', $header); // Normalize to lowercase
+        $result['message'] = $result['check_only'] ? 'CSV checked – nothing was saved' : 'CSV upload processed';
 
-        // Expected headers: employee_code, date, in_time, out_time, status, notes
-        $expectedHeaders = ['employee_code', 'date', 'in_time', 'out_time', 'status', 'notes'];
-        $missingHeaders = array_diff($expectedHeaders, $header);
-        if (!empty($missingHeaders)) {
-            return response()->json(['error' => 'Missing required headers: ' . implode(', ', $missingHeaders)], 400);
-        }
-
-        $createdRecords = [];
-        $errors = [];
-
-        foreach ($data as $rowIndex => $row) {
-            if (count($row) !== count($header)) {
-                $errors[] = "Row " . ($rowIndex + 2) . ": Column count mismatch";
-                continue;
-            }
-
-            $rowData = array_combine($header, $row);
-
-            // Find employee by code
-            $employee = Employee::where('employee_code', $rowData['employee_code'])->first();
-            if (!$employee) {
-                $errors[] = "Row " . ($rowIndex + 2) . ": Employee code {$rowData['employee_code']} not found";
-                continue;
-            }
-
-            // Validate status
-            $validStatuses = ['present', 'absent', 'late', 'half_day'];
-            if (!in_array($rowData['status'], $validStatuses)) {
-                $errors[] = "Row " . ($rowIndex + 2) . ": Invalid status {$rowData['status']}";
-                continue;
-            }
-
-            // Prepare data
-            $attendanceData = [
-                'tenant_id' => 1, // default tenant
-                'branch_id' => $employee->branch_id,
-                'employee_id' => $employee->id,
-                'date' => $rowData['date'],
-                'status' => $rowData['status'],
-                'notes' => $rowData['notes'] ?? null,
-            ];
-
-            if (!empty($rowData['in_time'])) {
-                $attendanceData['in_time'] = $rowData['in_time'];
-            }
-
-            if (!empty($rowData['out_time'])) {
-                $attendanceData['out_time'] = $rowData['out_time'];
-            }
-
-            if (!empty($attendanceData['in_time']) && !empty($attendanceData['out_time'])) {
-                try {
-                    $inTime = Carbon::createFromFormat('H:i', $attendanceData['in_time']);
-                    $outTime = Carbon::createFromFormat('H:i', $attendanceData['out_time']);
-                    $attendanceData['work_hours'] = $outTime->diffInHours($inTime, true);
-                } catch (\Exception $e) {
-                    $errors[] = "Row " . ($rowIndex + 2) . ": Invalid time format";
-                    continue;
-                }
-            }
-
-            try {
-                $attendance = Attendance::create($attendanceData);
-                $createdRecords[] = $attendance->load('employee');
-            } catch (\Exception $e) {
-                $errors[] = "Row " . ($rowIndex + 2) . ": Failed to create record - " . $e->getMessage();
-            }
-        }
-
-        return response()->json([
-            'message' => 'CSV upload processed',
-            'created_records' => count($createdRecords),
-            'errors' => $errors,
-            'data' => $createdRecords,
-        ], 200);
+        return response()->json($result);
     }
 
     /**

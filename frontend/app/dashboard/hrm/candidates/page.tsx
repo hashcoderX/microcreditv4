@@ -2,7 +2,7 @@
 
 
 import HrmPageHeader, { hrmPrimaryButton, hrmSecondaryButton } from '@/app/components/hrm/HrmPageHeader';
-import { Briefcase, CalendarClock, Download, Eye, FileSignature, FileText, GraduationCap, Pencil, Trash2, UserCheck, UserPlus } from 'lucide-react';
+import { Briefcase, CalendarClock, Download, Eye, FileSignature, FileText, GraduationCap, Pencil, Trash2, Upload, UserCheck, UserPlus, UserRound, X } from 'lucide-react';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -95,6 +95,103 @@ type CandidateFull = Candidate & {
   experiences?: CandidateExperience[];
   interviews?: Interview[];
 };
+
+type CandidateStatus = 'applied' | 'shortlisted' | 'interviewed' | 'selected' | 'rejected' | 'hired';
+
+const CANDIDATE_STATUS_OPTIONS: Array<{ value: CandidateStatus; label: string; selectedClass: string }> = [
+  { value: 'applied', label: 'Applied', selectedClass: 'border-slate-500 bg-slate-100 text-slate-900 ring-2 ring-slate-500/20' },
+  { value: 'shortlisted', label: 'Shortlisted', selectedClass: 'border-sky-500 bg-sky-50 text-sky-900 ring-2 ring-sky-500/20' },
+  { value: 'interviewed', label: 'Interviewed', selectedClass: 'border-indigo-500 bg-indigo-50 text-indigo-900 ring-2 ring-indigo-500/20' },
+  { value: 'selected', label: 'Selected', selectedClass: 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20' },
+  { value: 'rejected', label: 'Rejected', selectedClass: 'border-rose-500 bg-rose-50 text-rose-900 ring-2 ring-rose-500/20' },
+  { value: 'hired', label: 'Hired', selectedClass: 'border-cyan-600 bg-cyan-50 text-cyan-900 ring-2 ring-cyan-600/20' },
+];
+
+const candidateInputClass =
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20';
+
+function CandidateFieldLabel({ children, required = false }: { children: React.ReactNode; required?: boolean }) {
+  return (
+    <label className="mb-1.5 block text-sm font-medium text-slate-700">
+      {children}
+      {required && <span className="ml-0.5 text-rose-600">*</span>}
+    </label>
+  );
+}
+
+function CandidateFormSection({
+  icon,
+  title,
+  description,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700">{icon}</div>
+        <div>
+          <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
+          <p className="text-xs text-slate-500">{description}</p>
+        </div>
+      </div>
+      <div className="p-5">{children}</div>
+    </section>
+  );
+}
+
+function CandidateFilePicker({
+  accept,
+  file,
+  onChange,
+  emptyTitle,
+  emptyHint,
+  currentNote,
+}: {
+  accept: string;
+  file: File | null;
+  onChange: (file: File | null) => void;
+  emptyTitle: string;
+  emptyHint: string;
+  currentNote?: string;
+}) {
+  return (
+    <div>
+      <div className="flex items-center gap-2">
+        <label className="flex min-h-[72px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-center text-xs text-slate-500 transition hover:border-cyan-400 hover:bg-cyan-50/40">
+          <Upload className="h-4 w-4 text-slate-400" aria-hidden="true" />
+          <span className="max-w-full truncate font-medium text-slate-700">{file ? file.name : emptyTitle}</span>
+          <span>{file ? `${(file.size / 1024).toFixed(0)} KB · click to change` : emptyHint}</span>
+          <input
+            type="file"
+            accept={accept}
+            onChange={(e) => {
+              onChange(e.target.files?.[0] || null);
+              e.target.value = '';
+            }}
+            className="sr-only"
+          />
+        </label>
+        {file && (
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+            aria-label="Remove selected file"
+            title="Remove selected file"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {currentNote && !file && <p className="mt-1 text-xs text-slate-500">{currentNote}</p>}
+    </div>
+  );
+}
 
 export default function Candidates() {
   const [token, setToken] = useState('');
@@ -1141,251 +1238,274 @@ export default function Candidates() {
 
       {/* Add/Edit Candidate Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="border-b border-slate-200 bg-white px-6 py-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
-                    <UserPlus className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-semibold text-slate-900">
-                      {editingCandidate ? 'Edit Candidate' : 'Add New Candidate'}
-                    </h3>
-                    <p className="text-sm text-slate-500">
-                      {editingCandidate ? 'Update candidate information' : 'Create a new candidate record'}
-                    </p>
-                  </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-slate-50 shadow-xl">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700">
+                  <UserPlus className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <button
-                  onClick={() => {
-                    setShowForm(false);
-                    resetForm();
-                    resetEditForm();
-                  }}
-                  className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-900 hover:bg-slate-200 transition-colors"
-                >
-                  ✕
-                </button>
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {editingCandidate ? 'Edit Candidate' : 'Add New Candidate'}
+                  </h3>
+                  <p className="text-sm text-slate-500">
+                    {editingCandidate
+                      ? `${editingCandidate.candidate_code ? `${editingCandidate.candidate_code} · ` : ''}Update the candidate and hiring progress`
+                      : 'Fill in the sections below. Fields marked * are required.'}
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForm(false);
+                  resetForm();
+                  resetEditForm();
+                }}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                aria-label="Close form"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
-            <div className="p-6">
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      First Name *
-                    </label>
-                    <input
-                      type="text"
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Last Name *
-                    </label>
-                    <input
-                      type="text"
-                      value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
-                      required
-                    />
-                  </div>
-                </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Email *
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Phone *
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Address
-                  </label>
-                  <textarea
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Position Applied *
-                  </label>
-                  <input
-                    type="text"
-                    value={positionApplied}
-                    onChange={(e) => setPositionApplied(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    CV File
-                  </label>
-                  <input
-                    type="file"
-                    accept=".pdf,.doc,.docx"
-                    onChange={(e) => setCvFile(e.target.files?.[0] || null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Profile Photo
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Expected Salary
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={expectedSalary}
-                    onChange={(e) => setExpectedSalary(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
-                    placeholder="e.g., 50000.00"
-                  />
-                </div>
-
-                {editingCandidate && (
-                  <>
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="flex-1 space-y-5 overflow-y-auto p-6">
+                {/* 1. Personal details */}
+                <CandidateFormSection
+                  icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
+                  title="Personal Details"
+                  description="Who the candidate is and how to contact them."
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Status
-                      </label>
-                      <select
-                        value={status}
-                        onChange={(e) => setStatus(e.target.value as any)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black bg-white"
-                      >
-                        <option value="applied">Applied</option>
-                        <option value="shortlisted">Shortlisted</option>
-                        <option value="interviewed">Interviewed</option>
-                        <option value="selected">Selected</option>
-                        <option value="rejected">Rejected</option>
-                        <option value="hired">Hired</option>
-                      </select>
+                      <CandidateFieldLabel required>First Name</CandidateFieldLabel>
+                      <input
+                        type="text"
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        className={candidateInputClass}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <CandidateFieldLabel required>Last Name</CandidateFieldLabel>
+                      <input
+                        type="text"
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        className={candidateInputClass}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <CandidateFieldLabel required>Email</CandidateFieldLabel>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className={candidateInputClass}
+                        required
+                        autoComplete="off"
+                        placeholder="name@example.com"
+                      />
+                    </div>
+                    <div>
+                      <CandidateFieldLabel required>Phone</CandidateFieldLabel>
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className={candidateInputClass}
+                        required
+                        placeholder="e.g., 0771234567"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <CandidateFieldLabel>Address</CandidateFieldLabel>
+                      <textarea
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        rows={2}
+                        className={candidateInputClass}
+                        placeholder="House no, street, city"
+                      />
+                    </div>
+                  </div>
+                </CandidateFormSection>
+
+                {/* 2. Application */}
+                <CandidateFormSection
+                  icon={<Briefcase className="h-4 w-4" aria-hidden="true" />}
+                  title="Application"
+                  description="The job applied for and the expected salary."
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                      <CandidateFieldLabel required>Position Applied</CandidateFieldLabel>
+                      <input
+                        type="text"
+                        list="candidate-position-options"
+                        value={positionApplied}
+                        onChange={(e) => setPositionApplied(e.target.value)}
+                        className={candidateInputClass}
+                        required
+                        autoComplete="off"
+                        placeholder="Type or pick a designation"
+                      />
+                      <datalist id="candidate-position-options">
+                        {designations
+                          .filter((designation) => Number(designation.id) > 0 && designation.name)
+                          .map((designation) => (
+                            <option key={designation.id} value={designation.name} />
+                          ))}
+                      </datalist>
+                    </div>
+                    <div>
+                      <CandidateFieldLabel>Expected Salary (LKR / month)</CandidateFieldLabel>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={expectedSalary}
+                        onChange={(e) => setExpectedSalary(e.target.value)}
+                        className={candidateInputClass}
+                        placeholder="e.g., 50000.00"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <CandidateFieldLabel>Notes</CandidateFieldLabel>
+                      <textarea
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        rows={3}
+                        className={candidateInputClass}
+                        placeholder="Source of the application, skills, remarks…"
+                      />
+                    </div>
+                  </div>
+                </CandidateFormSection>
+
+                {/* 3. Documents */}
+                <CandidateFormSection
+                  icon={<FileText className="h-4 w-4" aria-hidden="true" />}
+                  title="CV & Photo"
+                  description="Upload the CV and a profile photo. More documents can be added later from the list."
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                      <CandidateFieldLabel>CV File</CandidateFieldLabel>
+                      <CandidateFilePicker
+                        accept=".pdf,.doc,.docx"
+                        file={cvFile}
+                        onChange={setCvFile}
+                        emptyTitle="Choose CV file"
+                        emptyHint="PDF, DOC or DOCX"
+                        currentNote={editingCandidate?.cv_path ? 'A CV is already saved. Choose a file only to replace it.' : ''}
+                      />
+                    </div>
+                    <div>
+                      <CandidateFieldLabel>Profile Photo</CandidateFieldLabel>
+                      <CandidateFilePicker
+                        accept="image/*"
+                        file={photoFile}
+                        onChange={setPhotoFile}
+                        emptyTitle="Choose photo"
+                        emptyHint="JPG or PNG"
+                        currentNote={editingCandidate?.photo_path || editingCandidate?.photo_url ? 'A photo is already saved. Choose a file only to replace it.' : ''}
+                      />
+                    </div>
+                  </div>
+                </CandidateFormSection>
+
+                {/* 4. Hiring progress (edit only) */}
+                {editingCandidate && (
+                  <CandidateFormSection
+                    icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
+                    title="Hiring Progress"
+                    description="Status, interview and offer details."
+                  >
+                    <CandidateFieldLabel>Status</CandidateFieldLabel>
+                    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                      {CANDIDATE_STATUS_OPTIONS.map((option) => {
+                        const selected = status === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => setStatus(option.value)}
+                            className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${
+                              selected ? option.selectedClass : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                            }`}
+                            aria-pressed={selected}
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Interview Date
-                        </label>
+                        <CandidateFieldLabel>Interview Date</CandidateFieldLabel>
                         <input
                           type="date"
                           value={interviewDate}
                           onChange={(e) => setInterviewDate(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black"
+                          className={candidateInputClass}
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Interview Time
-                        </label>
+                        <CandidateFieldLabel>Interview Time</CandidateFieldLabel>
                         <input
                           type="time"
                           value={interviewTime}
                           onChange={(e) => setInterviewTime(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black"
+                          className={candidateInputClass}
                         />
                       </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Interview Notes
-                      </label>
-                      <textarea
-                        value={interviewNotes}
-                        onChange={(e) => setInterviewNotes(e.target.value)}
-                        rows={3}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Joining Date
-                        </label>
+                        <CandidateFieldLabel>Joining Date</CandidateFieldLabel>
                         <input
                           type="date"
                           value={joiningDate}
                           onChange={(e) => setJoiningDate(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black"
+                          className={candidateInputClass}
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Offered Salary
-                        </label>
+                        <CandidateFieldLabel>Offered Salary (LKR)</CandidateFieldLabel>
                         <input
                           type="number"
                           step="0.01"
+                          min="0"
                           value={offeredSalary}
                           onChange={(e) => setOfferedSalary(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
+                          className={candidateInputClass}
+                          placeholder="0.00"
+                        />
+                      </div>
+                      <div className="md:col-span-2 lg:col-span-4">
+                        <CandidateFieldLabel>Interview Notes</CandidateFieldLabel>
+                        <textarea
+                          value={interviewNotes}
+                          onChange={(e) => setInterviewNotes(e.target.value)}
+                          rows={3}
+                          className={candidateInputClass}
+                          placeholder="Interview feedback and remarks"
                         />
                       </div>
                     </div>
-                  </>
+                  </CandidateFormSection>
                 )}
+              </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Notes
-                  </label>
-                  <textarea
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-black placeholder-gray-500"
-                  />
-                </div>
-
-                <div className="flex justify-end space-x-3 pt-6 border-t border-gray-100">
+              <div className="flex items-center justify-between gap-4 border-t border-slate-200 bg-white px-6 py-4">
+                <p className="hidden text-xs text-slate-500 sm:block">
+                  <span className="text-rose-600">*</span> Required fields
+                </p>
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => {
@@ -1393,27 +1513,27 @@ export default function Candidates() {
                       resetForm();
                       resetEditForm();
                     }}
-                    className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="bg-cyan-700 hover:bg-cyan-800 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="rounded-lg bg-cyan-700 px-5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {loading ? (
-                      <div className="flex items-center space-x-2">
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <span className="flex items-center gap-2">
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
                         <span>Saving...</span>
-                      </div>
+                      </span>
                     ) : (
                       <span>{editingCandidate ? 'Update Candidate' : 'Create Candidate'}</span>
                     )}
                   </button>
                 </div>
-              </form>
-            </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

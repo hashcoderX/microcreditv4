@@ -117,6 +117,23 @@ class HolidayController extends Controller
         ]);
     }
 
+    /**
+     * Activity log restore: the holiday row is back. Move the due / collection dates forward again,
+     * the same way store() does for a new holiday.
+     */
+    public function reapplyHolidayAfterRestore(int $holidayId): int
+    {
+        $holiday = MicrofinanceHoliday::query()->find($holidayId);
+        if (!$holiday || !(bool) $holiday->is_active) {
+            return 0;
+        }
+
+        return $this->forwardCollectionDatesForHoliday(
+            Carbon::parse((string) $holiday->holiday_date)->toDateString(),
+            (int) $holiday->id
+        );
+    }
+
     private function forwardCollectionDatesForHoliday(string $holidayDate, int $holidayId): int
     {
         $activeHolidayDates = MicrofinanceHoliday::query()

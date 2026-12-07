@@ -1060,6 +1060,72 @@ class SavingsAccountController extends Controller
         ], 201);
     }
 
+    /**
+     * Walk the account's transactions in date order from the opening deposit and rewrite
+     * balance_before / balance_after on each row. Returns the final balance.
+     * Used when a transaction is deleted (skip it) and when one is restored from the activity log.
+     */
+    private function rewriteRunningBalances(SavingsAccount $lockedAccount, $orderedRows, ?int $skipTransactionId, string $invalidWithdrawalMessage): float
+    {
+        $runningBalance = round((float) ($lockedAccount->opening_deposit ?? 0), 2);
+
+        foreach ($orderedRows as $row) {
+            if ($skipTransactionId !== null && (int) $row->id === $skipTransactionId) {
+                continue;
+            }
+
+            $before = $runningBalance;
+            $amount = round((float) ($row->amount ?? 0), 2);
+            $type = strtolower(trim((string) ($row->transaction_type ?? '')));
+
+            if (in_array($type, ['deposit', 'interest_credit'], true)) {
+                $runningBalance = round($runningBalance + $amount, 2);
+            } elseif ($type === 'withdrawal') {
+                if ($amount > $runningBalance) {
+                    abort(response()->json([
+                        'message' => $invalidWithdrawalMessage,
+                    ], 422));
+                }
+                $runningBalance = round($runningBalance - $amount, 2);
+            }
+
+            $row->balance_before = number_format($before, 2, '.', '');
+            $row->balance_after = number_format($runningBalance, 2, '.', '');
+            $row->save();
+        }
+
+        return $runningBalance;
+    }
+
+    /**
+     * Activity log restore: a deleted transaction row is back. Recalculate the running balances
+     * and the account balance with the same rule as destroyTransaction().
+     */
+    public function recalculateBalancesAfterRestore(int $accountId): void
+    {
+        $lockedAccount = SavingsAccount::query()->where('id', $accountId)->lockForUpdate()->first();
+        if (!$lockedAccount) {
+            return;
+        }
+
+        $orderedRows = SavingsAccountTransaction::query()
+            ->where('savings_account_id', (int) $lockedAccount->id)
+            ->orderBy('transaction_date')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $runningBalance = $this->rewriteRunningBalances(
+            $lockedAccount,
+            $orderedRows,
+            null,
+            'Cannot restore this transaction because a later withdrawal would become more than the balance.'
+        );
+
+        $lockedAccount->balance = number_format($runningBalance, 2, '.', '');
+        $lockedAccount->save();
+    }
+
     public function destroyTransaction(Request $request, int $id, int $transactionId): JsonResponse
     {
         if (!$this->isSuperAdminUser($request->user())) {
@@ -1098,32 +1164,12 @@ class SavingsAccountController extends Controller
                 ->lockForUpdate()
                 ->get();
 
-            $runningBalance = round((float) ($lockedAccount->opening_deposit ?? 0), 2);
-
-            foreach ($orderedRows as $row) {
-                if ((int) $row->id === (int) $target->id) {
-                    continue;
-                }
-
-                $before = $runningBalance;
-                $amount = round((float) ($row->amount ?? 0), 2);
-                $type = strtolower(trim((string) ($row->transaction_type ?? '')));
-
-                if (in_array($type, ['deposit', 'interest_credit'], true)) {
-                    $runningBalance = round($runningBalance + $amount, 2);
-                } elseif ($type === 'withdrawal') {
-                    if ($amount > $runningBalance) {
-                        abort(response()->json([
-                            'message' => 'Cannot delete this transaction because later withdrawals would become invalid.',
-                        ], 422));
-                    }
-                    $runningBalance = round($runningBalance - $amount, 2);
-                }
-
-                $row->balance_before = number_format($before, 2, '.', '');
-                $row->balance_after = number_format($runningBalance, 2, '.', '');
-                $row->save();
-            }
+            $runningBalance = $this->rewriteRunningBalances(
+                $lockedAccount,
+                $orderedRows,
+                (int) $target->id,
+                'Cannot delete this transaction because later withdrawals would become invalid.'
+            );
 
             $deletedTransaction = [
                 'id' => (int) $target->id,

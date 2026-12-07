@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\AccountingOverviewController;
 use App\Http\Controllers\Api\AccountingReportsController;
 use App\Http\Controllers\Api\UserDashboardWidgetController;
 use App\Http\Controllers\Api\UserNotificationController;
+use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\CompanyAccountController;
 use App\Http\Controllers\Api\CompanyDocumentTemplateController;
 use App\Http\Controllers\Api\Microfinance\RouteController as MicrofinanceRouteController;
@@ -169,6 +170,12 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::delete('notifications/read', [UserNotificationController::class, 'clearRead']);
     Route::post('ai/assistant/chat', [AiAssistantController::class, 'chat']);
 
+    // Activity log (read-only, Super Admin only – checked in the controller).
+    Route::get('activity-logs', [ActivityLogController::class, 'index']);
+    Route::get('activity-logs/{id}', [ActivityLogController::class, 'show'])->whereNumber('id');
+    Route::post('activity-logs/{id}/restore', [ActivityLogController::class, 'restore'])->whereNumber('id');
+    Route::post('activity-logs/clear', [ActivityLogController::class, 'clear']);
+
     Route::get('system/status', [CompanyController::class, 'getSystemStatus']);
     Route::post('system/status', [CompanyController::class, 'updateSystemStatus']);
     Route::get('system/storage-link', [CompanyController::class, 'getStorageLinkStatus']);
@@ -304,6 +311,7 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
         Route::apiResource('leave-types', LeaveTypeController::class);
         Route::apiResource('payrolls', PayrollController::class);
         Route::post('payrolls/generate', [PayrollController::class, 'generate']);
+        Route::post('payrolls/recalculate', [PayrollController::class, 'recalculate']);
         Route::get('payrolls/{payroll}/payslip', [PayrollController::class, 'payslip']);
     });
 
@@ -354,6 +362,7 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::get('mortgages/reports/arrears', [MortgageController::class, 'arrearsReport']);
     Route::get('mortgages/reports/portfolio', [MortgageController::class, 'portfolioReport']);
     Route::get('mortgages/{mortgage}/payments', [MortgageController::class, 'payments']);
+    Route::get('mortgages/{mortgage}/payment-history', [MortgageController::class, 'paymentHistory']);
     Route::get('mortgages/{mortgage}/payments/export/csv', [MortgageController::class, 'exportPaymentsCsv']);
     Route::get('mortgages/{mortgage}/payments/export/pdf', [MortgageController::class, 'exportPaymentsPdf']);
     Route::post('mortgages/{mortgage}/payments', [MortgageController::class, 'storePayment']);

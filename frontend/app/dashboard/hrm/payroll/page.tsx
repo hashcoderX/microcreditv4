@@ -15,6 +15,13 @@ interface Payroll {
   month_year: string;
   basic_salary: number;
   earned_basic_salary?: number;
+  pay_basis?: 'monthly' | 'hourly' | 'daily' | 'per_shift' | 'per_task' | string;
+  pay_rate?: number | string | null;
+  earned_salary?: number | string;
+  paid_days?: number | string;
+  late_days?: number;
+  half_days?: number;
+  work_hours?: number | string;
   allowances: number;
   deductions: number;
   commission_amount?: number;
@@ -269,7 +276,15 @@ export default function Payroll() {
       fetchPayrolls(token);
 
       // Show success message
-      showNotice('Success', `Payroll generated successfully for ${response.data.payrolls.length} employees!`, 'success');
+      const skippedNoAttendance: string[] = response.data?.skipped_no_attendance || [];
+      showNotice(
+        'Success',
+        `Payroll generated successfully for ${response.data.payrolls.length} employees!`
+          + (skippedNoAttendance.length > 0
+            ? ` ${skippedNoAttendance.length} employee(s) have no attendance this month, so no pay sheet was made: ${skippedNoAttendance.slice(0, 10).join(', ')}${skippedNoAttendance.length > 10 ? '…' : ''}`
+            : ''),
+        'success'
+      );
     } catch (error) {
       console.error('Error generating payroll:', error);
       showNotice('Error', 'Failed to generate payroll. Please try again.', 'error');
@@ -344,7 +359,9 @@ export default function Payroll() {
       fetchPayrolls(token);
       showNotice(
         'Success',
-        `Recalculation completed. Created: ${summary?.created ?? 0}, Updated: ${summary?.updated ?? 0}, Skipped Paid: ${summary?.skipped_paid ?? 0}`,
+        `Recalculation completed. Created: ${summary?.created ?? 0}, Updated: ${summary?.updated ?? 0}, Unchanged: ${summary?.unchanged ?? 0}, `
+          + `Skipped Paid: ${summary?.skipped_paid ?? 0}, Skipped Processed: ${summary?.skipped_processed ?? 0}, `
+          + `No attendance (no pay sheet): ${summary?.skipped_no_attendance ?? 0}`,
         'success'
       );
     } catch (error) {
@@ -462,13 +479,27 @@ export default function Payroll() {
     }).format(amount);
   };
 
-  const getBreakdownValue = (payroll: Payroll, key: keyof NonNullable<Payroll['salary_breakdown']>, fallback = 0) => {
-    if (payroll.salary_breakdown && typeof payroll.salary_breakdown[key] === 'number') {
-      return payroll.salary_breakdown[key] as number;
+  const getBreakdownValue = (payroll: Payroll, key: keyof NonNullable<Payroll['salary_breakdown']> | 'earned_salary' | 'paid_days' | 'work_hours', fallback = 0) => {
+    const breakdown = payroll.salary_breakdown as Record<string, unknown> | undefined;
+    if (breakdown && typeof breakdown[key] === 'number') {
+      return breakdown[key] as number;
     }
 
-    const topLevel = (payroll as any)[key];
-    return typeof topLevel === 'number' ? topLevel : fallback;
+    // The API sends decimals as text (e.g. "8333.33"), so read numeric text too.
+    const topLevel = (payroll as unknown as Record<string, unknown>)[key];
+    if (topLevel === null || topLevel === undefined || topLevel === '') return fallback;
+    const value = Number(topLevel);
+    return Number.isFinite(value) ? value : fallback;
+  };
+
+  const payBasisLabel = (basis?: string) => {
+    switch (basis) {
+      case 'hourly': return 'Per hour';
+      case 'daily': return 'Per day';
+      case 'per_shift': return 'Per shift';
+      case 'per_task': return 'Per task / job';
+      default: return 'Monthly salary';
+    }
   };
 
   const filteredPayrolls = payrolls.filter((payroll) => !filterStatus || payroll.status === filterStatus);
@@ -1079,8 +1110,20 @@ export default function Payroll() {
                     <h4 className="font-semibold text-gray-900">Payroll Details</h4>
                     <p className="text-sm text-gray-600">Month/Year: {selectedPayroll.month_year}</p>
                     <p className="text-sm text-gray-600">Status: <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(selectedPayroll.status)}`}>{selectedPayroll.status}</span></p>
-                    <p className="text-sm text-gray-600">Working Days: {selectedPayroll.working_days}</p>
-                    <p className="text-sm text-gray-600">Present Days: {selectedPayroll.present_days}</p>
+                    <p className="text-sm text-gray-600">
+                      Pay Type: {payBasisLabel(selectedPayroll.pay_basis)}
+                      {selectedPayroll.pay_basis && selectedPayroll.pay_basis !== 'monthly' && selectedPayroll.pay_rate != null
+                        ? ` (${formatCurrency(Number(selectedPayroll.pay_rate), resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)})`
+                        : ''}
+                    </p>
+                    <p className="text-sm text-gray-600">Attendance Days: {selectedPayroll.working_days}</p>
+                    <p className="text-sm text-gray-600">
+                      Paid Days: {getBreakdownValue(selectedPayroll, 'paid_days', selectedPayroll.present_days).toFixed(1)}
+                      <span className="text-xs text-gray-500">
+                        {' '}(present {Math.max((selectedPayroll.present_days || 0) - (selectedPayroll.late_days || 0), 0)}, late {selectedPayroll.late_days || 0}, half days {selectedPayroll.half_days || 0}, absent {selectedPayroll.absent_days || 0})
+                      </span>
+                    </p>
+                    <p className="text-sm text-gray-600">Work Hours: {getBreakdownValue(selectedPayroll, 'work_hours').toFixed(2)} h</p>
                   </div>
                 </div>
 
@@ -1092,8 +1135,8 @@ export default function Payroll() {
                       <span className="text-sm font-medium">{formatCurrency(selectedPayroll.basic_salary, resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-sm text-gray-600">Earned Basic (Attendance):</span>
-                      <span className="text-sm font-medium">{formatCurrency(getBreakdownValue(selectedPayroll, 'earned_basic_salary', selectedPayroll.basic_salary), resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)}</span>
+                      <span className="text-sm text-gray-600">Earned Salary (Attendance):</span>
+                      <span className="text-sm font-medium">{formatCurrency(getBreakdownValue(selectedPayroll, 'earned_salary', getBreakdownValue(selectedPayroll, 'earned_basic_salary', selectedPayroll.basic_salary)), resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-600">Commission:</span>
@@ -1108,8 +1151,8 @@ export default function Payroll() {
                       <span>{getBreakdownValue(selectedPayroll, 'overtime_hours', selectedPayroll.overtime_hours || 0).toFixed(2)} h</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-sm text-gray-600">Allowances:</span>
-                      <span className="text-sm font-medium text-green-600">+{formatCurrency(selectedPayroll.allowances, resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)}</span>
+                      <span className="text-sm text-gray-600">Other Allowances:</span>
+                      <span className="text-sm font-medium text-green-600">+{formatCurrency(Math.max(getBreakdownValue(selectedPayroll, 'allowances') - getBreakdownValue(selectedPayroll, 'commission_amount'), 0), resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-600">Attendance Deduction:</span>
@@ -1149,7 +1192,7 @@ export default function Payroll() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-600">Gross Salary:</span>
-                      <span className="text-sm font-medium">{formatCurrency(getBreakdownValue(selectedPayroll, 'gross_salary', (selectedPayroll.basic_salary || 0) + (selectedPayroll.allowances || 0)), resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)}</span>
+                      <span className="text-sm font-medium">{formatCurrency(getBreakdownValue(selectedPayroll, 'gross_salary', getBreakdownValue(selectedPayroll, 'earned_salary', Number(selectedPayroll.basic_salary) || 0) + getBreakdownValue(selectedPayroll, 'allowances')), resolveBranchCurrency(selectedPayroll.branch_id) || activeCurrency)}</span>
                     </div>
                     <div className="flex justify-between border-t pt-2">
                       <span className="text-lg font-semibold text-gray-900">Net Salary:</span>

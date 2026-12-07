@@ -2,7 +2,7 @@
 
 
 import HrmPageHeader, { hrmPrimaryButton } from '@/app/components/hrm/HrmPageHeader';
-import { Banknote, Briefcase, CalendarClock, CalendarDays, ClipboardList, Coins, Eye, FileText, GraduationCap, Pencil, Trash2, Upload, Users, Wallet } from 'lucide-react';
+import { Banknote, Briefcase, CalendarClock, CalendarDays, ClipboardList, Clock, Coins, Eye, EyeOff, FileText, GraduationCap, KeyRound, Landmark, Pencil, Trash2, Upload, UserRound, Users, Wallet, X } from 'lucide-react';
 import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -186,6 +186,131 @@ const DEFAULT_LEAVE_TYPES: LeaveType[] = [
   { id: -10, name: 'Medical / Hospitalization Leave', code: 'medical_hospitalization', description: 'Medical / hospitalization leave', max_days_per_year: 30, requires_documentation: true, is_active: true },
 ];
 
+// Employment type and pay pattern (same values as backend App\Services\HR\EmployeeWorkPattern).
+type EmploymentType = 'full_time' | 'part_time' | 'daily_wage' | 'shift' | 'freelance' | 'contract';
+type PayBasis = 'monthly' | 'hourly' | 'daily' | 'per_shift' | 'per_task';
+type WorkShift = 'morning' | 'evening' | 'night';
+
+const EMPLOYMENT_TYPES: Array<{ value: EmploymentType; label: string; hint: string }> = [
+  { value: 'full_time', label: 'Full Time', hint: 'Monthly salary' },
+  { value: 'part_time', label: 'Part Time', hint: 'Paid per hour' },
+  { value: 'daily_wage', label: 'Daily Wage', hint: 'Paid per working day' },
+  { value: 'shift', label: 'Shift Worker', hint: 'Fixed 8-hour shift' },
+  { value: 'freelance', label: 'Freelance', hint: 'Paid per task / job' },
+];
+
+const ALLOWED_PAY_BASES: Record<EmploymentType, PayBasis[]> = {
+  full_time: ['monthly'],
+  part_time: ['hourly', 'monthly'],
+  daily_wage: ['daily'],
+  shift: ['monthly', 'per_shift'],
+  freelance: ['per_task', 'hourly', 'daily', 'monthly'],
+  contract: ['monthly', 'hourly', 'daily', 'per_shift', 'per_task'],
+};
+
+const PAY_BASIS_LABELS: Record<PayBasis, string> = {
+  monthly: 'Monthly salary',
+  hourly: 'Per hour',
+  daily: 'Per day',
+  per_shift: 'Per shift',
+  per_task: 'Per task / job',
+};
+
+const WORK_SHIFTS: Array<{ value: WorkShift; label: string; time: string }> = [
+  { value: 'morning', label: 'Morning', time: '6:00 AM – 2:00 PM' },
+  { value: 'evening', label: 'Evening', time: '2:00 PM – 10:00 PM' },
+  { value: 'night', label: 'Night', time: '10:00 PM – 6:00 AM (next day)' },
+];
+
+type WorkPatternForm = {
+  employeeType: EmploymentType;
+  payBasis: PayBasis;
+  payRate: string;
+  workShift: WorkShift | '';
+  hoursPerDay: string;
+  workingDaysPerWeek: string;
+  contractStartDate: string;
+  contractEndDate: string;
+  workNotes: string;
+};
+
+const EMPTY_WORK_PATTERN: WorkPatternForm = {
+  employeeType: 'full_time',
+  payBasis: 'monthly',
+  payRate: '',
+  workShift: '',
+  hoursPerDay: '',
+  workingDaysPerWeek: '',
+  contractStartDate: '',
+  contractEndDate: '',
+  workNotes: '',
+};
+
+function workPatternFromEmployee(source: Record<string, unknown> | null | undefined): WorkPatternForm {
+  if (!source) return EMPTY_WORK_PATTERN;
+  const type = String(source.employee_type || 'full_time') as EmploymentType;
+  const employeeType: EmploymentType = type in ALLOWED_PAY_BASES ? type : 'full_time';
+  const basis = String(source.pay_basis || '') as PayBasis;
+  const payBasis: PayBasis = ALLOWED_PAY_BASES[employeeType].includes(basis) ? basis : ALLOWED_PAY_BASES[employeeType][0];
+  const text = (value: unknown) => (value === null || value === undefined ? '' : String(value));
+  const date = (value: unknown) => text(value).slice(0, 10);
+
+  return {
+    employeeType,
+    payBasis,
+    payRate: text(source.pay_rate),
+    workShift: (['morning', 'evening', 'night'].includes(text(source.work_shift)) ? text(source.work_shift) : '') as WorkShift | '',
+    hoursPerDay: text(source.hours_per_day),
+    workingDaysPerWeek: text(source.working_days_per_week),
+    contractStartDate: date(source.contract_start_date),
+    contractEndDate: date(source.contract_end_date),
+    workNotes: text(source.work_notes),
+  };
+}
+
+const employeeInputClass =
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20';
+const employeeHintClass = 'mt-1 text-xs text-slate-500';
+
+function EmployeeFieldLabel({ children, required = false }: { children: React.ReactNode; required?: boolean }) {
+  return (
+    <label className="mb-1.5 block text-sm font-medium text-slate-700">
+      {children}
+      {required && <span className="ml-0.5 text-rose-600">*</span>}
+    </label>
+  );
+}
+
+function EmployeeFormSection({
+  icon,
+  title,
+  description,
+  action,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700">{icon}</div>
+          <div>
+            <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
+            <p className="text-xs text-slate-500">{description}</p>
+          </div>
+        </div>
+        {action}
+      </div>
+      <div className="p-5">{children}</div>
+    </section>
+  );
+}
+
 export default function Employees() {
   const apiBase = getApiBaseUrl();
   const widgetPrefix = 'hrm_employees_widget_';
@@ -252,6 +377,10 @@ export default function Employees() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [photoPath, setPhotoPath] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [workPattern, setWorkPattern] = useState<WorkPatternForm>(EMPTY_WORK_PATTERN);
+  const updateWorkPattern = (patch: Partial<WorkPatternForm>) => setWorkPattern((prev) => ({ ...prev, ...patch }));
+  const isMonthlyPay = workPattern.payBasis === 'monthly';
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [hireDate, setHireDate] = useState('');
   const [basicSalary, setBasicSalary] = useState('');
@@ -902,6 +1031,8 @@ export default function Employees() {
   };
 
   const resetForm = () => {
+    setShowPassword(false);
+    setWorkPattern(EMPTY_WORK_PATTERN);
     setFirstName('');
     setLastName('');
     setUserId('');
@@ -967,6 +1098,16 @@ export default function Employees() {
       return;
     }
 
+    if (workPattern.employeeType === 'shift' && !workPattern.workShift) {
+      showNotice('Validation', 'Please select the shift for this shift worker.', 'error');
+      return;
+    }
+
+    if (!isMonthlyPay && !(Number.parseFloat(workPattern.payRate) > 0)) {
+      showNotice('Validation', `Please enter the pay rate (${PAY_BASIS_LABELS[workPattern.payBasis].toLowerCase()}).`, 'error');
+      return;
+    }
+
     setLoading(true);
 
     const employeeData = {
@@ -983,7 +1124,16 @@ export default function Employees() {
       photo_path: photoPath || undefined,
       date_of_birth: dateOfBirth,
       hire_date: hireDate,
-      basic_salary: parseFloat(basicSalary),
+      basic_salary: basicSalary.trim() !== '' ? parseFloat(basicSalary) : 0,
+      employee_type: workPattern.employeeType,
+      pay_basis: workPattern.payBasis,
+      pay_rate: !isMonthlyPay && workPattern.payRate !== '' ? parseFloat(workPattern.payRate) : null,
+      work_shift: workPattern.employeeType === 'shift' ? workPattern.workShift || null : null,
+      hours_per_day: workPattern.hoursPerDay !== '' ? parseFloat(workPattern.hoursPerDay) : null,
+      working_days_per_week: workPattern.workingDaysPerWeek !== '' ? parseInt(workPattern.workingDaysPerWeek, 10) : null,
+      contract_start_date: workPattern.employeeType !== 'full_time' ? workPattern.contractStartDate || null : null,
+      contract_end_date: workPattern.employeeType !== 'full_time' ? workPattern.contractEndDate || null : null,
+      work_notes: workPattern.workNotes.trim() || null,
       commission: commission ? parseFloat(commission) : undefined,
       commission_base: commissionBase || undefined,
       monthly_target: monthlyTarget ? parseFloat(monthlyTarget) : undefined,
@@ -1044,6 +1194,8 @@ export default function Employees() {
   const handleEdit = async (employee: Employee) => {
     // Always clear password in edit mode (password is hashed server-side and cannot be auto-filled).
     setPassword('');
+    setShowPassword(false);
+    setWorkPattern(workPatternFromEmployee(employee as unknown as Record<string, unknown>));
     setEditingEmployee(employee);
 
     // Quick fill from list row (then refresh from full show endpoint).
@@ -1116,6 +1268,7 @@ export default function Employees() {
       setBranchId(String(full.branch?.id ?? full.branch_id ?? ''));
       setReportingPerson(full.reporting_person || '');
       setStatus(full.status || 'active');
+      setWorkPattern(workPatternFromEmployee(full));
       setCreateWallet(false);
       setWalletOpeningBalance('');
     } catch (error) {
@@ -2123,614 +2276,762 @@ export default function Employees() {
 
       {/* Employee Form Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-7xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="border-b border-slate-200 bg-white px-6 py-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
-                    <Users className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-semibold text-slate-900">
-                      {editingEmployee ? 'Edit Employee' : 'Add New Employee'}
-                    </h3>
-                    <p className="text-sm text-slate-500">
-                      {editingEmployee ? 'Update employee information' : 'Create a new employee record'}
-                    </p>
-                  </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-slate-50 shadow-xl">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700">
+                  <Users className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <button
-                  onClick={() => setShowForm(false)}
-                  className="text-slate-500 hover:text-slate-900 transition-colors duration-200"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {editingEmployee ? 'Edit Employee' : 'Add New Employee'}
+                  </h3>
+                  <p className="text-sm text-slate-500">
+                    {editingEmployee
+                      ? `Update the details of ${editingEmployee.first_name} ${editingEmployee.last_name}`
+                      : 'Fill in the sections below. Fields marked * are required.'}
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                aria-label="Close form"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="md:col-span-2 rounded-lg border border-blue-100 bg-blue-50/60 px-4 py-3">
-                  <h4 className="text-sm font-semibold text-blue-900">General Details</h4>
-                  <p className="text-xs text-cyan-700 mt-1">Basic employee identity and contact information.</p>
-                </div>
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="flex-1 space-y-5 overflow-y-auto p-6">
+                {/* 1. Personal details */}
+                <EmployeeFormSection
+                  icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
+                  title="Personal Details"
+                  description="Who the employee is and how to contact them."
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <EmployeeFieldLabel required>First Name</EmployeeFieldLabel>
+                      <input
+                        type="text"
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        className={employeeInputClass}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel required>Last Name</EmployeeFieldLabel>
+                      <input
+                        type="text"
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        className={employeeInputClass}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel required>NIC</EmployeeFieldLabel>
+                      <input
+                        type="text"
+                        value={nicPassport}
+                        onChange={(e) => setNicPassport(e.target.value)}
+                        className={employeeInputClass}
+                        required
+                        placeholder="e.g., 199012345678"
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Date of Birth</EmployeeFieldLabel>
+                      <input
+                        type="date"
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className={employeeInputClass}
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Phone</EmployeeFieldLabel>
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className={employeeInputClass}
+                        placeholder="e.g., 0771234567"
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel required>Email</EmployeeFieldLabel>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className={employeeInputClass}
+                        required
+                        autoComplete="off"
+                        placeholder="name@example.com"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <EmployeeFieldLabel>Address</EmployeeFieldLabel>
+                      <textarea
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        rows={3}
+                        className={employeeInputClass}
+                        placeholder="House no, street, city"
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Profile Image</EmployeeFieldLabel>
+                      <label className="flex h-[86px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 text-center text-xs text-slate-500 transition hover:border-cyan-400 hover:bg-cyan-50/40">
+                        <Upload className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                        <span className="max-w-full truncate font-medium text-slate-700">
+                          {photoPath ? photoPath : 'Choose an image'}
+                        </span>
+                        <span>{photoPath ? 'Click to change' : 'JPG or PNG'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            setPhotoPath(file.name);
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </EmployeeFormSection>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    First Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    required
-                  />
-                </div>
+                {/* 2. Job details */}
+                <EmployeeFormSection
+                  icon={<Briefcase className="h-4 w-4" aria-hidden="true" />}
+                  title="Job Details"
+                  description="Where the employee works and who they report to."
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <EmployeeFieldLabel required>Branch</EmployeeFieldLabel>
+                      <select
+                        value={branchId}
+                        onChange={(e) => setBranchId(e.target.value)}
+                        className={employeeInputClass}
+                        required
+                      >
+                        <option value="">Select Branch</option>
+                        {branches.map((branch) => (
+                          <option key={branch.id} value={branch.id}>
+                            {branch.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel required>Department</EmployeeFieldLabel>
+                      <select
+                        value={departmentId}
+                        onChange={(e) => setDepartmentId(e.target.value)}
+                        className={employeeInputClass}
+                        required
+                      >
+                        <option value="">Select Department</option>
+                        {departments.map((dept) => (
+                          <option key={dept.id} value={dept.id}>
+                            {dept.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel required>Designation</EmployeeFieldLabel>
+                      <select
+                        value={designationId}
+                        onChange={(e) => setDesignationId(e.target.value)}
+                        className={employeeInputClass}
+                        required
+                      >
+                        <option value="">Select Designation</option>
+                        {designations.filter((desig) => Number(desig.id) > 0).map((desig) => (
+                          <option key={desig.id} value={desig.id}>
+                            {desig.name}
+                          </option>
+                        ))}
+                      </select>
+                      {!editingEmployee && designationId && (
+                        <p className={employeeHintClass}>
+                          {designationTemplateLoading
+                            ? 'Checking designation widget template...'
+                            : designationWidgetTemplate?.has_template
+                              ? `${designationWidgetTemplate.hidden_count} hidden widgets will be copied from ${designationWidgetTemplate.source_employee_name || 'an existing employee with this designation'}.`
+                              : 'No hidden widget template found for this designation yet.'}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel required>Hire Date</EmployeeFieldLabel>
+                      <input
+                        type="date"
+                        value={hireDate}
+                        onChange={(e) => setHireDate(e.target.value)}
+                        className={employeeInputClass}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Status</EmployeeFieldLabel>
+                      <select
+                        value={status}
+                        onChange={(e) => setStatus(e.target.value as 'active' | 'inactive' | 'resigned')}
+                        className={employeeInputClass}
+                      >
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                        <option value="resigned">Resigned</option>
+                      </select>
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Reporting Person</EmployeeFieldLabel>
+                      <input
+                        type="text"
+                        list="reporting-person-options"
+                        value={reportingPerson}
+                        onChange={(e) => setReportingPerson(e.target.value)}
+                        className={employeeInputClass}
+                        placeholder="Supervisor / manager email"
+                        autoComplete="off"
+                      />
+                      <datalist id="reporting-person-options">
+                        {employees
+                          .filter((row) => !editingEmployee || row.id !== editingEmployee.id)
+                          .map((row) => {
+                            const label = `${row.employee_code} - ${row.first_name} ${row.last_name} (${row.email})`;
+                            // Store a stable unique value (email) in the backend string field
+                            return <option key={row.id} value={row.email} label={label} />;
+                          })}
+                      </datalist>
+                      <p className={employeeHintClass}>Used for the monitoring / reporting hierarchy.</p>
+                    </div>
+                  </div>
+                </EmployeeFormSection>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Last Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    required
-                  />
-                </div>
+                {/* Employment type and work pattern (data for pay sheets) */}
+                <EmployeeFormSection
+                  icon={<Clock className="h-4 w-4" aria-hidden="true" />}
+                  title="Employment Type & Work Pattern"
+                  description="How the employee works and is paid. Pay sheets use these details."
+                >
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                    {[
+                      ...EMPLOYMENT_TYPES,
+                      ...(workPattern.employeeType === 'contract'
+                        ? [{ value: 'contract' as EmploymentType, label: 'Contract (old)', hint: 'Older setting' }]
+                        : []),
+                    ].map((option) => {
+                      const selected = workPattern.employeeType === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => {
+                            const allowed = ALLOWED_PAY_BASES[option.value];
+                            updateWorkPattern({
+                              employeeType: option.value,
+                              payBasis: allowed.includes(workPattern.payBasis) ? workPattern.payBasis : allowed[0],
+                              workShift: option.value === 'shift' ? workPattern.workShift : '',
+                              hoursPerDay: option.value === 'shift' && workPattern.hoursPerDay === '' ? '8' : workPattern.hoursPerDay,
+                            });
+                          }}
+                          className={`rounded-lg border px-3 py-2.5 text-left transition ${
+                            selected
+                              ? 'border-cyan-600 bg-cyan-50 ring-2 ring-cyan-600/20'
+                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                          }`}
+                          aria-pressed={selected}
+                        >
+                          <span className={`block text-sm font-semibold ${selected ? 'text-cyan-900' : 'text-slate-800'}`}>{option.label}</span>
+                          <span className="block text-xs text-slate-500">{option.hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    User ID *
-                  </label>
-                  <input
-                    type="text"
-                    value={userId}
-                    onChange={(e) => setUserId(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    required
-                    placeholder="Login user id"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Email *
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    NIC *
-                  </label>
-                  <input
-                    type="text"
-                    value={nicPassport}
-                    onChange={(e) => setNicPassport(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Password {editingEmployee ? '' : '*'}
-                  </label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    required={!editingEmployee}
-                    minLength={8}
-                    placeholder={editingEmployee ? 'Leave blank to keep current password' : 'Minimum 8 characters'}
-                  />
-                  {editingEmployee && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      For security, the current password can’t be shown. Enter a new password only if you want to change it.
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    System Role (auto from Designation)
-                  </label>
-                  <input
-                    type="text"
-                    value={(() => {
-                      const selected = designations.find(d => d.id.toString() === designationId);
-                      return selected?.name || 'Will use Designation as system role';
-                    })()}
-                    disabled
-                    className="w-full px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-gray-700 cursor-not-allowed"
-                  />
-                  <p className="mt-1 text-xs text-gray-500">
-                    When saving, the user account role will automatically match the selected Designation.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Phone
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Reporting Person
-                  </label>
-                  <input
-                    type="text"
-                    list="reporting-person-options"
-                    value={reportingPerson}
-                    onChange={(e) => setReportingPerson(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    placeholder="Supervisor / manager name or email"
-                  />
-                  <datalist id="reporting-person-options">
-                    {employees
-                      .filter((row) => !editingEmployee || row.id !== editingEmployee.id)
-                      .map((row) => {
-                        const label = `${row.employee_code} - ${row.first_name} ${row.last_name} (${row.email})`;
-                        // Store a stable unique value (email) in the backend string field
-                        return <option key={row.id} value={row.email} label={label} />;
-                      })}
-                  </datalist>
-                  <p className="mt-1 text-xs text-gray-500">
-                    Used for monitoring/reporting hierarchy.
-                  </p>
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Address
-                  </label>
-                  <textarea
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Profile Image
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      setPhotoPath(file.name);
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                  {photoPath && (
-                    <p className="mt-2 text-xs text-gray-600">
-                      Selected image: {photoPath}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Date of Birth
-                  </label>
-                  <input
-                    type="date"
-                    value={dateOfBirth}
-                    onChange={(e) => setDateOfBirth(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Hire Date *
-                  </label>
-                  <input
-                    type="date"
-                    value={hireDate}
-                    onChange={(e) => setHireDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    required
-                  />
-                </div>
-
-                <div className="md:col-span-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-4 py-3">
-                  <h4 className="text-sm font-semibold text-indigo-900">Other Details</h4>
-                  <p className="text-xs text-indigo-700 mt-1">Compensation, statutory contributions, tax setup, and organizational assignment.</p>
-                </div>
-
-                {!editingEmployee && (
-                  <div className="md:col-span-2 rounded-lg border border-emerald-100 bg-emerald-50/70 px-4 py-3">
-                    <div className="flex items-center justify-between gap-4 flex-wrap">
-                      <div>
-                        <h4 className="text-sm font-semibold text-emerald-900">Employee Wallet</h4>
-                        <p className="text-xs text-emerald-700 mt-1">Optionally create a wallet when registering this employee.</p>
+                  {workPattern.employeeType === 'shift' && (
+                    <div className="mt-4">
+                      <EmployeeFieldLabel required>Shift</EmployeeFieldLabel>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        {WORK_SHIFTS.map((shift) => {
+                          const selected = workPattern.workShift === shift.value;
+                          return (
+                            <button
+                              key={shift.value}
+                              type="button"
+                              onClick={() => updateWorkPattern({ workShift: shift.value })}
+                              className={`rounded-lg border px-3 py-2.5 text-left transition ${
+                                selected
+                                  ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20'
+                                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                              }`}
+                              aria-pressed={selected}
+                            >
+                              <span className={`block text-sm font-semibold ${selected ? 'text-indigo-900' : 'text-slate-800'}`}>{shift.label} shift</span>
+                              <span className="block text-xs text-slate-500">{shift.time}</span>
+                            </button>
+                          );
+                        })}
                       </div>
-                      <label className="inline-flex items-center gap-2 text-sm font-medium text-emerald-900">
+                    </div>
+                  )}
+
+                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <EmployeeFieldLabel required>Pay Type</EmployeeFieldLabel>
+                      <select
+                        value={workPattern.payBasis}
+                        onChange={(e) => updateWorkPattern({ payBasis: e.target.value as PayBasis })}
+                        className={employeeInputClass}
+                        disabled={ALLOWED_PAY_BASES[workPattern.employeeType].length === 1}
+                      >
+                        {ALLOWED_PAY_BASES[workPattern.employeeType].map((basis) => (
+                          <option key={basis} value={basis}>{PAY_BASIS_LABELS[basis]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    {!isMonthlyPay ? (
+                      <div>
+                        <EmployeeFieldLabel required>Pay Rate (LKR {PAY_BASIS_LABELS[workPattern.payBasis].toLowerCase()})</EmployeeFieldLabel>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={workPattern.payRate}
+                          onChange={(e) => updateWorkPattern({ payRate: e.target.value })}
+                          className={employeeInputClass}
+                          placeholder="0.00"
+                          required
+                        />
+                      </div>
+                    ) : (
+                      <div>
+                        <EmployeeFieldLabel>Pay Rate</EmployeeFieldLabel>
+                        <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                          Uses the Basic Salary in Salary &amp; Commission.
+                        </p>
+                      </div>
+                    )}
+                    <div>
+                      <EmployeeFieldLabel>Hours Per Day</EmployeeFieldLabel>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0.5"
+                        max="24"
+                        value={workPattern.hoursPerDay}
+                        onChange={(e) => updateWorkPattern({ hoursPerDay: e.target.value })}
+                        className={employeeInputClass}
+                        placeholder="e.g., 8"
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Working Days Per Week</EmployeeFieldLabel>
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        max="7"
+                        value={workPattern.workingDaysPerWeek}
+                        onChange={(e) => updateWorkPattern({ workingDaysPerWeek: e.target.value })}
+                        className={employeeInputClass}
+                        placeholder="e.g., 6"
+                      />
+                    </div>
+
+                    {workPattern.employeeType !== 'full_time' && (
+                      <>
+                        <div>
+                          <EmployeeFieldLabel>Contract Start Date</EmployeeFieldLabel>
+                          <input
+                            type="date"
+                            value={workPattern.contractStartDate}
+                            onChange={(e) => updateWorkPattern({ contractStartDate: e.target.value })}
+                            className={employeeInputClass}
+                          />
+                        </div>
+                        <div>
+                          <EmployeeFieldLabel>Contract End Date</EmployeeFieldLabel>
+                          <input
+                            type="date"
+                            value={workPattern.contractEndDate}
+                            min={workPattern.contractStartDate || undefined}
+                            onChange={(e) => updateWorkPattern({ contractEndDate: e.target.value })}
+                            className={employeeInputClass}
+                          />
+                          <p className={employeeHintClass}>Leave empty if there is no end date.</p>
+                        </div>
+                      </>
+                    )}
+
+                    <div className={workPattern.employeeType !== 'full_time' ? 'md:col-span-2' : 'md:col-span-2 lg:col-span-4'}>
+                      <EmployeeFieldLabel>{workPattern.employeeType === 'freelance' ? 'Work / Agreement Details' : 'Work Notes'}</EmployeeFieldLabel>
+                      <textarea
+                        value={workPattern.workNotes}
+                        onChange={(e) => updateWorkPattern({ workNotes: e.target.value })}
+                        rows={2}
+                        maxLength={2000}
+                        className={employeeInputClass}
+                        placeholder={workPattern.employeeType === 'freelance' ? 'What work is done and how it is paid' : 'Any other work arrangement details'}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-4 rounded-lg border border-cyan-100 bg-cyan-50/50 px-3 py-2 text-xs text-cyan-900">
+                    <span className="font-semibold">Pay sheet summary: </span>
+                    {(EMPLOYMENT_TYPES.find((t) => t.value === workPattern.employeeType)?.label) || 'Contract'}
+                    {workPattern.employeeType === 'shift' && workPattern.workShift
+                      ? ` · ${WORK_SHIFTS.find((s) => s.value === workPattern.workShift)?.label} shift (${WORK_SHIFTS.find((s) => s.value === workPattern.workShift)?.time})`
+                      : ''}
+                    {' · '}
+                    {isMonthlyPay
+                      ? `LKR ${(Number.parseFloat(basicSalary) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} per month`
+                      : `LKR ${(Number.parseFloat(workPattern.payRate) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${PAY_BASIS_LABELS[workPattern.payBasis].toLowerCase()}`}
+                    {workPattern.hoursPerDay ? ` · ${workPattern.hoursPerDay} h/day` : ''}
+                    {workPattern.workingDaysPerWeek ? ` · ${workPattern.workingDaysPerWeek} days/week` : ''}
+                  </div>
+                </EmployeeFormSection>
+
+                {/* 3. Login account */}
+                <EmployeeFormSection
+                  icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+                  title="Login Account"
+                  description="The user name and password the employee uses to sign in."
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <EmployeeFieldLabel required>User ID</EmployeeFieldLabel>
+                      <input
+                        type="text"
+                        value={userId}
+                        onChange={(e) => setUserId(e.target.value)}
+                        className={employeeInputClass}
+                        required
+                        autoComplete="off"
+                        placeholder="Login user id"
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel required={!editingEmployee}>Password</EmployeeFieldLabel>
+                      <div className="relative">
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className={`${employeeInputClass} pr-10`}
+                          required={!editingEmployee}
+                          minLength={8}
+                          autoComplete="new-password"
+                          placeholder={editingEmployee ? 'Leave blank to keep current password' : 'Minimum 8 characters'}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((value) => !value)}
+                          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 hover:text-slate-700"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                        </button>
+                      </div>
+                      {editingEmployee && (
+                        <p className={employeeHintClass}>
+                          The current password can’t be shown. Enter a new one only if you want to change it.
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>System Role</EmployeeFieldLabel>
+                      <input
+                        type="text"
+                        value={(() => {
+                          const selected = designations.find(d => d.id.toString() === designationId);
+                          return selected?.name || 'Select a Designation first';
+                        })()}
+                        disabled
+                        className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-600"
+                      />
+                      <p className={employeeHintClass}>Set automatically from the Designation when saving.</p>
+                    </div>
+                  </div>
+                </EmployeeFormSection>
+
+                {/* 4. Salary and commission */}
+                <EmployeeFormSection
+                  icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+                  title="Salary & Commission"
+                  description="Monthly salary, overtime, late deduction and sales commission."
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <EmployeeFieldLabel required={isMonthlyPay}>Basic Salary (LKR / month)</EmployeeFieldLabel>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={basicSalary}
+                        onChange={(e) => setBasicSalary(e.target.value)}
+                        className={employeeInputClass}
+                        required={isMonthlyPay}
+                        placeholder="0.00"
+                      />
+                      {!isMonthlyPay && (
+                        <p className={employeeHintClass}>
+                          Not needed: this employee is paid {PAY_BASIS_LABELS[workPattern.payBasis].toLowerCase()}. Leave empty or 0.
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Overtime Payment Per Hour</EmployeeFieldLabel>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={overtimePaymentPerHour}
+                        onChange={(e) => setOvertimePaymentPerHour(e.target.value)}
+                        className={employeeInputClass}
+                        placeholder="e.g., 15.00"
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Deduction Per Late Hour</EmployeeFieldLabel>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={deductionLateHour}
+                        onChange={(e) => setDeductionLateHour(e.target.value)}
+                        className={employeeInputClass}
+                        placeholder="e.g., 5.00"
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Commission Base</EmployeeFieldLabel>
+                      <select
+                        value={commissionBase}
+                        onChange={(e) => setCommissionBase(e.target.value as 'company_profit' | 'own_business' | '')}
+                        className={employeeInputClass}
+                      >
+                        <option value="">No Commission</option>
+                        <option value="company_profit">Company Profit</option>
+                        <option value="own_business">Own Business</option>
+                      </select>
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Commission (%)</EmployeeFieldLabel>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        value={commission}
+                        onChange={(e) => setCommission(e.target.value)}
+                        className={employeeInputClass}
+                        placeholder="e.g., 5.50 for 5.5%"
+                      />
+                    </div>
+                    <div>
+                      <EmployeeFieldLabel>Monthly Target (Amount)</EmployeeFieldLabel>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={monthlyTarget}
+                        onChange={(e) => setMonthlyTarget(e.target.value)}
+                        className={employeeInputClass}
+                        placeholder="0.00"
+                      />
+                      <p className={employeeHintClass}>Commission is paid only when this target is reached.</p>
+                    </div>
+                  </div>
+                </EmployeeFormSection>
+
+                {/* 5. EPF / ETF and tax */}
+                <EmployeeFormSection
+                  icon={<Landmark className="h-4 w-4" aria-hidden="true" />}
+                  title="EPF / ETF & Tax"
+                  description="Statutory contributions and PAYE / APIT tax setup."
+                >
+                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/50 p-4">
+                      <h5 className="mb-3 text-sm font-semibold text-cyan-900">EPF / ETF Contributions (%)</h5>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <EmployeeFieldLabel>EPF – Employee</EmployeeFieldLabel>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            max="100"
+                            value={epfEmployeeContribution}
+                            onChange={(e) => setEpfEmployeeContribution(e.target.value)}
+                            className={employeeInputClass}
+                            placeholder="e.g., 8.00"
+                          />
+                        </div>
+                        <div>
+                          <EmployeeFieldLabel>EPF – Employer</EmployeeFieldLabel>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            max="100"
+                            value={epfEmployerContribution}
+                            onChange={(e) => setEpfEmployerContribution(e.target.value)}
+                            className={employeeInputClass}
+                            placeholder="e.g., 12.00"
+                          />
+                        </div>
+                        <div>
+                          <EmployeeFieldLabel>ETF – Employee</EmployeeFieldLabel>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            max="100"
+                            value={etfEmployeeContribution}
+                            onChange={(e) => setEtfEmployeeContribution(e.target.value)}
+                            className={employeeInputClass}
+                            placeholder="e.g., 0.00"
+                          />
+                        </div>
+                        <div>
+                          <EmployeeFieldLabel>ETF – Employer</EmployeeFieldLabel>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            max="100"
+                            value={etfEmployerContribution}
+                            onChange={(e) => setEtfEmployerContribution(e.target.value)}
+                            className={employeeInputClass}
+                            placeholder="e.g., 3.00"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-amber-100 bg-amber-50/50 p-4">
+                      <h5 className="mb-3 text-sm font-semibold text-amber-900">Tax (PAYE / APIT)</h5>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div>
+                          <EmployeeFieldLabel>TIN</EmployeeFieldLabel>
+                          <input
+                            type="text"
+                            value={tin}
+                            onChange={(e) => setTin(e.target.value)}
+                            className={employeeInputClass}
+                            placeholder="Enter TIN"
+                          />
+                        </div>
+                        <div>
+                          <EmployeeFieldLabel>Tax Applicable</EmployeeFieldLabel>
+                          <select
+                            value={taxApplicable}
+                            onChange={(e) => setTaxApplicable(e.target.value as 'yes' | 'no')}
+                            className={employeeInputClass}
+                          >
+                            <option value="no">No</option>
+                            <option value="yes">Yes</option>
+                          </select>
+                        </div>
+                        <div>
+                          <EmployeeFieldLabel>Tax Relief</EmployeeFieldLabel>
+                          <select
+                            value={taxReliefEligible}
+                            onChange={(e) => setTaxReliefEligible(e.target.value as 'yes' | 'no')}
+                            className={employeeInputClass}
+                          >
+                            <option value="no">No</option>
+                            <option value="yes">Yes</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 rounded-lg border border-amber-100 bg-white p-3">
+                        <h6 className="mb-2 text-xs font-semibold text-amber-900">PAYE / APIT Monthly Estimate</h6>
+                        <div className="grid grid-cols-3 gap-2 text-sm">
+                          <div>
+                            <div className="text-xs text-slate-500">Salary</div>
+                            <div className="font-semibold text-slate-900">LKR {monthlySalary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                          </div>
+                          <div>
+                            <div className="text-xs text-slate-500">Marginal Rate</div>
+                            <div className="font-semibold text-slate-900">{apitPreview.marginalRate.toFixed(2)}%</div>
+                          </div>
+                          <div>
+                            <div className="text-xs text-slate-500">Estimated APIT</div>
+                            <div className="font-semibold text-amber-700">LKR {apitPreview.taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                          </div>
+                        </div>
+                        <p className="mt-2 text-xs text-amber-800">
+                          Uses the Sri Lanka monthly tax slabs. The final APIT is worked out again and saved by the server.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </EmployeeFormSection>
+
+                {/* 6. Wallet (new employees only) */}
+                {!editingEmployee && (
+                  <EmployeeFormSection
+                    icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
+                    title="Employee Wallet"
+                    description="Optional: create a wallet for this employee now."
+                    action={(
+                      <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
                         <input
                           type="checkbox"
                           checked={createWallet}
                           onChange={(e) => setCreateWallet(e.target.checked)}
-                          className="h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                         />
                         Create wallet
                       </label>
-                    </div>
-                    {createWallet && (
-                      <div className="mt-3 max-w-xs">
-                        <label className="block text-xs font-semibold text-emerald-800 mb-1">Opening Balance</label>
+                    )}
+                  >
+                    {createWallet ? (
+                      <div className="max-w-xs">
+                        <EmployeeFieldLabel>Opening Balance</EmployeeFieldLabel>
                         <input
                           type="number"
                           min="0"
                           step="0.01"
                           value={walletOpeningBalance}
                           onChange={(e) => setWalletOpeningBalance(e.target.value)}
-                          className="w-full px-4 py-2.5 border border-emerald-200 rounded-lg bg-white focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors text-gray-900"
+                          className={employeeInputClass}
                           placeholder="0.00"
                         />
                       </div>
+                    ) : (
+                      <p className="text-xs text-slate-500">No wallet will be created. Tick “Create wallet” to add one.</p>
                     )}
-                  </div>
+                  </EmployeeFormSection>
                 )}
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Basic Salary *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={basicSalary}
-                    onChange={(e) => setBasicSalary(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Commission (%)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="100"
-                    value={commission}
-                    onChange={(e) => setCommission(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    placeholder="e.g., 5.50 for 5.5%"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Commission Base
-                  </label>
-                  <select
-                    value={commissionBase}
-                    onChange={(e) => setCommissionBase(e.target.value as 'company_profit' | 'own_business' | '')}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
-                  >
-                    <option value="">No Commission</option>
-                    <option value="company_profit">Company Profit</option>
-                    <option value="own_business">Own Business</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Monthly Target (Amount)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={monthlyTarget}
-                    onChange={(e) => setMonthlyTarget(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    placeholder="Commission only if monthly amount target is achieved"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Overtime Payment Per Hour
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={overtimePaymentPerHour}
-                    onChange={(e) => setOvertimePaymentPerHour(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    placeholder="e.g., 15.00"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Deduction Late Hour
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={deductionLateHour}
-                    onChange={(e) => setDeductionLateHour(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500"
-                    placeholder="e.g., 5.00"
-                  />
-                </div>
-
-                <div className="md:col-span-2 grid grid-cols-1 xl:grid-cols-2 gap-4">
-                  <div className="rounded-lg border border-cyan-200 bg-cyan-50/70 p-4">
-                    <h4 className="text-sm font-semibold text-cyan-900 mb-3">EPF / ETF Contributions</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          EPF Employee Contribution (%)
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          max="100"
-                          value={epfEmployeeContribution}
-                          onChange={(e) => setEpfEmployeeContribution(e.target.value)}
-                          className="w-full px-3 py-2 border border-cyan-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
-                          placeholder="e.g., 8.00"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          EPF Employer Contribution (%)
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          max="100"
-                          value={epfEmployerContribution}
-                          onChange={(e) => setEpfEmployerContribution(e.target.value)}
-                          className="w-full px-3 py-2 border border-cyan-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
-                          placeholder="e.g., 12.00"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          ETF Employee Contribution (%)
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          max="100"
-                          value={etfEmployeeContribution}
-                          onChange={(e) => setEtfEmployeeContribution(e.target.value)}
-                          className="w-full px-3 py-2 border border-cyan-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
-                          placeholder="e.g., 0.00"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          ETF Employer Contribution (%)
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          max="100"
-                          value={etfEmployerContribution}
-                          onChange={(e) => setEtfEmployerContribution(e.target.value)}
-                          className="w-full px-3 py-2 border border-cyan-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
-                          placeholder="e.g., 3.00"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-                    <h4 className="text-sm font-semibold text-amber-900 mb-3">Tax (PAYE / APIT)</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="sm:col-span-2">
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Tax Identification Number (TIN)
-                        </label>
-                        <input
-                          type="text"
-                          value={tin}
-                          onChange={(e) => setTin(e.target.value)}
-                          className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors text-gray-900 placeholder-gray-500 bg-white"
-                          placeholder="Enter TIN"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Tax Applicable
-                        </label>
-                        <select
-                          value={taxApplicable}
-                          onChange={(e) => setTaxApplicable(e.target.value as 'yes' | 'no')}
-                          className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors text-gray-900 bg-white"
-                        >
-                          <option value="no">No</option>
-                          <option value="yes">Yes</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Tax Relief Eligible
-                        </label>
-                        <select
-                          value={taxReliefEligible}
-                          onChange={(e) => setTaxReliefEligible(e.target.value as 'yes' | 'no')}
-                          className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors text-gray-900 bg-white"
-                        >
-                          <option value="no">No</option>
-                          <option value="yes">Yes</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 bg-white border border-amber-100 rounded-lg p-3">
-                      <h5 className="text-xs font-semibold text-amber-900 mb-2">PAYE / APIT Monthly Estimate</h5>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
-                        <div>
-                          <div className="text-gray-600">Salary</div>
-                          <div className="font-semibold text-gray-900">LKR {monthlySalary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                        </div>
-                        <div>
-                          <div className="text-gray-600">Marginal Rate</div>
-                          <div className="font-semibold text-gray-900">{apitPreview.marginalRate.toFixed(2)}%</div>
-                        </div>
-                        <div>
-                          <div className="text-gray-600">Estimated APIT</div>
-                          <div className="font-semibold text-amber-700">LKR {apitPreview.taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                        </div>
-                      </div>
-                      <p className="text-xs text-amber-800 mt-2">
-                        Calculated with Sri Lanka monthly progressive slabs. Final APIT amount is recomputed and saved on backend.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Department *
-                  </label>
-                  <select
-                    value={departmentId}
-                    onChange={(e) => setDepartmentId(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
-                    required
-                  >
-                    <option value="">Select Department</option>
-                    {departments.map((dept) => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Designation *
-                  </label>
-                  <select
-                    value={designationId}
-                    onChange={(e) => setDesignationId(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
-                    required
-                  >
-                    <option value="">Select Designation</option>
-                    {designations.filter((desig) => Number(desig.id) > 0).map((desig) => (
-                      <option key={desig.id} value={desig.id}>
-                        {desig.name}
-                      </option>
-                    ))}
-                  </select>
-                  {!editingEmployee && designationId && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      {designationTemplateLoading
-                        ? 'Checking designation widget template...'
-                        : designationWidgetTemplate?.has_template
-                          ? `${designationWidgetTemplate.hidden_count} hidden widgets will be copied from ${designationWidgetTemplate.source_employee_name || 'an existing employee with this designation'}.`
-                          : 'No hidden widget template found for this designation yet.'}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Branch *
-                  </label>
-                  <select
-                    value={branchId}
-                    onChange={(e) => setBranchId(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
-                    required
-                  >
-                    <option value="">Select Branch</option>
-                    {branches.map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Status
-                  </label>
-                  <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value as 'active' | 'inactive' | 'resigned')}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent transition-colors text-gray-900"
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="resigned">Resigned</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Leave Details Section */}
-              <div className="mt-8 pt-6 border-t border-gray-200">
-                <div className="flex items-center space-x-3 mb-6">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600">
-                    <CalendarDays className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900">Leave Details</h3>
-                    <p className="text-sm text-gray-600">Configure initial leave balances and entitlements</p>
-                  </div>
-                </div>
-
-                {/* Add Leave Balance Form */}
-                <div className="mb-6">
-                  <div className="flex flex-col sm:flex-row gap-4 items-end">
-                    {/* Leave Type - Medium width */}
-                    <div className="flex-1 min-w-0">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Leave Type
-                      </label>
+                {/* 7. Leave details */}
+                <EmployeeFormSection
+                  icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
+                  title="Leave Details"
+                  description="Starting leave balances and who approves them."
+                >
+                  <div className="flex flex-col items-end gap-3 sm:flex-row">
+                    <div className="w-full min-w-0 flex-1">
+                      <EmployeeFieldLabel>Leave Type</EmployeeFieldLabel>
                       <select
                         value={selectedLeaveType}
                         onChange={(e) => setSelectedLeaveType(e.target.value)}
-                        className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 text-gray-900 bg-white"
+                        className={employeeInputClass}
                       >
                         <option value="">Select leave type</option>
                         {leaveTypes.filter(type => type.is_active).map((type) => (
@@ -2740,47 +3041,35 @@ export default function Employees() {
                         ))}
                       </select>
                     </div>
-
-                    {/* Days - Small width */}
                     <div className="w-full sm:w-28">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Days
-                      </label>
+                      <EmployeeFieldLabel>Days</EmployeeFieldLabel>
                       <input
                         type="number"
                         step="0.5"
                         min="0"
                         value={leaveDays}
                         onChange={(e) => setLeaveDays(e.target.value)}
-                        className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 text-gray-900 bg-white placeholder-gray-400"
+                        className={employeeInputClass}
                         placeholder="12"
                       />
                     </div>
-
-                    {/* Paid - Small width */}
-                    <div className="w-full sm:w-32">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Paid
-                      </label>
+                    <div className="w-full sm:w-28">
+                      <EmployeeFieldLabel>Paid</EmployeeFieldLabel>
                       <select
                         value={leavePaid}
                         onChange={(e) => setLeavePaid(e.target.value as 'yes' | 'no')}
-                        className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 text-gray-900 bg-white"
+                        className={employeeInputClass}
                       >
                         <option value="yes">Yes</option>
                         <option value="no">No</option>
                       </select>
                     </div>
-
-                    {/* Approval - Medium width */}
                     <div className="w-full sm:w-40">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Approval
-                      </label>
+                      <EmployeeFieldLabel>Approval</EmployeeFieldLabel>
                       <select
                         value={leaveApproval}
                         onChange={(e) => setLeaveApproval(e.target.value as 'auto' | 'manager' | 'hr' | 'management')}
-                        className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 text-gray-900 bg-white"
+                        className={employeeInputClass}
                       >
                         <option value="auto">Auto</option>
                         <option value="manager">Manager</option>
@@ -2788,80 +3077,80 @@ export default function Employees() {
                         <option value="management">Management</option>
                       </select>
                     </div>
-
-                    {/* Add Balance Button - Compact but prominent */}
                     <div className="w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={addLeaveBalance}
                         disabled={!selectedLeaveType || !leaveDays}
-                        className="w-full sm:w-auto px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+                        className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto"
                       >
                         Add Leave
                       </button>
                     </div>
                   </div>
-                </div>
 
-                {/* Leave Balances List */}
-                {employeeLeaveBalances.length > 0 && (
-                  <div className="mb-6">
-                    <h4 className="text-sm font-semibold text-gray-900 mb-3">Configured Leave Balances</h4>
-                    <div className="space-y-2">
-                      {employeeLeaveBalances.map((balance, index) => (
-                        <div key={index} className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg hover:border-gray-300 transition-colors duration-200">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-3">
-                              <div className="w-2 h-2 bg-emerald-500 rounded-full flex-shrink-0"></div>
+                  {employeeLeaveBalances.length > 0 ? (
+                    <div className="mt-4">
+                      <h5 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Configured Leave Balances</h5>
+                      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                        {employeeLeaveBalances.map((balance, index) => (
+                          <div key={index} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-3 transition-colors hover:border-slate-300">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <div className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"></div>
                               <div className="min-w-0">
-                                <p className="text-sm font-medium text-gray-900 truncate">{balance.leave_type_name}</p>
-                                <p className="text-xs text-gray-600">
+                                <p className="truncate text-sm font-medium text-slate-900">{balance.leave_type_name}</p>
+                                <p className="text-xs text-slate-600">
                                   {balance.days} days
                                   <span className="ml-2">• Paid: <span className={balance.paid ? 'text-emerald-600' : 'text-amber-600'}>{balance.paid ? 'Yes' : 'No'}</span></span>
-                                  <span className="ml-2">• Approval: <span className="text-cyan-700 capitalize">{balance.approval}</span></span>
+                                  <span className="ml-2">• Approval: <span className="capitalize text-cyan-700">{balance.approval}</span></span>
                                 </p>
                               </div>
                             </div>
+                            <button
+                              type="button"
+                              onClick={() => removeLeaveBalance(index)}
+                              className="ml-2 rounded-md p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
+                              title="Remove balance"
+                            >
+                              <X className="h-4 w-4" aria-hidden="true" />
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => removeLeaveBalance(index)}
-                            className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors duration-200 ml-2"
-                            title="Remove balance"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-end space-x-4 pt-6 border-t border-gray-200">
-                <button
-                  type="button"
-                  onClick={() => setShowForm(false)}
-                  className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="bg-cyan-700 hover:bg-cyan-800 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {loading ? (
-                    <div className="flex items-center space-x-2">
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>Saving...</span>
+                        ))}
+                      </div>
                     </div>
                   ) : (
-                    <span>{editingEmployee ? 'Update Employee' : 'Create Employee'}</span>
+                    <p className="mt-3 text-xs text-slate-500">No leave balances added yet.</p>
                   )}
-                </button>
+                </EmployeeFormSection>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 border-t border-slate-200 bg-white px-6 py-4">
+                <p className="hidden text-xs text-slate-500 sm:block">
+                  <span className="text-rose-600">*</span> Required fields
+                </p>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowForm(false)}
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="rounded-lg bg-cyan-700 px-5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {loading ? (
+                      <span className="flex items-center gap-2">
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                        <span>Saving...</span>
+                      </span>
+                    ) : (
+                      <span>{editingEmployee ? 'Update Employee' : 'Create Employee'}</span>
+                    )}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -2915,6 +3204,28 @@ export default function Employees() {
                         {profileEmployee.status}
                       </span>
                     </div>
+                    {(() => {
+                      const pattern = workPatternFromEmployee(profileEmployee as unknown as Record<string, unknown>);
+                      const typeLabel = EMPLOYMENT_TYPES.find((t) => t.value === pattern.employeeType)?.label || 'Contract';
+                      const shift = WORK_SHIFTS.find((s) => s.value === pattern.workShift);
+                      return (
+                        <>
+                          <div><strong>Employment Type:</strong> {typeLabel}{shift ? ` – ${shift.label} shift (${shift.time})` : ''}</div>
+                          <div>
+                            <strong>Pay:</strong>{' '}
+                            {pattern.payBasis === 'monthly'
+                              ? 'Monthly salary'
+                              : `LKR ${(Number.parseFloat(pattern.payRate) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${PAY_BASIS_LABELS[pattern.payBasis].toLowerCase()}`}
+                            {pattern.hoursPerDay ? ` · ${pattern.hoursPerDay} h/day` : ''}
+                            {pattern.workingDaysPerWeek ? ` · ${pattern.workingDaysPerWeek} days/week` : ''}
+                          </div>
+                          {(pattern.contractStartDate || pattern.contractEndDate) && (
+                            <div><strong>Contract:</strong> {pattern.contractStartDate || '—'} to {pattern.contractEndDate || 'no end date'}</div>
+                          )}
+                          {pattern.workNotes && <div><strong>Work Notes:</strong> {pattern.workNotes}</div>}
+                        </>
+                      );
+                    })()}
                     <div><strong>Basic Salary:</strong> LKR {profileEmployee.basic_salary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                     {profileEmployee.commission && <div><strong>Commission:</strong> {profileEmployee.commission}% ({getCommissionBaseLabel(profileEmployee.commission_base)})</div>}
                     <div><strong>Monthly Target:</strong> {profileEmployee.monthly_target != null ? `LKR ${Number(profileEmployee.monthly_target).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}</div>

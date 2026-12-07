@@ -23,6 +23,7 @@ import {
   PiggyBank,
   Search,
   Settings,
+  ShieldCheck,
   Users,
   Wallet,
   X,
@@ -46,6 +47,8 @@ type NavGroup = {
    * the entry is hidden here too (same rule the dashboard layout uses to block routes).
    */
   widgetKeys?: string[];
+  /** Shown only to Super Admin (the server checks again). */
+  superAdminOnly?: boolean;
 };
 
 type NavSection = { title: string; groups: NavGroup[] };
@@ -185,6 +188,7 @@ const NAV_SECTIONS: NavSection[] = [
       { key: 'action_center', label: 'Action Center', icon: Bell, href: '/dashboard/action-center', widgetKeys: ['setting_notifications'] },
       { key: 'assistant', label: 'AI Assistant', icon: Bot, href: '/dashboard/assistant', widgetKeys: ['setting_ai_assistant'] },
       { key: 'company_settings', label: 'Company Settings', icon: Settings, href: '/dashboard/company-settings', widgetKeys: ['setting_company_settings'] },
+      { key: 'activity_log', label: 'Activity Log', icon: ShieldCheck, href: '/dashboard/activity-log', superAdminOnly: true },
     ],
   },
 ];
@@ -217,6 +221,14 @@ function readCollapsedPreference(): boolean {
   }
 }
 
+/** Same rule as the server (User::isSuperAdmin). */
+function isSuperAdminUser(user: StoredUser | null): boolean {
+  if (!user) return false;
+  if (String(user.email || '').trim().toLowerCase() === 'superadmin@softcodelk.com') return true;
+  if (String(user.designation?.name || '').toLowerCase().includes('super admin')) return true;
+  return (user.roles || []).some((role) => String(role?.name || '').toLowerCase().includes('super admin'));
+}
+
 function readStoredUser(): StoredUser | null {
   try {
     const raw = typeof window !== 'undefined' ? localStorage.getItem('auth_user') : null;
@@ -238,6 +250,7 @@ export default function DashboardSidebar({ children }: { children: React.ReactNo
   const [search, setSearch] = useState('');
   const [user] = useState<StoredUser | null>(readStoredUser);
   const companyName = useCompanyName();
+  const isSuperAdmin = useMemo(() => isSuperAdminUser(user), [user]);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -290,6 +303,7 @@ export default function DashboardSidebar({ children }: { children: React.ReactNo
 
     return NAV_SECTIONS.map((section) => {
       const groups = section.groups
+        .filter((group) => !group.superAdminOnly || isSuperAdmin)
         .filter((group) => !(group.widgetKeys || []).some((key) => hiddenWidgetKeys.has(key)))
         .map((group) => {
           if (!term) return group;
@@ -301,7 +315,7 @@ export default function DashboardSidebar({ children }: { children: React.ReactNo
         .filter((group): group is NavGroup => group !== null);
       return { ...section, groups };
     }).filter((section) => section.groups.length > 0);
-  }, [hiddenWidgetKeys, search]);
+  }, [hiddenWidgetKeys, isSuperAdmin, search]);
 
   // The single best (longest) match is highlighted, so "/dashboard/finance" is not also
   // highlighted while on "/dashboard/finance/collections".

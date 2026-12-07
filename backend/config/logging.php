@@ -73,6 +73,16 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Activity log file copy (one JSON line per delete). Kept outside the database so it
+        // survives a system reset. days = 0 keeps every file (never auto-deleted).
+        'activity' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/activity.log'),
+            'level' => 'info',
+            'days' => (int) env('ACTIVITY_LOG_DAYS', 0),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
