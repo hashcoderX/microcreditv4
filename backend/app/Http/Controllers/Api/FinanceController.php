@@ -4718,16 +4718,39 @@ class FinanceController extends Controller
      * Used by the repair command (finance:repair-ledger). Saves the changes; the caller decides
      * whether to commit or roll back the surrounding transaction.
      */
-    public function rebuildFinanceLedger(Finance $finance): void
+    public function rebuildFinanceLedger(Finance $finance, bool $resetWhenNoPayments = false): void
     {
         $hasCollections = FinanceCollection::query()->where('finance_id', $finance->id)->exists();
         if ($hasCollections) {
             $this->recalculateFinanceCollectionsState($finance);
             $finance->refresh();
             $this->syncFinanceCollectionArrears($finance);
+        } elseif ($resetWhenNoPayments) {
+            // The last payment was deleted: put the loan back to its state before any payment
+            // (opening balance, total paid 0, first due date, active), then arrears up to today.
+            $this->recalculateFinanceCollectionsState($finance);
+            $finance->refresh();
         }
 
         $this->applyAutomaticFinanceArrearsAccrual($finance);
+    }
+
+    /**
+     * Extra charges that staff added to this loan's balance (Accounting → Loan extra charges,
+     * "apply to loan balance"). They raise balance_amount and refund_amount, so a rebuild from
+     * the opening balance must add them back, or they are lost.
+     */
+    private function financeExtraChargesOnBalance(Finance $finance): float
+    {
+        if (!Schema::hasTable('accounting_loan_extra_charges')) {
+            return 0.0;
+        }
+
+        return round((float) DB::table('accounting_loan_extra_charges')
+            ->where('product_type', 'finance')
+            ->where('source_loan_id', $finance->id)
+            ->where('apply_to_loan_balance', true)
+            ->sum(DB::raw('COALESCE(extra_charges, amount)')), 2);
     }
 
     /**
@@ -5278,7 +5301,7 @@ class FinanceController extends Controller
 
             /** @var Finance $lockedFinance */
             $lockedFinance = Finance::query()->whereKey($finance->id)->lockForUpdate()->firstOrFail();
-            $this->rebuildFinanceLedger($lockedFinance);
+            $this->rebuildFinanceLedger($lockedFinance, resetWhenNoPayments: true);
         });
 
         return response()->json([
@@ -5294,6 +5317,16 @@ class FinanceController extends Controller
         $planRows = $this->extractInstallmentPlanRows($existingPlan);
 
         $this->initializeApprovalTrackingFields($finance);
+
+        // Leasing: extra charges on the balance are part of what the customer owes. Add them back
+        // to the opening balance (same as AccountingLoanExtraChargeController does when adding one).
+        $extraCharges = $isSpeedDraft ? 0.0 : $this->financeExtraChargesOnBalance($finance);
+        if ($extraCharges > 0) {
+            $finance->forceFill([
+                'balance_amount' => round((float) $finance->balance_amount + $extraCharges, 2),
+                'refund_amount' => round((float) $finance->refund_amount + $extraCharges, 2),
+            ]);
+        }
 
         if (!empty($planRows)) {
             $resetPlan = is_array($finance->repayment_plan) ? $finance->repayment_plan : [];
@@ -5621,6 +5654,15 @@ class FinanceController extends Controller
             $runningScheduleCredit = $scheduleCredit;
             $currentInstallmentIndex = $updatedInstallmentIndex;
             $previousPaymentDate = clone $paymentDate;
+        }
+
+        if ($isSpeedDraft) {
+            // Speed Draft contract total = draft value now + paid so far (added interest raises it).
+            // The loop above set it once from the opening value, so set it from the final state.
+            $finance->forceFill([
+                'refund_amount' => round(max((float) $finance->balance_amount, 0) + max((float) $finance->total_paid_amount, 0), 2),
+            ]);
+            $finance->save();
         }
 
         $this->syncDraftLoanFromFinance($finance);

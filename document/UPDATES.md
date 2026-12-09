@@ -11,6 +11,29 @@ Each update says:
 
 ---
 
+## 2026-12-10 – Finance: deleting a payment puts the loan back as it was
+
+**Problem** (found by testing a delete on all 61 finance loans with payments; every test was rolled back)
+- Deleting the **only** payment of a loan changed nothing: total paid, balance and status stayed as if the payment still existed (loans #52, #57, #59).
+- Deleting any payment on a loan with an **extra charge on the balance** lost that charge. Loan #55 would lose 13,200 (charge #1).
+- Speed Draft: after a delete, the contract total (`refund_amount`) was set back to the draft amount instead of draft value + total paid.
+
+**What we changed**
+- After a delete with no payments left, the loan is reset to its state before any payment: opening balance, total paid 0, first due date, status active, then arrears up to today. The Speed Draft copy (`draft_loans`) is updated too.
+- The rebuild adds back leasing extra charges that were applied to the loan balance (same as when the charge was added).
+- Speed Draft contract total after a rebuild = draft value + total paid.
+- Tested (rolled back): delete the latest payment on all 61 loans → total paid goes down by exactly that payment and the balance goes up by the same amount on every loan (before the fix: 3 wrong). Loan #55 keeps its 13,200.
+- The repair command `finance:repair-ledger` also keeps extra charges now.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+
+**You need to do**
+- **Loan #41** (TD Two-Year Vehicle Leasing): total paid 584,400 = full contract 584,400, balance 0, but status is still "active". It should be settled. Not changed yet – waiting for your OK to run `php artisan finance:repair-ledger --id=41 --apply`.
+- On this PC the finance night job has not updated leasing arrears for some days (13 loans differ in its dry run). Check that the Windows scheduler task runs on the live server.
+
+---
+
 ## 2026-12-07 – Download Agreement gives PDF only (PDF failed under the web server)
 
 **Problem**
