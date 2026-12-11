@@ -497,6 +497,17 @@ type TemplateFieldRow = {
   mapped_by: string;
 };
 
+/** A night arrears job and its On / Off switch (server: App\Services\System\NightJobSettings). */
+type NightJobRow = {
+  key: string;
+  label: string;
+  time: string;
+  description: string;
+  enabled: boolean;
+  is_default: boolean;
+  last_log_at: string | null;
+};
+
 /** Template types grouped by module (one source of truth on the server: DocumentTemplateTypes). */
 type TemplateTypeGroup = {
   key: string;
@@ -584,6 +595,9 @@ export default function CompanySettingsPage() {
   const [dbBackupProgressTotal, setDbBackupProgressTotal] = useState(0);
   const [dbBackupProgressPhase, setDbBackupProgressPhase] = useState<'idle' | 'preparing' | 'downloading' | 'done'>('idle');
   const [systemOnline, setSystemOnline] = useState(true);
+  const [nightJobs, setNightJobs] = useState<NightJobRow[]>([]);
+  const [nightJobsLoading, setNightJobsLoading] = useState(false);
+  const [savingNightJob, setSavingNightJob] = useState<string | null>(null);
   const [systemStatusLoading, setSystemStatusLoading] = useState(false);
   const [updatingSystemStatus, setUpdatingSystemStatus] = useState(false);
   const [optimizingSystem, setOptimizingSystem] = useState(false);
@@ -1038,6 +1052,7 @@ export default function CompanySettingsPage() {
     fetchSystemStatus(token);
     fetchStorageLinkStatus(token);
     fetchCustomerProfileCompletionSetting(token);
+    fetchNightJobs(token);
     fetchSmsGatewayConfig(token);
     fetchWhatsappGatewayConfig(token);
     fetchLoanTransferOfficers(token);
@@ -1150,6 +1165,43 @@ export default function CompanySettingsPage() {
       setNotice({ type: 'error', text: error?.response?.data?.message || 'Failed to run system optimization.' });
     } finally {
       setOptimizingSystem(false);
+    }
+  };
+
+  const fetchNightJobs = async (authToken: string) => {
+    setNightJobsLoading(true);
+    try {
+      const response = await axios.get(`/api/system/night-jobs`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      setNightJobs(Array.isArray(response.data?.jobs) ? response.data.jobs : []);
+    } catch {
+      // Ignore for non-admin users or unavailable endpoint.
+    } finally {
+      setNightJobsLoading(false);
+    }
+  };
+
+  /** Turns one night arrears job On or Off. Off = the scheduler skips it every night until turned On. */
+  const handleSetNightJob = async (job: NightJobRow, enabled: boolean) => {
+    if (!token || job.enabled === enabled) return;
+    if (!enabled && !window.confirm(`Turn OFF "${job.label}"?\n\nArrears will not be added automatically until you turn it ON again.`)) {
+      return;
+    }
+    setSavingNightJob(job.key);
+    setNotice(null);
+    try {
+      const response = await axios.post(
+        `/api/system/night-jobs`,
+        { job: job.key, enabled },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setNightJobs(Array.isArray(response.data?.jobs) ? response.data.jobs : nightJobs);
+      setNotice({ type: 'success', text: response.data?.message || 'Night job setting saved.' });
+    } catch (error: any) {
+      setNotice({ type: 'error', text: error?.response?.data?.message || 'Failed to save night job setting.' });
+    } finally {
+      setSavingNightJob(null);
     }
   };
 
@@ -3735,6 +3787,65 @@ export default function CompanySettingsPage() {
                           <Settings className="h-4 w-4" />
                           {widgetsFixed ? 'Unfix widgets' : 'Fix widgets'}
                         </button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <CalendarDays className="h-5 w-5 text-amber-600" />
+                        <div>
+                          <h3 className="font-bold text-slate-900">Night arrears jobs</h3>
+                          <p className="text-xs text-slate-600 mt-0.5">
+                            These jobs run every night and add arrears to loans that are due. Turn a job OFF to stop it; it stays off until you turn it ON again.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-100">
+                        {nightJobsLoading && nightJobs.length === 0 ? (
+                          <p className="px-4 py-4 text-sm text-slate-500">Loading…</p>
+                        ) : nightJobs.length === 0 ? (
+                          <p className="px-4 py-4 text-sm text-slate-500">Night job settings are not available.</p>
+                        ) : (
+                          nightJobs.map((job) => (
+                            <div key={job.key} className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-slate-900">
+                                  {job.label}
+                                  <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">every night {job.time}</span>
+                                </p>
+                                <p className="text-xs text-slate-600 mt-0.5">{job.description}</p>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                  Last log entry: {job.last_log_at || 'none yet'}
+                                  {job.is_default ? ' · not changed here yet (default setting)' : ''}
+                                </p>
+                              </div>
+                              <div
+                                role="radiogroup"
+                                aria-label={job.label}
+                                className={`flex shrink-0 items-center gap-4 rounded-xl border px-3 py-2 ${job.enabled ? 'border-emerald-200 bg-emerald-50' : 'border-rose-200 bg-rose-50'}`}
+                              >
+                                {[
+                                  { value: true, text: 'On', color: 'text-emerald-800' },
+                                  { value: false, text: 'Off', color: 'text-rose-800' },
+                                ].map((option) => (
+                                  <label key={option.text} className={`inline-flex items-center gap-1.5 text-sm font-bold ${option.color} ${savingNightJob ? 'cursor-wait' : 'cursor-pointer'}`}>
+                                    <input
+                                      type="radio"
+                                      name={`night-job-${job.key}`}
+                                      checked={job.enabled === option.value}
+                                      disabled={savingNightJob !== null}
+                                      onChange={() => handleSetNightJob(job, option.value)}
+                                      className="h-4 w-4"
+                                    />
+                                    {option.text}
+                                  </label>
+                                ))}
+                                {savingNightJob === job.key && <span className="text-[11px] text-slate-500">Saving…</span>}
+                              </div>
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
 

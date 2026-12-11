@@ -181,6 +181,8 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::get('system/storage-link', [CompanyController::class, 'getStorageLinkStatus']);
     Route::post('system/storage-link', [CompanyController::class, 'createStorageLink']);
     Route::post('system/optimize', [CompanyController::class, 'optimizeSystem']);
+    Route::get('system/night-jobs', [CompanyController::class, 'getNightJobSettings']);
+    Route::post('system/night-jobs', [CompanyController::class, 'updateNightJobSetting']);
     Route::get('system/customer-profile-completion', [CompanyController::class, 'getCustomerProfileCompletionSetting']);
     Route::post('system/customer-profile-completion', [CompanyController::class, 'updateCustomerProfileCompletionSetting']);
     Route::get('system/sms-gateway', [CompanyController::class, 'getSmsGatewayConfig']);

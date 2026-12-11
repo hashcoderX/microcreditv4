@@ -11,6 +11,78 @@ Each update says:
 
 ---
 
+## 2026-12-11 – Early settlement: deducted interest no longer shows as owed
+
+**Problem**
+- Early Loan Settlement saved the interest deduction only in the payment note. "Customer owes = refundable − collected" then showed the deduction as still owed:
+  - L0017: 20,000 · L0027: 5,000 · L0016: 30,000
+- Staff could even settle the same loan again and collect the deduction.
+- Opening the microfinance loan list added arrears to **paid-off** loans too (rule: only active loans). 15 paid-off loans had **261,199.97** of wrong arrears (most added today at 09:30 when the list was opened). It also ignored the night-job Off switch and used the server's UTC date.
+
+**Owner decisions (2026-12-11)**
+- The deduction **lowers refundable**. The original amount and the deduction are kept in new columns. The "customer owes" rule does not change.
+- The list backup accrual stays, but only for active loans and only when the Microfinance night job is ON.
+- Repair the 18 loans found by the repair dry run.
+
+**What we changed**
+- New columns: `mf_loan_requests.original_refundable_amount`, `mf_loan_requests.settlement_discount_amount`, `mf_loan_collections.settlement_discount_amount`.
+- One rule (`MicrofinanceLoanRequest::applySettlementDiscounts`): refundable = original refundable − deductions of payments that are not deleted.
+  - Early settlement saves the deduction on its payment and lowers refundable.
+  - Deleting the settlement payment puts refundable back; restoring it (Activity Log) lowers it again. Tested on L0027 (rolled back).
+- Loan list accrual: active (`approved`) loans only, Colombo business date, skipped when the Microfinance night job is OFF.
+- New command `microfinance:backfill-settlement-discounts` (dry run by default, `--apply`). Only changes a loan when owed = the deduction in the note.
+
+**Data repaired** (backup: `backend/storage/app/backups/mf_loans_before_settlement_fix_20261211_093817.sql`)
+- Early settlements: L0017 refundable 260,000 → 240,000 · L0027 70,000 → 65,000 · L0016 240,000 → 210,000. Owed is now 0 on all three. Second run: nothing to do.
+- `microfinance:repair-loan-data --apply`: 18 loans.
+  - 15 paid-off loans: arrears → 0 (L0002, L0016, L0040, L0041, L0045, L0063, L0056 (002), L0059, L0060, L0061, DL-L0013, L0068, L0004 (003), L0005 (003), L0006 (003)).
+  - L0044: arrears 18,600.10 → 15,500.00 (capped at what is left on the contract).
+  - L0106 and L0089: empty loan_balance → 20,000 and 30,000 (the loan amount; no payments yet).
+  - Second run: 0 changes. Now 0 paid-off loans have arrears.
+
+**Files**
+- `backend/database/migrations/2026_12_11_100000_add_settlement_discount_to_microfinance_loans.php` (new)
+- `backend/app/Console/Commands/BackfillEarlySettlementDiscounts.php` (new)
+- `backend/app/Models/MicrofinanceLoanRequest.php`, `backend/app/Models/MicrofinanceLoanCollection.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+
+**You need to do**
+- Live deploy: back up, `php artisan migrate`, `php artisan microfinance:backfill-settlement-discounts` (check) then `--apply`, `php artisan microfinance:repair-loan-data` (check) then `--apply`, `php artisan cache:clear`.
+- Open question: L0106 and L0089 were saved with an empty loan_balance. New loans should start with loan_balance = loan amount. Tell me if you want me to check where new loans are created.
+
+---
+
+## 2026-12-11 – On / Off switch for the night arrears jobs (System admin)
+
+**Problem**
+- The night arrears jobs (see 2026-11-27 "Night arrears job fixed") always ran. There was no way to stop them for a while without changing code or `.env`.
+
+**What we changed**
+- Company Settings → **System admin** → new card **Night arrears jobs** with an **On / Off** radio button for each job:
+  - Microfinance night arrears job (every night 00:10)
+  - Finance leasing night arrears job (00:15)
+  - Speed Draft night arrears job (00:20)
+- **Off** = the scheduler skips the job every night until it is turned On again. Running the command by hand (`php artisan microfinance:recalculate-arrears`) still works.
+- Turning a job Off asks for confirmation. Each change writes a line (who, when) in that job's log file, so the morning log check shows why the job did not run.
+- The card shows the time of the last log entry of each job.
+- Saved in `system_settings` (`night_job.microfinance_arrears`, `night_job.finance_arrears`, `night_job.speed_draft_arrears`). If a switch was never saved, the old behaviour stays: Microfinance ON, Finance ON, Speed Draft follows `FINANCE_SPEED_DRAFT_AUTO_ARREARS` in `.env` (OFF now).
+- Only admins can see and change the switches. New API: `GET` / `POST /api/system/night-jobs`.
+- Not affected: arrears that are worked out when staff take or delete a payment.
+- Tested (rolled back): with Microfinance OFF and Speed Draft ON, the scheduler skips the Microfinance job and runs the Speed Draft job. Other jobs (savings interest) are not affected.
+
+**Files**
+- `backend/app/Services/System/NightJobSettings.php` (new)
+- `backend/routes/console.php`
+- `backend/app/Http/Controllers/CompanyController.php`
+- `backend/routes/api.php`
+- `frontend/app/dashboard/company-settings/page.tsx`
+
+**You need to do**
+- On this PC the Windows task "MicroCredit Laravel Scheduler" is **not installed**, so no night job has run here since 2026-11-27 (the switches only matter when the scheduler runs). Install it on the live server as written in the 2026-11-27 entry, and check the logs next morning.
+
+---
+
 ## 2026-12-10 – Finance: deleting a payment puts the loan back as it was
 
 **Problem** (found by testing a delete on all 61 finance loans with payments; every test was rolled back)

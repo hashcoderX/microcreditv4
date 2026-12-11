@@ -1268,7 +1268,7 @@ class LoanCollectionController extends Controller
         $finalNote = $userNote !== '' ? ($userNote . ' | ' . $systemNote) : $systemNote;
 
         $collection = null;
-        DB::transaction(function () use ($request, $validated, $loanRequest, $settlementCollected, $capitalAmount, $interestAmount, $penaltyAmount, $finalNote, &$collection): void {
+        DB::transaction(function () use ($request, $validated, $loanRequest, $settlementCollected, $capitalAmount, $interestAmount, $penaltyAmount, $interestDiscountAmount, $finalNote, &$collection): void {
             $collection = MicrofinanceLoanCollection::create([
                 'mf_loan_request_id' => $loanRequest->id,
                 'collection_date' => $validated['collection_date'],
@@ -1276,12 +1276,15 @@ class LoanCollectionController extends Controller
                 'capital_amount' => $capitalAmount,
                 'interest_amount' => $interestAmount,
                 'penalty_amount' => $penaltyAmount,
+                // The deducted interest is not owed any more: refundable is lowered by it below.
+                'settlement_discount_amount' => $interestDiscountAmount,
                 'payment_type' => $validated['payment_type'],
                 'payment_reference' => $validated['payment_reference'] ?? null,
                 'note' => $finalNote,
                 'created_by' => optional($request->user())->id,
             ]);
 
+            $loanRequest->applySettlementDiscounts();
             $loanRequest->status = 'released';
             $loanRequest->setAttribute('loan_balance', 0);
             $loanRequest->arrears_balance = 0;
@@ -1351,6 +1354,8 @@ class LoanCollectionController extends Controller
 
     private function rebuildLoanStateFromCollections(MicrofinanceLoanRequest $loanRequest): void
     {
+        // Early settlement deduction follows its payment: deleted settlement → refundable back to original.
+        $loanRequest->applySettlementDiscounts();
         $loanRequest->loadMissing('center:id,meeting_day');
         $loanAmount = (float) $loanRequest->loan_amount;
         $termCount = max((int) $loanRequest->terms_count, 1);

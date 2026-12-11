@@ -15,6 +15,7 @@ use App\Models\MicrofinanceLoanRequest;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\SmsGatewayService;
+use App\Services\System\NightJobSettings;
 use App\Services\WhatsappGatewayService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -372,6 +373,40 @@ class CompanyController extends Controller
             return response()->json([
                 'message' => 'Customer profile completion requirement updated.',
                 'min_completion_percent' => $this->getCustomerProfileMinCompletionPercent(),
+            ]);
+        }
+
+        /** Night arrears jobs with their On / Off switch (System admin panel). */
+        public function getNightJobSettings(Request $request)
+        {
+            $user = $request->user();
+            if (!$user || !$user->isSystemAdmin()) {
+                return response()->json(['message' => 'Only admins can view night job settings.'], 403);
+            }
+
+            return response()->json(['jobs' => NightJobSettings::all()]);
+        }
+
+        /** Turns one night arrears job On or Off. Off = the scheduler skips it until it is turned On again. */
+        public function updateNightJobSetting(Request $request)
+        {
+            $user = $request->user();
+            if (!$user || !$user->isSystemAdmin()) {
+                return response()->json(['message' => 'Only admins can change night job settings.'], 403);
+            }
+
+            $validated = $request->validate([
+                'job' => ['required', 'string', Rule::in(array_keys(NightJobSettings::jobs()))],
+                'enabled' => ['required', 'boolean'],
+            ]);
+
+            $enabled = (bool) $validated['enabled'];
+            NightJobSettings::setEnabled((string) $validated['job'], $enabled, (string) ($user->name ?? ('user #' . $user->id)));
+            $label = NightJobSettings::jobs()[$validated['job']]['label'];
+
+            return response()->json([
+                'message' => $label . ($enabled ? ' is ON. It runs every night.' : ' is OFF. It will not run until you turn it on again.'),
+                'jobs' => NightJobSettings::all(),
             ]);
         }
 

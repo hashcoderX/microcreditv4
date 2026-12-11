@@ -22,6 +22,7 @@ use App\Models\Role;
 use App\Models\SavingsAccount;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Services\System\NightJobSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -1926,7 +1927,8 @@ class LoanRequestController extends Controller
 
     private function accrueLoanArrearsUpToDate(MicrofinanceLoanRequest $loan, \DateTimeImmutable $asOfDate): bool
     {
-        if (!in_array((string) ($loan->status ?? ''), ['approved', 'released'], true)) {
+        // Only active loans get arrears. 'released' = paid off, owes nothing (it used to add arrears to them).
+        if ((string) ($loan->status ?? '') !== 'approved') {
             return false;
         }
 
@@ -2012,7 +2014,16 @@ class LoanRequestController extends Controller
             return;
         }
 
-        $asOfDate = new \DateTimeImmutable(date('Y-m-d'));
+        // Backup for the night job: when the Microfinance night arrears job is switched Off
+        // in System admin, opening the list must not add arrears either.
+        if (!NightJobSettings::isEnabled('microfinance_arrears')) {
+            return;
+        }
+
+        // Business date (Colombo), not the server's UTC date.
+        $asOfDate = new \DateTimeImmutable(
+            (new \DateTimeImmutable('now', new \DateTimeZone((string) config('app.business_timezone', 'Asia/Colombo'))))->format('Y-m-d')
+        );
 
         foreach ($loans as $loan) {
             if (!$loan instanceof MicrofinanceLoanRequest) {

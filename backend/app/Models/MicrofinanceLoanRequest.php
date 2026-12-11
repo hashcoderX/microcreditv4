@@ -55,6 +55,8 @@ class MicrofinanceLoanRequest extends Model
         'terms_count',
         'penalty_scheme',
         'refundable_amount',
+        'original_refundable_amount',
+        'settlement_discount_amount',
         'installment_amount',
         'loan_balance',
         'document_charges',
@@ -92,6 +94,8 @@ class MicrofinanceLoanRequest extends Model
         'loan_amount' => 'decimal:2',
         'assumed_month_days' => 'integer',
         'refundable_amount' => 'decimal:2',
+        'original_refundable_amount' => 'decimal:2',
+        'settlement_discount_amount' => 'decimal:2',
         'installment_amount' => 'decimal:2',
         'loan_balance' => 'decimal:2',
         'extra_document_charges' => 'decimal:2',
@@ -163,5 +167,30 @@ class MicrofinanceLoanRequest extends Model
     public function collections()
     {
         return $this->hasMany(MicrofinanceLoanCollection::class, 'mf_loan_request_id');
+    }
+
+    /**
+     * Early settlement interest deduction (owner decision 2026-12-11):
+     * refundable = original refundable − deductions of payments that are not deleted.
+     * So "customer owes = refundable − collected" stays right on every screen and report,
+     * and deleting / restoring the settlement payment puts refundable back by itself.
+     * Sets the values; the caller saves the loan.
+     */
+    public function applySettlementDiscounts(): void
+    {
+        $discount = round((float) MicrofinanceLoanCollection::query()
+            ->where('mf_loan_request_id', $this->id)
+            ->sum('settlement_discount_amount'), 2);
+
+        if ($this->original_refundable_amount === null) {
+            if ($discount <= 0) {
+                return; // never had a deduction: nothing to do
+            }
+            $this->original_refundable_amount = $this->refundable_amount;
+        }
+
+        $original = round((float) $this->original_refundable_amount, 2);
+        $this->settlement_discount_amount = $discount;
+        $this->refundable_amount = round(max($original - $discount, 0), 2);
     }
 }
