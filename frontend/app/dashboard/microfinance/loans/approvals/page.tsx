@@ -6,7 +6,7 @@ import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl, resolveStorageAssetUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 type LoanDocument = {
@@ -287,6 +287,45 @@ type LoanSchedule = {
   loanEndDate: string;
 };
 
+/** Center meeting dates from the server (same rule the server uses when approving). */
+type CenterMeetingSchedule = {
+  loading: boolean;
+  error: string;
+  meetingDay: string;
+  centerName: string;
+  options: string[];
+};
+
+/** Weekly / monthly center loans pay at the center meeting. */
+const isCenterMeetingLoan = (loan: { loan_scope?: string; refund_option?: string; center?: { meeting_day?: string | null } | null }) =>
+  loan.loan_scope === 'center_loan' &&
+  (loan.refund_option === 'week' || loan.refund_option === 'month') &&
+  Boolean(String(loan.center?.meeting_day || '').trim());
+
+const formatMeetingDate = (value: string) => {
+  const date = new Date(`${value}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const emptyCenterSchedule = (loan: { center?: { name?: string; meeting_day?: string | null } | null }): CenterMeetingSchedule => ({
+  loading: false,
+  error: '',
+  meetingDay: String(loan.center?.meeting_day || ''),
+  centerName: loan.center?.name || '',
+  options: [],
+});
+
+const meetingDayLabel = (value: string) => {
+  const day = String(value || '').trim().toLowerCase();
+  return day ? day.charAt(0).toUpperCase() + day.slice(1) : '';
+};
+
+const weekdayName = (value: string) => {
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', { weekday: 'long' }).toLowerCase();
+};
+
 type CallConfirmationForm = {
   no_of_times_called: string;
   answered_by_customer: boolean;
@@ -536,6 +575,9 @@ export default function LoanApprovalsPage() {
     message: '',
   });
   const [scheduleByLoanId, setScheduleByLoanId] = useState<Record<number, LoanSchedule>>({});
+  const [centerScheduleByLoanId, setCenterScheduleByLoanId] = useState<Record<number, CenterMeetingSchedule>>({});
+  const centerScheduleRequestSeq = useRef<Record<number, number>>({});
+  const centerScheduleRequested = useRef<Set<number>>(new Set());
   const [photoViewer, setPhotoViewer] = useState<{ open: boolean; title: string; imageUrl: string }>({
     open: false,
     title: '',
@@ -2731,7 +2773,86 @@ export default function LoanApprovalsPage() {
     ...scheduleByLoanId[loan.id],
   });
 
+  const loadCenterSchedule = async (
+    loan: LoanRequest,
+    input: { approvalDate: string; nextPaymentDate?: string; loanEndDate?: string }
+  ) => {
+    if (!token) return;
+    const seq = (centerScheduleRequestSeq.current[loan.id] || 0) + 1;
+    centerScheduleRequestSeq.current[loan.id] = seq;
+    setCenterScheduleByLoanId((prev) => ({
+      ...prev,
+      [loan.id]: { ...(prev[loan.id] ?? emptyCenterSchedule(loan)), loading: true, error: '' },
+    }));
+
+    try {
+      const response = await axios.get(`${API_BASE}/microfinance/loan-requests/${loan.id}/approval-schedule`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        params: {
+          approval_date: input.approvalDate,
+          next_payment_date: input.nextPaymentDate || undefined,
+          loan_end_date: input.loanEndDate || undefined,
+        },
+      });
+      if (centerScheduleRequestSeq.current[loan.id] !== seq) return; // a newer change is loading
+      const data = response.data?.data || {};
+      setScheduleByLoanId((prev) => ({
+        ...prev,
+        [loan.id]: {
+          approvalDate: input.approvalDate,
+          nextPaymentDate: String(data.next_payment_date || ''),
+          loanEndDate: String(data.loan_end_date || ''),
+        },
+      }));
+      setCenterScheduleByLoanId((prev) => ({
+        ...prev,
+        [loan.id]: {
+          loading: false,
+          error: '',
+          meetingDay: String(data.meeting_day || loan.center?.meeting_day || ''),
+          centerName: String(data.center_name || loan.center?.name || ''),
+          options: Array.isArray(data.meeting_options) ? data.meeting_options.map(String) : [],
+        },
+      }));
+    } catch {
+      if (centerScheduleRequestSeq.current[loan.id] !== seq) return;
+      setCenterScheduleByLoanId((prev) => ({
+        ...prev,
+        [loan.id]: {
+          ...(prev[loan.id] ?? emptyCenterSchedule(loan)),
+          loading: false,
+          error: 'Could not load the meeting dates. When you approve, the system will still use the nearest meeting date.',
+        },
+      }));
+    }
+  };
+
+  const handleNextPaymentDateChange = (loan: LoanRequest, nextPaymentDate: string) => {
+    const current = getLoanSchedule(loan);
+    setScheduleByLoanId((prev) => ({ ...prev, [loan.id]: { ...current, nextPaymentDate } }));
+    void loadCenterSchedule(loan, { approvalDate: current.approvalDate, nextPaymentDate });
+  };
+
+  const buildApprovalPayload = (loan: LoanRequest) => {
+    const schedule = getLoanSchedule(loan);
+    // Center loan whose meeting dates did not load: the server picks the nearest meeting date.
+    if (isCenterMeetingLoan(loan) && !(centerScheduleByLoanId[loan.id]?.options.length)) {
+      return { approval_date: schedule.approvalDate };
+    }
+
+    return {
+      approval_date: schedule.approvalDate,
+      next_payment_date: schedule.nextPaymentDate,
+      loan_end_date: schedule.loanEndDate,
+    };
+  };
+
   const handleApprovalDateChange = (loan: LoanRequest, approvalDate: string) => {
+    if (isCenterMeetingLoan(loan)) {
+      setScheduleByLoanId((prev) => ({ ...prev, [loan.id]: { ...getLoanSchedule(loan), approvalDate } }));
+      void loadCenterSchedule(loan, { approvalDate });
+      return;
+    }
     const termCount = Math.max(Number(loan.terms_count || 1), 1);
     const nextPaymentDate = shiftDateFromBase(approvalDate, loan.refund_option, 1);
 
@@ -2746,6 +2867,13 @@ export default function LoanApprovalsPage() {
   };
 
   const handleLoanEndDateChange = (loan: LoanRequest, loanEndDate: string) => {
+    if (isCenterMeetingLoan(loan)) {
+      const current = getLoanSchedule(loan);
+      setScheduleByLoanId((prev) => ({ ...prev, [loan.id]: { ...current, loanEndDate } }));
+      // The server moves the end date to a meeting day.
+      if (loanEndDate) void loadCenterSchedule(loan, { ...current, loanEndDate });
+      return;
+    }
     setScheduleByLoanId((prev) => {
       const current = prev[loan.id] ?? buildDefaultLoanSchedule(loan);
 
@@ -2825,17 +2953,11 @@ export default function LoanApprovalsPage() {
       return;
     }
 
-    const schedule = getLoanSchedule(loan);
-
     setApprovingId(loan.id);
     try {
       await axios.post(
         `${API_BASE}/microfinance/loan-requests/${loan.id}/approve`,
-        {
-          approval_date: schedule.approvalDate,
-          next_payment_date: schedule.nextPaymentDate,
-          loan_end_date: schedule.loanEndDate,
-        },
+        buildApprovalPayload(loan),
         { headers }
       );
       setRequests((prev) => prev.filter((item) => item.id !== loan.id));
@@ -2864,17 +2986,11 @@ export default function LoanApprovalsPage() {
       return;
     }
 
-    const schedule = getLoanSchedule(loan);
-
     setDirectApprovingId(loan.id);
     try {
       await axios.post(
         `${API_BASE}/microfinance/loan-requests/${loan.id}/direct-approve`,
-        {
-          approval_date: schedule.approvalDate,
-          next_payment_date: schedule.nextPaymentDate,
-          loan_end_date: schedule.loanEndDate,
-        },
+        buildApprovalPayload(loan),
         { headers }
       );
 
@@ -3084,6 +3200,18 @@ export default function LoanApprovalsPage() {
   const visiblePaginatedRequests = paginatedRequests.filter(
     (loan) => !hiddenWidgetKeys.has(`${widgetPrefix}loan_card_${loan.id}`)
   );
+
+  // Load the center meeting dates once for each center loan shown on the page.
+  const visibleCenterLoanIds = visiblePaginatedRequests.filter(isCenterMeetingLoan).map((loan) => loan.id).join(',');
+  useEffect(() => {
+    if (!token || !visibleCenterLoanIds) return;
+    visiblePaginatedRequests.forEach((loan) => {
+      if (!isCenterMeetingLoan(loan) || centerScheduleRequested.current.has(loan.id)) return;
+      centerScheduleRequested.current.add(loan.id);
+      void loadCenterSchedule(loan, { approvalDate: getLoanSchedule(loan).approvalDate });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, visibleCenterLoanIds]);
 
   if (!token || pageLoading) {
     return (
@@ -3437,19 +3565,66 @@ export default function LoanApprovalsPage() {
                       onChange={(e) => handleApprovalDateChange(loan, e.target.value)}
                     />
                   </div>
+                  {isCenterMeetingLoan(loan) ? (() => {
+                    const centerSchedule = centerScheduleByLoanId[loan.id];
+                    const meetingDay = meetingDayLabel(centerSchedule?.meetingDay || loan.center?.meeting_day || '');
+                    const options = centerSchedule?.options || [];
+                    const selectOptions = options.includes(schedule.nextPaymentDate) || !schedule.nextPaymentDate || options.length === 0
+                      ? options
+                      : [schedule.nextPaymentDate, ...options];
+                    return (
+                      <div>
+                        <label className="block text-xs uppercase tracking-wide text-gray-600 mb-1">Next Payment Date (center meeting)</label>
+                        <p className="text-xs text-gray-500 mb-2">
+                          Center: <span className="font-semibold text-gray-700">{centerSchedule?.centerName || loan.center?.name || '-'}</span>
+                          {' · '}Meets every <span className="font-semibold text-gray-700">{meetingDay}</span>. The nearest meeting after the approval date is selected. Holidays are skipped.
+                        </p>
+                        {options.length > 0 ? (
+                          <select
+                            className="w-full px-3 py-2 rounded-lg border border-orange-100 text-sm text-black bg-white font-semibold"
+                            value={schedule.nextPaymentDate}
+                            disabled={centerSchedule?.loading}
+                            onChange={(e) => handleNextPaymentDateChange(loan, e.target.value)}
+                          >
+                            {selectOptions.map((date, index) => {
+                              const notes: string[] = [];
+                              if (date === options[0]) notes.push('nearest meeting');
+                              if (weekdayName(date) !== String(centerSchedule?.meetingDay || '').toLowerCase()) notes.push('moved for holiday');
+                              return (
+                                <option key={`${date}-${index}`} value={date}>
+                                  {formatMeetingDate(date)}{notes.length ? ` – ${notes.join(', ')}` : ''}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        ) : (
+                          <div className="w-full px-3 py-2 rounded-lg border border-orange-100 text-sm text-gray-500 bg-slate-50">
+                            {centerSchedule?.loading || !centerSchedule ? 'Loading meeting dates...' : 'Nearest meeting date (set by the system on approval)'}
+                          </div>
+                        )}
+                        {centerSchedule?.loading && options.length > 0 && (
+                          <p className="mt-1 text-[11px] text-gray-500">Updating dates...</p>
+                        )}
+                        {centerSchedule?.error && <p className="mt-1 text-[11px] text-red-600">{centerSchedule.error}</p>}
+                      </div>
+                    );
+                  })() : (
                   <div>
                     <label className="block text-xs uppercase tracking-wide text-gray-600 mb-1">Auto Next Payment Date</label>
                     <p className="text-xs text-gray-500 mb-2">
-                      Loan Type: {formatLoanType(loan.refund_option)}. Calculated from this type and center meeting day.
+                      Loan Type: {formatLoanType(loan.refund_option)}. Calculated from the approval date and this type.
                     </p>
                     <div className="w-full px-3 py-2 rounded-lg border border-orange-100 text-sm text-black bg-slate-50 font-semibold">
                       {schedule.nextPaymentDate}
                     </div>
                   </div>
+                  )}
                   <div className="md:col-span-2">
                     <label className="block text-xs uppercase tracking-wide text-gray-600 mb-1">Auto Loan End Date</label>
                     <p className="text-xs text-gray-500 mb-2">
-                      Default is calculated from approval date + terms. You can change it before accepting.
+                      {isCenterMeetingLoan(loan)
+                        ? 'Last center meeting of the loan (first payment + terms). You can change it; it is moved to a meeting day.'
+                        : 'Default is calculated from approval date + terms. You can change it before accepting.'}
                     </p>
                     <input
                       type="date"

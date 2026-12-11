@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
 import { useCompanyName } from '@/app/components/CompanyNameText';
+import CompanyLogo from '@/app/components/CompanyLogo';
 
 type NavLink = { label: string; href: string };
 
@@ -465,9 +466,7 @@ export default function DashboardSidebar({ children }: { children: React.ReactNo
     <div className="flex h-full flex-col bg-white">
       <div className={`flex items-center gap-2 border-b border-slate-200 px-3 py-3 ${isRail ? 'justify-center' : ''}`}>
         <Link href="/dashboard" onClick={closeMobile} className="flex min-w-0 items-center gap-2" title={companyName}>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 text-xs font-bold text-white">
-            DOF
-          </span>
+          <CompanyLogo className="h-8 w-8 rounded-lg" fallbackClassName="bg-gradient-to-r from-emerald-500 to-cyan-500" />
           {!isRail && <span className="truncate text-sm font-bold text-slate-900">{companyName}</span>}
         </Link>
         {onClose && (

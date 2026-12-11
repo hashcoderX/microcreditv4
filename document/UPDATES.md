@@ -11,6 +11,99 @@ Each update says:
 
 ---
 
+## 2026-12-12 – Frontend: Next.js updated to 16.5.1
+
+**Problem**
+- The frontend used Next.js 16.0.7, an old version. Newer versions have fixes and security updates.
+
+**What we changed**
+- `next` 16.0.7 → **16.5.1** (newest 16.5 version).
+- `eslint-config-next` 16.0.7 → **16.5.1** (must match Next.js).
+- React stays at 19.2.0. Next.js 16.5.1 supports it.
+- Checked: production build passes (`npm run build`), type check passes (`npx tsc --noEmit`). No code changes were needed.
+
+**Files**
+- `frontend/package.json`
+- `frontend/package-lock.json`
+
+**You need to do**
+- On the live server, in `frontend/`: run `npm install`, then `npm run build`, then restart the frontend.
+- Stop and start `npm run dev` on your PC if it is running.
+
+---
+
+## 2026-12-11 – Center loans: first payment on the nearest center meeting day
+
+**Problem**
+- When a center loan was approved, the next payment date was just approval date + 7 days (or + 1 month). The center meeting day was ignored, even though the screen said "calculated from center meeting day".
+  - Example: Oolu center meets on Monday. A weekly loan approved on Friday got its first payment on the next Friday.
+- In the date calendar, a meeting moved by a holiday (Mon → Tue) made the next step skip a whole meeting (Tue + 7 days → the Monday after).
+
+**What we changed**
+- One rule in the server for Approve, Direct Approve and the approval screen (center loans, weekly or monthly, with a meeting day):
+  - Weekly: first payment = the **nearest meeting day after the approval date**. Approved on the meeting day itself → the next meeting.
+  - Monthly: the first meeting day on or after one month from approval.
+  - Holidays are skipped. The loan end date is the last meeting (first payment + terms).
+- Approval screen (center loans): "Next Payment Date (center meeting)" shows the center, its meeting day and a list of the next 6 meeting dates. The nearest is selected and marked; a date moved for a holiday is marked too. Staff can choose a later meeting. The end date updates by itself.
+- If the screen cannot load the dates, the server still uses the nearest meeting date on approval.
+- Route loans and direct loans: no change.
+- Calendar fix: the next step now starts from the real meeting day, not the holiday-moved day.
+- The approval date default now uses the Colombo business date.
+
+**Checked**
+- Loan 265 (Oolu, Monday, weekly, 12 terms): approved Fri 11 Dec → first payment Mon 14 Dec, end Mon 1 Mar 2027. Approved Mon 14 Dec → Mon 21 Dec.
+- Holiday on Mon 14 Dec (test, rolled back): first payment Tue 15 Dec, then Mon 21 Dec …, end Mon 1 Mar 2027.
+- No active loan has a center meeting day today, so payments and the night job for existing loans are not affected.
+
+**Files**
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php` (new `resolveApprovalSchedule`, `approvalSchedulePreview`)
+- `backend/app/Services/Microfinance/LoanScheduleCalendar.php`
+- `backend/routes/api.php` (GET `microfinance/loan-requests/{id}/approval-schedule`)
+- `frontend/app/dashboard/microfinance/loans/approvals/page.tsx`
+
+---
+
+## 2026-12-11 – Customer portal login email uses the registered company name
+
+**Problem**
+- New customer portal logins (made when a loan request is registered) used a fixed old domain: `cus.xxx@customers.globalcapital.local`.
+
+**What we changed**
+- The domain is now made from the company name in the `companies` table: the customer's branch company, otherwise the main company.
+  - Example: "TD Investment & Micro Credit (Pvt) LTD" → `cus.261202.71746@customers.td-investment-micro-credit.local`
+  - Words like Pvt / Ltd / Limited / PLC are left out to keep it short.
+- If the company name changes, new logins use the new name.
+
+**Files**
+- `backend/app/Models/Company.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+- `backend/app/Http/Controllers/Api/LoanRequestController.php` (old unused copy, kept the same)
+
+**You need to do**
+- Nothing. The 179 existing customer logins keep their old `@customers.globalcapital.local` email so customers can still sign in. Tell me if you want them changed too.
+
+---
+
+## 2026-12-11 – Company logo in the top bar and side menu
+
+**Problem**
+- The dashboard top bar, the side menu and 10 other page headers showed a fixed "DOF" badge, not the company logo.
+
+**What we changed**
+- New shared `CompanyLogo` component. It shows the logged-in user's branch logo, otherwise the main company logo (Company Settings → Company logo). If there is no logo, or the file cannot load, it shows the old "DOF" badge.
+- The logo is loaded through `/media/companies/{id}/logo` (works on Windows, where `public/storage` is not a link). The address changes when a new logo is uploaded, so browsers show the new one. One request per page; the last logo is remembered for a fast start.
+- Uploading a logo in Company Settings refreshes it straight away.
+
+**Files**
+- `frontend/app/components/CompanyLogo.tsx` (new)
+- `frontend/app/components/DashboardSidebar.tsx`, `frontend/app/dashboard/company-settings/page.tsx`
+- `frontend/app/dashboard/page.tsx` and the headers of: loan, loan/request, notifications, office-collections, reports, savings-deposits (main, accounts, customers, transactions), wallet
+
+**You need to do**
+- On this PC the logo file saved in the database (`company_logos/NJXkvp…png`) is missing from disk, so "DOF" still shows here. Upload the logo again in Company Settings (or copy the `storage/app/public/company_logos` folder from the live server).
+
+---
+
 ## 2026-12-11 – Early settlement: deducted interest no longer shows as owed
 
 **Problem**

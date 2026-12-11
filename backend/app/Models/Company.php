@@ -77,6 +77,29 @@ class Company extends Model
         return $this->hasMany(AccountingExpense::class);
     }
 
+    /**
+     * Email domain for customer portal logins, made from the registered company name:
+     * "TD Investment & Micro Credit (Pvt) LTD" -> "customers.td-investment-micro-credit.local".
+     * Uses the given company (the customer's branch), otherwise the main company.
+     */
+    public static function customerPortalEmailDomain(?int $companyId = null): string
+    {
+        $company = $companyId ? static::query()->find($companyId) : null;
+        if (!$company || trim((string) $company->name) === '') {
+            $company = static::query()->where('is_main_branch', true)->first() ?? static::query()->orderBy('id')->first();
+        }
+
+        $slug = strtolower(trim((string) ($company->name ?? '')));
+        $slug = str_replace('&', ' ', $slug);
+        $words = preg_split('/[^a-z0-9]+/', $slug, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        // Legal suffixes add length but do not identify the company.
+        $words = array_values(array_diff($words, ['pvt', 'private', 'ltd', 'limited', 'plc', 'co', 'inc', 'and']));
+        $label = substr(implode('-', $words), 0, 50);
+        $label = trim($label, '-');
+
+        return 'customers.' . ($label !== '' ? $label : 'company') . '.local';
+    }
+
     public function getLogoUrlAttribute(): ?string
     {
         if (!$this->logo_path) {

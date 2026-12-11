@@ -2,6 +2,7 @@
 
 import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
+import CompanyLogo from '@/app/components/CompanyLogo';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
@@ -392,9 +393,7 @@ export default function SavingsCustomerRegistrationPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center">
               <div className="flex items-center space-x-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-cyan-700">
-                  <span className="text-sm font-bold text-white">DOF</span>
-                </div>
+                <CompanyLogo className="h-9 w-9 rounded-md" />
                 <h1 className="max-w-[220px] truncate text-base font-bold text-slate-900 sm:max-w-none sm:text-xl">
                   <CompanyNameText />
                 </h1>

@@ -34,6 +34,12 @@ class LoanScheduleCalendar
 
         $cursor = $date;
         for ($i = 0, $n = abs($steps); $i < $n; $i++) {
+            if ($alignToMeetingDay) {
+                // Step from the meeting date itself, not from the day a holiday pushed it to.
+                // Otherwise Tue (Mon was a holiday) + 7 days lands on Tue and then jumps to the
+                // Monday after, skipping a whole meeting.
+                $cursor = $this->alignBackToMeetingDay($cursor, $meetingDay);
+            }
             $cursor = $cursor->modify($steps > 0 ? $interval : str_replace('+', '-', $interval));
             if ($alignToMeetingDay) {
                 $cursor = $this->alignToMeetingDay($cursor, $meetingDay);
@@ -61,6 +67,17 @@ class LoanScheduleCalendar
         $delta = ($dayMap[$day] - (int) $date->format('w') + 7) % 7;
 
         return $date->modify('+' . $delta . ' days');
+    }
+
+    /** The meeting day on or before the date (unchanged when there is no valid meeting day). */
+    public function alignBackToMeetingDay(\DateTimeImmutable $date, ?string $meetingDay): \DateTimeImmutable
+    {
+        $forward = $this->alignToMeetingDay($date, $meetingDay);
+        if ($forward == $date) {
+            return $date;
+        }
+
+        return $forward->modify('-7 days');
     }
 
     public function skipHolidays(\DateTimeImmutable $date): \DateTimeImmutable

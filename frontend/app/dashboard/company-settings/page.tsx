@@ -33,6 +33,7 @@ import {
   X,
 } from 'lucide-react';
 import CompanyAccountingPanel from '@/app/components/accounting/CompanyAccountingPanel';
+import { refreshCompanyLogo } from '@/app/components/CompanyLogo';
 import { resolveStorageAssetUrl } from '@/lib/api';
 import { useWidgetsFixed } from '@/lib/useWidgetsFixed';
 
@@ -2201,6 +2202,7 @@ export default function CompanySettingsPage() {
         const nextLogo = resolveCompanyLogoUrl(refreshed);
         setLogoPreview(nextLogo ? `${nextLogo}${nextLogo.includes('?') ? '&' : '?'}t=${Date.now()}` : '');
       }
+      refreshCompanyLogo();
       setNotice({ type: 'success', text: 'Company logo uploaded successfully.' });
     } catch (error: any) {
       const validationErrors = error?.response?.data?.errors;

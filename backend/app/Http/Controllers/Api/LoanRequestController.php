@@ -3266,7 +3266,7 @@ class LoanRequestController extends Controller
             $base = 'customer.' . $customerId;
         }
 
-        $domain = 'customers.globalcapital.local';
+        $domain = \App\Models\Company::customerPortalEmailDomain();
         $email = $base . '@' . $domain;
         $suffix = 1;
 

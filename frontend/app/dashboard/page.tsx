@@ -1,6 +1,7 @@
 'use client';
 
 import CompanyNameText from '@/app/components/CompanyNameText';
+import CompanyLogo from '@/app/components/CompanyLogo';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -1822,9 +1823,7 @@ export default function Dashboard() {
         <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-cyan-700">
-                <span className="text-xs font-bold text-white">DOF</span>
-              </div>
+              <CompanyLogo className="h-9 w-9 rounded-md" />
               <h1 className="truncate text-base font-semibold text-slate-900 sm:text-lg">
                 <CompanyNameText />
               </h1>

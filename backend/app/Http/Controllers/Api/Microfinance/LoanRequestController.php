@@ -23,6 +23,7 @@ use App\Models\SavingsAccount;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\System\NightJobSettings;
+use App\Services\Microfinance\LoanScheduleCalendar;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -3875,7 +3876,7 @@ class LoanRequestController extends Controller
         }
     }
 
-    private function buildCustomerPortalEmail(string $customerCode, int $customerId): string
+    private function buildCustomerPortalEmail(string $customerCode, int $customerId, ?int $companyId = null): string
     {
         $base = strtolower(trim($customerCode));
         $base = preg_replace('/[^a-z0-9]+/', '.', $base ?? '') ?? '';
@@ -3884,7 +3885,7 @@ class LoanRequestController extends Controller
             $base = 'customer.' . $customerId;
         }
 
-        $domain = 'customers.globalcapital.local';
+        $domain = Company::customerPortalEmailDomain($companyId);
         $email = $base . '@' . $domain;
         $suffix = 1;
 
@@ -3930,7 +3931,7 @@ class LoanRequestController extends Controller
             ];
         }
 
-        $email = $this->buildCustomerPortalEmail((string) ($customer->customer_code ?? ''), (int) $customer->id);
+        $email = $this->buildCustomerPortalEmail((string) ($customer->customer_code ?? ''), (int) $customer->id, (int) ($customer->branch_id ?? 0) ?: null);
         $phoneDigits = preg_replace('/\D+/', '', (string) ($customer->phone ?? '')) ?? '';
         $passwordPlain = 'Cus@' . ($phoneDigits !== '' ? substr($phoneDigits, -6) : Str::upper(Str::random(6)));
 
@@ -4885,36 +4886,8 @@ class LoanRequestController extends Controller
         ]);
 
         $graceDays = max((int) ($loanRequest->penalty_grace_days ?? 2), 0);
-        $approveDate = !empty($validated['approval_date'])
-            ? new \DateTimeImmutable((string) $validated['approval_date'])
-            : new \DateTimeImmutable(date('Y-m-d'));
-        $refundOption = (string)$loanRequest->refund_option;
-        $termCount = max((int)$loanRequest->terms_count, 1);
-
-        $meetingDay = (string) optional($loanRequest->center)->meeting_day;
-        $approvalBaseDate = $approveDate->format('Y-m-d');
-        if (!empty($loanRequest->loan_request_date)) {
-            try {
-                $requestDate = new \DateTimeImmutable((string) $loanRequest->loan_request_date);
-                if ($requestDate > $approveDate) {
-                    $approvalBaseDate = $requestDate->format('Y-m-d');
-                }
-            } catch (\Throwable $e) {
-                // keep approval date fallback
-            }
-        }
-        $nextPaymentDate = !empty($validated['next_payment_date'])
-            ? (string) $validated['next_payment_date']
-            : $this->shiftByRefundOption(new \DateTimeImmutable($approvalBaseDate), $refundOption, 1)->format('Y-m-d');
-
+        ['next_payment_date' => $nextPaymentDate, 'loan_end_date' => $loanEndDate] = $this->resolveApprovalSchedule($loanRequest, $validated);
         $dueDate = $nextPaymentDate;
-        $loanEndDate = !empty($validated['loan_end_date'])
-            ? (string) $validated['loan_end_date']
-            : $this->shiftByRefundOption(
-                new \DateTimeImmutable($nextPaymentDate),
-                $refundOption,
-                max($termCount - 1, 0)
-            )->format('Y-m-d');
 
         $penaltyStartsOn = (new \DateTimeImmutable($dueDate))
             ->modify('+' . ($graceDays + 1) . ' days')
@@ -4975,36 +4948,8 @@ class LoanRequestController extends Controller
         ]);
 
         $graceDays = max((int) ($loanRequest->penalty_grace_days ?? 2), 0);
-        $approveDate = !empty($validated['approval_date'])
-            ? new \DateTimeImmutable((string) $validated['approval_date'])
-            : new \DateTimeImmutable(date('Y-m-d'));
-        $refundOption = (string)$loanRequest->refund_option;
-        $termCount = max((int)$loanRequest->terms_count, 1);
-
-        $meetingDay = (string) optional($loanRequest->center)->meeting_day;
-        $approvalBaseDate = $approveDate->format('Y-m-d');
-        if (!empty($loanRequest->loan_request_date)) {
-            try {
-                $requestDate = new \DateTimeImmutable((string) $loanRequest->loan_request_date);
-                if ($requestDate > $approveDate) {
-                    $approvalBaseDate = $requestDate->format('Y-m-d');
-                }
-            } catch (\Throwable $e) {
-                // keep approval date fallback
-            }
-        }
-        $nextPaymentDate = !empty($validated['next_payment_date'])
-            ? (string) $validated['next_payment_date']
-            : $this->shiftByRefundOption(new \DateTimeImmutable($approvalBaseDate), $refundOption, 1)->format('Y-m-d');
-
+        ['next_payment_date' => $nextPaymentDate, 'loan_end_date' => $loanEndDate] = $this->resolveApprovalSchedule($loanRequest, $validated);
         $dueDate = $nextPaymentDate;
-        $loanEndDate = !empty($validated['loan_end_date'])
-            ? (string) $validated['loan_end_date']
-            : $this->shiftByRefundOption(
-                new \DateTimeImmutable($nextPaymentDate),
-                $refundOption,
-                max($termCount - 1, 0)
-            )->format('Y-m-d');
 
         $penaltyStartsOn = (new \DateTimeImmutable($dueDate))
             ->modify('+' . ($graceDays + 1) . ' days')
@@ -5035,6 +4980,128 @@ class LoanRequestController extends Controller
                 'guarantors',
             ]),
         ]);
+    }
+
+    /**
+     * Approval dates preview for the approvals screen. Uses the same rule as approve / direct approve.
+     */
+    public function approvalSchedulePreview(Request $request, MicrofinanceLoanRequest $loanRequest)
+    {
+        $validated = $request->validate([
+            'approval_date' => ['nullable', 'date'],
+            'next_payment_date' => ['nullable', 'date'],
+            'loan_end_date' => ['nullable', 'date'],
+        ]);
+
+        $loanRequest->loadMissing('center:id,name,code,meeting_day');
+
+        return response()->json([
+            'data' => $this->resolveApprovalSchedule($loanRequest, $validated) + [
+                'center_name' => $loanRequest->center?->name,
+            ],
+        ]);
+    }
+
+    /**
+     * First payment date and loan end date at approval. One rule for approve, direct approve and the preview.
+     *
+     * Center loans (weekly / monthly) pay at the center meeting:
+     * - weekly: first payment = the nearest meeting day after the approval date;
+     * - monthly: first payment = the first meeting day on or after one month from approval.
+     * Holidays are skipped (LoanScheduleCalendar). Staff may pick a later meeting date.
+     * Other loans keep the plain rule: approval date + one step.
+     *
+     * @param  array<string, mixed>  $input  approval_date, next_payment_date, loan_end_date (all optional)
+     * @return array{approval_base_date:string,next_payment_date:string,loan_end_date:string,meeting_day:?string,meeting_options:list<string>}
+     */
+    private function resolveApprovalSchedule(MicrofinanceLoanRequest $loanRequest, array $input): array
+    {
+        $approveDate = !empty($input['approval_date'])
+            ? new \DateTimeImmutable((string) $input['approval_date'])
+            : new \DateTimeImmutable(now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString());
+        $refundOption = (string) $loanRequest->refund_option;
+        $termCount = max((int) $loanRequest->terms_count, 1);
+
+        $approvalBase = $approveDate;
+        if (!empty($loanRequest->loan_request_date)) {
+            try {
+                $requestDate = new \DateTimeImmutable((string) $loanRequest->loan_request_date);
+                if ($requestDate > $approveDate) {
+                    $approvalBase = $requestDate;
+                }
+            } catch (\Throwable $e) {
+                // keep approval date fallback
+            }
+        }
+
+        $meetingDay = $this->centerLoanMeetingDay($loanRequest);
+        if ($meetingDay === null) {
+            $nextPaymentDate = !empty($input['next_payment_date'])
+                ? (string) $input['next_payment_date']
+                : $this->shiftByRefundOption($approvalBase, $refundOption, 1)->format('Y-m-d');
+            $loanEndDate = !empty($input['loan_end_date'])
+                ? (string) $input['loan_end_date']
+                : $this->shiftByRefundOption(new \DateTimeImmutable($nextPaymentDate), $refundOption, max($termCount - 1, 0))->format('Y-m-d');
+
+            return [
+                'approval_base_date' => $approvalBase->format('Y-m-d'),
+                'next_payment_date' => $nextPaymentDate,
+                'loan_end_date' => $loanEndDate,
+                'meeting_day' => null,
+                'meeting_options' => [],
+            ];
+        }
+
+        $calendar = new LoanScheduleCalendar();
+        $start = $refundOption === 'week' ? $approvalBase->modify('+1 day') : $approvalBase->modify('+1 month');
+        $firstMeeting = $calendar->alignToMeetingDay($start, $meetingDay);
+        $options = [];
+        for ($i = 0; $i < 6; $i++) {
+            $options[] = $calendar->skipHolidays($firstMeeting->modify('+' . (7 * $i) . ' days'))->format('Y-m-d');
+        }
+        $options = array_values(array_unique($options));
+
+        $nextPaymentDate = $options[0];
+        if (!empty($input['next_payment_date'])) {
+            $requested = (new \DateTimeImmutable((string) $input['next_payment_date']))->format('Y-m-d');
+            if (!in_array($requested, $options, true)) {
+                $requested = $calendar->normalize(new \DateTimeImmutable($requested), $refundOption, $meetingDay)->format('Y-m-d');
+            }
+            if ($requested >= $options[0]) {
+                $nextPaymentDate = $requested;
+            }
+        }
+
+        $loanEndDate = $calendar->shift(new \DateTimeImmutable($nextPaymentDate), $refundOption, $termCount - 1, $meetingDay)->format('Y-m-d');
+        if (!empty($input['loan_end_date'])) {
+            $requestedEnd = (new \DateTimeImmutable((string) $input['loan_end_date']))->format('Y-m-d');
+            if ($requestedEnd !== $loanEndDate) {
+                $requestedEnd = $calendar->normalize(new \DateTimeImmutable($requestedEnd), $refundOption, $meetingDay)->format('Y-m-d');
+            }
+            if ($requestedEnd >= $nextPaymentDate) {
+                $loanEndDate = $requestedEnd;
+            }
+        }
+
+        return [
+            'approval_base_date' => $approvalBase->format('Y-m-d'),
+            'next_payment_date' => $nextPaymentDate,
+            'loan_end_date' => $loanEndDate,
+            'meeting_day' => $meetingDay,
+            'meeting_options' => $options,
+        ];
+    }
+
+    /** Meeting day of a weekly / monthly center loan, or null when the loan does not pay at a center meeting. */
+    private function centerLoanMeetingDay(MicrofinanceLoanRequest $loanRequest): ?string
+    {
+        if ((string) $loanRequest->loan_scope !== 'center_loan' || !in_array((string) $loanRequest->refund_option, ['week', 'month'], true)) {
+            return null;
+        }
+
+        $meetingDay = strtolower(trim((string) optional($loanRequest->center)->meeting_day));
+
+        return in_array($meetingDay, ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], true) ? $meetingDay : null;
     }
 
     private function alignDateToMeetingDay(string $date, string $meetingDay): string
