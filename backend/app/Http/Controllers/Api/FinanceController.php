@@ -4854,7 +4854,10 @@ class FinanceController extends Controller
     {
         $validated = $request->validate([
             'payment_date' => ['required', 'date'],
-            'payment_amount' => ['required', 'numeric', 'min:0.01'],
+            'payment_amount' => ['required', 'numeric', 'min:0'],
+            // "Past data": staff entering old payment history. Only then may the amount be 0,
+            // which records "customer did not pay" on that date (arrears grow, nothing collected).
+            'is_past_data' => ['nullable', 'boolean'],
             'pay_type' => ['nullable', 'in:cash,bank_transfer,cheque,card,online'],
             'reference_no' => ['nullable', 'string', 'max:100'],
             'cheque_no' => ['nullable', 'required_if:pay_type,cheque', 'string', 'max:100'],
@@ -4862,10 +4865,24 @@ class FinanceController extends Controller
             'cheque_bank' => ['nullable', 'required_if:pay_type,cheque', 'string', 'max:120'],
         ]);
 
+        $isPastData = (bool) ($validated['is_past_data'] ?? false);
+        $isNotPaid = round((float) $validated['payment_amount'], 2) <= 0.0;
+        if ($isNotPaid && !$isPastData) {
+            return response()->json([
+                'message' => 'Enter a payment amount greater than 0. To record an old date when the customer did not pay, tick "Past data" and enter 0.',
+            ], 422);
+        }
+
         $businessToday = $this->businessToday();
-        if (Carbon::parse((string) $validated['payment_date'])->startOfDay()->gt($businessToday)) {
+        $paymentDay = Carbon::parse((string) $validated['payment_date'])->startOfDay();
+        if ($paymentDay->gt($businessToday)) {
             return response()->json([
                 'message' => 'Payment date cannot be in the future (today is ' . $businessToday->toDateString() . ').',
+            ], 422);
+        }
+        if ($isPastData && !$paymentDay->lt($businessToday)) {
+            return response()->json([
+                'message' => 'Past data must have a date before today (' . $businessToday->toDateString() . '). For today\'s payment, untick "Past data".',
             ], 422);
         }
 
@@ -4887,6 +4904,16 @@ class FinanceController extends Controller
         $previousPaymentDate = $latest && !empty($latest->payment_date)
             ? Carbon::parse((string) $latest->payment_date)
             : null;
+
+        // Past data is calculated on top of the last history row, so it must be entered oldest first.
+        // A row dated before the last row would be split from the wrong capital and arrears.
+        if ($isPastData && $previousPaymentDate && $paymentDay->lt($previousPaymentDate->copy()->startOfDay())) {
+            return response()->json([
+                'message' => 'Past data must be entered oldest first. The last history row is dated '
+                    . $previousPaymentDate->toDateString() . ', so the date must be on or after it.',
+            ], 422);
+        }
+
         $previousScheduleCredit = max(0.0, round((float) data_get($latest?->meta, 'schedule_credit', 0), 2));
 
         $isSpeedDraft = self::isDraftLoanProductType((string) ($finance->product_type ?? ''));
@@ -5096,7 +5123,7 @@ class FinanceController extends Controller
             }
         }
 
-        $collection = DB::transaction(function () use ($finance, $validated, $paymentAmount, $txnOverPayment, $calculation, $currentCapital, $currentArrears, $previousScheduleCredit, $effectivePreviousScheduleCredit, $scheduleCredit, $user, $newTotalPaid, $newBalance, $contractRefundTotal, $nextDueDate, $nextDueInterest, $dueCapitalAmount, $periodRatePercent, $planState, $planRows, $updatedInstallmentIndex, $nextPlanRow, $currentPlanRow, $currentDueAmount, $currentPlanDueDate, $standardDueDateAfterCoverage, $fallbackNextDueDateFromPayment, $finalArrears, $isSpeedDraft, $paidInterestInPeriod, $arrearsBeforePayment) {
+        $collection = DB::transaction(function () use ($finance, $validated, $paymentAmount, $txnOverPayment, $calculation, $currentCapital, $currentArrears, $previousScheduleCredit, $effectivePreviousScheduleCredit, $scheduleCredit, $user, $newTotalPaid, $newBalance, $contractRefundTotal, $nextDueDate, $nextDueInterest, $dueCapitalAmount, $periodRatePercent, $planState, $planRows, $updatedInstallmentIndex, $nextPlanRow, $currentPlanRow, $currentDueAmount, $currentPlanDueDate, $standardDueDateAfterCoverage, $fallbackNextDueDateFromPayment, $finalArrears, $isSpeedDraft, $paidInterestInPeriod, $arrearsBeforePayment, $isPastData, $isNotPaid) {
             /** @var \App\Models\FinanceCollection $created */
             $created = FinanceCollection::create([
                 'finance_id' => $finance->id,
@@ -5125,6 +5152,8 @@ class FinanceController extends Controller
                     'interest_rate_period' => round($periodRatePercent, 4),
                     'interest_paid_in_period_before' => $paidInterestInPeriod >= self::SPEED_DRAFT_INTEREST_ALREADY_CHARGED ? 'interest already added as arrears this month' : round($paidInterestInPeriod, 2),
                     'due_amount' => $currentDueAmount,
+                    'past_data' => $isPastData,
+                    'not_paid' => $isNotPaid,
                 ],
                 'created_by' => $user?->id,
             ]);
@@ -5221,7 +5250,8 @@ class FinanceController extends Controller
 
         $finance->loadMissing('customer:id,first_name,last_name,phone');
         $customerPhone = trim((string) optional($finance->customer)->phone);
-        if ($customerPhone !== '') {
+        // No payment message for old history entered by staff (this includes 0 "not paid" rows).
+        if ($customerPhone !== '' && !$isPastData) {
             /** @var SmsGatewayService $smsService */
             $smsService = app(SmsGatewayService::class);
             $customerName = trim(
@@ -5251,7 +5281,7 @@ class FinanceController extends Controller
         }
 
         return response()->json([
-            'message' => 'Collection posted successfully',
+            'message' => $isNotPaid ? 'Not paid recorded. Arrears updated.' : 'Collection posted successfully',
             'collection' => $collection,
             'calculation' => [
                 'interest' => $calculation['interest'],

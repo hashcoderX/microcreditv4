@@ -86,6 +86,8 @@ type FinanceRow = {
       due_date?: string | null;
       interest_rate_period?: number | string | null;
       interest_rate_monthly?: number | string | null;
+      past_data?: boolean | null;
+      not_paid?: boolean | null;
     } | null;
     created_at?: string | null;
   }> | null;
@@ -447,6 +449,8 @@ export default function FinanceCollectionsPage() {
   const [collecting, setCollecting] = useState(false);
   const [collectionDate, setCollectionDate] = useState(() => businessTodayText());
   const [collectionAmount, setCollectionAmount] = useState('');
+  // Past data: staff entering old payment history. Allows 0 = customer did not pay on that date.
+  const [collectionIsPastData, setCollectionIsPastData] = useState(false);
   const [collectionPayType, setCollectionPayType] = useState<'cash' | 'bank_transfer' | 'cheque' | 'card' | 'online'>('cash');
   const [collectionReference, setCollectionReference] = useState('');
   const [chequeNo, setChequeNo] = useState('');
@@ -1170,7 +1174,14 @@ export default function FinanceCollectionsPage() {
       setChequeNo('');
       setChequeDate('');
       setChequeBank('');
-      setCollectionDate(businessTodayText());
+      // Keep "Past data" ticked after posting on the same loan, so staff can enter
+      // several old months in a row. Opening another loan starts unticked.
+      if (!options.keepResult) {
+        setCollectionIsPastData(false);
+      }
+      if (!options.keepResult || !collectionIsPastData) {
+        setCollectionDate(businessTodayText());
+      }
     } catch {
       setDetailError('Failed to load full finance record details.');
     } finally {
@@ -1187,8 +1198,12 @@ export default function FinanceCollectionsPage() {
     }
 
     const amount = roundCurrency(Number(collectionAmount));
-    if (!collectionAmount.trim() || !Number.isFinite(amount) || amount <= 0) {
-      setCollectionError('Enter a payment amount greater than 0.');
+    if (!collectionAmount.trim() || !Number.isFinite(amount) || amount < 0) {
+      setCollectionError(collectionIsPastData ? 'Enter the payment amount (0 if the customer did not pay).' : 'Enter a payment amount greater than 0.');
+      return;
+    }
+    if (amount <= 0 && !collectionIsPastData) {
+      setCollectionError('Enter a payment amount greater than 0. To record an old date when the customer did not pay, tick "Past data" and enter 0.');
       return;
     }
 
@@ -1200,6 +1215,24 @@ export default function FinanceCollectionsPage() {
     const today = businessTodayText();
     if (collectionDate > today) {
       setCollectionError(`Payment date cannot be in the future (today is ${today}).`);
+      return;
+    }
+    if (collectionIsPastData && collectionDate >= today) {
+      setCollectionError(`Past data must have a date before today (${today}). For today's payment, untick "Past data".`);
+      return;
+    }
+
+    if (amount <= 0) {
+      // Not paid: nothing is collected, the installments due by that date become arrears.
+      setCollectionError('');
+      setUiConfirm({
+        open: true,
+        title: 'Record "not paid"?',
+        message: `This records that the customer paid nothing on ${formatDate(collectionDate)}. No money is collected. Unpaid installments up to that date are added to arrears${isSelectedRecordDraft ? ' (Speed Draft: the month\'s unpaid interest is added to the draft value)' : ''}. Continue?`,
+        confirmLabel: 'Record Not Paid',
+        cancelLabel: 'Cancel',
+        onConfirm: () => postCollection(0),
+      });
       return;
     }
 
@@ -1249,6 +1282,7 @@ export default function FinanceCollectionsPage() {
         body: JSON.stringify({
           payment_date: collectionDate,
           payment_amount: amount,
+          is_past_data: collectionIsPastData,
           pay_type: collectionPayType,
           reference_no: collectionReference.trim() || null,
           cheque_no: collectionPayType === 'cheque' ? chequeNo.trim() : null,
@@ -1263,17 +1297,20 @@ export default function FinanceCollectionsPage() {
         return;
       }
 
-      const receipt = buildCollectionReceipt(
-        selectedRecord,
-        {
-          amount,
-          date: collectionDate,
-          payType: collectionPayType,
-          referenceNo: collectionReference,
-        },
-        (payload || {}) as Record<string, unknown>
-      );
-      setReceiptModal({ open: true, receipt });
+      // No receipt for a "not paid" row: no money was received.
+      if (amount > 0) {
+        const receipt = buildCollectionReceipt(
+          selectedRecord,
+          {
+            amount,
+            date: collectionDate,
+            payType: collectionPayType,
+            referenceNo: collectionReference,
+          },
+          (payload || {}) as Record<string, unknown>
+        );
+        setReceiptModal({ open: true, receipt });
+      }
 
       const calc = payload?.calculation;
       if (calc) {
@@ -2076,6 +2113,27 @@ export default function FinanceCollectionsPage() {
                       </div>
                     ) : (
                     <>
+                    <label className={`mb-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer ${collectionIsPastData ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50'}`}>
+                      <input
+                        type="checkbox"
+                        checked={collectionIsPastData}
+                        onChange={(e) => {
+                          const next = e.target.checked;
+                          setCollectionIsPastData(next);
+                          setCollectionError('');
+                          if (!next) setCollectionDate(businessTodayText());
+                        }}
+                        className="mt-0.5 h-4 w-4 accent-amber-600"
+                      />
+                      <span>
+                        <span className="font-semibold text-slate-900">Past data</span>
+                        <span className="block text-xs text-slate-600">
+                          {collectionIsPastData
+                            ? 'Entering old payment history. Use a date before today, oldest first. Enter 0 if the customer did not pay on that date: arrears go up and nothing is collected. No SMS is sent.'
+                            : 'Tick this to enter old payment history (including 0 = not paid). Leave it unticked for today\'s payment.'}
+                        </span>
+                      </span>
+                    </label>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Date</label>
@@ -2091,13 +2149,16 @@ export default function FinanceCollectionsPage() {
                         <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Amount</label>
                         <input
                           type="number"
-                          min="0.01"
+                          min={collectionIsPastData ? '0' : '0.01'}
                           step="0.01"
                           value={collectionAmount}
                           onChange={(e) => setCollectionAmount(e.target.value)}
                           className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-900"
                           placeholder="0.00"
                         />
+                        {collectionIsPastData && collectionAmount.trim() !== '' && Number(collectionAmount) === 0 && (
+                          <p className="mt-1 text-[11px] font-semibold text-amber-700">0 = not paid. Arrears will go up.</p>
+                        )}
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 mb-1">Pay Type</label>
@@ -2172,7 +2233,13 @@ export default function FinanceCollectionsPage() {
                           disabled={collecting || detailLoading}
                           className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 px-3 py-2 text-sm font-semibold disabled:opacity-60"
                         >
-                          {collecting ? 'Posting...' : 'Collect Payment'}
+                          {collecting
+                            ? 'Posting...'
+                            : collectionIsPastData && collectionAmount.trim() !== '' && Number(collectionAmount) === 0
+                              ? 'Record Not Paid'
+                              : collectionIsPastData
+                                ? 'Save Past Payment'
+                                : 'Collect Payment'}
                         </button>
                       </div>
                     </div>
@@ -2223,6 +2290,8 @@ export default function FinanceCollectionsPage() {
                             {selectedRecord.collections.map((item) => {
                               // Automatic Speed Draft row: interest not paid by due date + grace, added to draft value.
                               const isArrearsRow = item.meta?.model === 'speed_draft_arrears_added';
+                              // Staff-entered 0 row: customer did not pay on that date.
+                              const isNotPaidRow = !isArrearsRow && (item.meta?.not_paid === true || toNumber(item.payment_amount) <= 0);
                               return (
                               <tr key={item.id} className={`border-b border-cyan-100 last:border-b-0 ${isArrearsRow ? 'bg-amber-50/70' : ''}`}>
                                 <td className="px-2 py-2">{formatDate(item.payment_date)}</td>
@@ -2231,6 +2300,8 @@ export default function FinanceCollectionsPage() {
                                 <td className="px-2 py-2 capitalize">
                                   {isArrearsRow ? (
                                     <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold normal-case text-amber-800">Arrears added (not paid)</span>
+                                  ) : isNotPaidRow ? (
+                                    <span className="whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold normal-case text-rose-700">Not paid</span>
                                   ) : (
                                     String(item.pay_type || 'cash').replace('_', ' ')
                                   )}
@@ -2252,7 +2323,7 @@ export default function FinanceCollectionsPage() {
                                 <td className={`px-2 py-2 ${toNumber(item.arrears) > 0.009 ? 'font-semibold text-rose-700' : ''}`}>{formatAmount(item.arrears)}</td>
                                 <td className="px-2 py-2">{formatAmount(collectionOutstandingById.get(Number(item.id)) ?? item.remaining_capital)}</td>
                                 <td className="px-2 py-2">
-                                  {!isArrearsRow && (
+                                  {!isArrearsRow && !isNotPaidRow && (
                                   <button
                                     type="button"
                                     onClick={() =>

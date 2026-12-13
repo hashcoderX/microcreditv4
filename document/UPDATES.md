@@ -11,6 +11,36 @@ Each update says:
 
 ---
 
+## 2026-12-13 – Finance: "Past data" tick box and 0 = not paid
+
+**Problem**
+- In the Full Finance Record pop-up, Collect Payment only took amounts above 0.
+- Staff entering old payment history could not record a month when the customer paid nothing.
+
+**What we changed**
+- New **Past data** tick box above the payment fields.
+  - Not ticked: a normal payment for today, same as before (amount must be above 0).
+  - Ticked: old history. The amount may be **0**, which means "customer did not pay on this date".
+- Rules for past data:
+  - Date must be before today.
+  - Enter oldest first. The date cannot be before the last row in the history, because each row is calculated from the row before it.
+  - No SMS or WhatsApp is sent, and no receipt is shown for a 0 row.
+- What a 0 ("not paid") row does:
+  - Leasing: nothing is collected and the balance does not change. Arrears on the row are worked out from the contract schedule up to that date. The schedule already counts missed installments, so nothing is counted twice.
+  - Speed Draft: that month's interest is not paid, so it is added to the draft value as arrears.
+- The pop-up asks for confirmation before it saves a "not paid" row.
+- Collection History shows a red **Not paid** label on 0 rows, with no receipt button.
+- The row is saved with `meta.past_data` and `meta.not_paid`.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php` (`storeCollection`)
+- `frontend/app/dashboard/finance/collections/page.tsx`
+
+**You need to do**
+- Nothing. No database change.
+
+---
+
 ## 2026-12-12 – Frontend: Next.js updated to 16.5.1
 
 **Problem**
