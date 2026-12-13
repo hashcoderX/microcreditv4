@@ -43,7 +43,10 @@ type RepaymentRow = {
   loanStatus: string;
   loanAmount: number;
   dueAmount: number;
+  /** What the customer is behind by (never negative, never more than what is owed). */
   arrearsBalance: number;
+  /** Paid before the due dates (stored arrears_balance below 0). Not arrears. */
+  paidAheadAmount: number;
   refundableAmount: number;
   collectedAmount: number;
   pendingAmount: number;
@@ -55,6 +58,8 @@ type RepaymentRow = {
 };
 
 const API_BASE = getApiBaseUrl();
+
+const roundMoney = (value: number) => Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
 
 export default function RepaymentReportPage() {
   const router = useRouter();
@@ -192,15 +197,24 @@ export default function RepaymentReportPage() {
             const loanId = Number(loan.id || 0);
             const refundableAmount = Number(loan.refundable_amount || 0);
             const collectedAmount = paidByLoan.get(loanId) || 0;
-            const backendOutstandingAmount = Number(loan.loan_balance || 0);
-            const derivedOutstandingAmount = Math.max(refundableAmount - collectedAmount, 0);
-            const pendingAmount = Math.max(backendOutstandingAmount, derivedOutstandingAmount, 0);
+            // Business rule: customer owes = refundable - total collected (penalties included),
+            // for active ('approved') loans only. 'released' = paid off, owes 0.
+            // (loan_balance is capital only, so it is not used here.)
+            const isActiveLoan = String(loan.status || '').toLowerCase() === 'approved';
+            const pendingAmount = isActiveLoan ? Math.max(roundMoney(refundableAmount - collectedAmount), 0) : 0;
             const repaymentRate = refundableAmount > 0 ? (collectedAmount / refundableAmount) * 100 : 0;
+
+            // arrears_balance: positive = behind, negative = paid ahead. Only the positive part is
+            // arrears, and it can never be more than what is still owed.
+            const storedArrears = isActiveLoan ? Number(loan.arrears_balance || 0) : 0;
+            const arrearsBalance = Math.min(Math.max(roundMoney(storedArrears), 0), pendingAmount);
+            const paidAheadAmount = Math.max(roundMoney(-storedArrears), 0);
 
             const dueDateText = String(loan.due_date || '').slice(0, 10);
             const dueDate = dueDateText ? new Date(`${dueDateText}T00:00:00`) : null;
+            // Overdue only while the customer is actually behind.
             const overdueDays =
-              dueDate && !Number.isNaN(dueDate.getTime()) && pendingAmount > 0
+              dueDate && !Number.isNaN(dueDate.getTime()) && arrearsBalance > 0
                 ? Math.max(Math.floor((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)), 0)
                 : 0;
 
@@ -222,7 +236,8 @@ export default function RepaymentReportPage() {
               loanStatus: String(loan.status || '-'),
               loanAmount: Number(loan.loan_amount || 0),
               dueAmount: Number(loan.installment_amount || 0),
-              arrearsBalance: Number(loan.arrears_balance || 0),
+              arrearsBalance,
+              paidAheadAmount,
               refundableAmount,
               collectedAmount,
               pendingAmount,
@@ -304,10 +319,11 @@ export default function RepaymentReportPage() {
         acc.dueAmount += row.dueAmount;
         acc.balance += row.pendingAmount;
         acc.arrears += row.arrearsBalance;
+        acc.paidAhead += row.paidAheadAmount;
         acc.monthPaid += monthPaidByLoan.get(row.loanId) || 0;
         return acc;
       },
-      { members: 0, loanAmount: 0, dueAmount: 0, balance: 0, arrears: 0, monthPaid: 0 }
+      { members: 0, loanAmount: 0, dueAmount: 0, balance: 0, arrears: 0, paidAhead: 0, monthPaid: 0 }
     );
   }, [centerReportRows, monthPaidByLoan]);
 
@@ -1055,6 +1071,9 @@ export default function RepaymentReportPage() {
             <div className="rounded-lg bg-amber-50 border border-amber-100 p-3">
               <p className="text-xs uppercase tracking-wide text-cyan-700">Arrears</p>
               <p className="text-xl font-extrabold text-amber-700">{formatMoney(centerSectionSummary.arrears)}</p>
+              {centerSectionSummary.paidAhead > 0 && (
+                <p className="text-[11px] font-semibold text-emerald-700">Paid ahead: {formatMoney(centerSectionSummary.paidAhead)}</p>
+              )}
             </div>
             <div className="rounded-lg bg-emerald-50 border border-emerald-100 p-3">
               <p className="text-xs uppercase tracking-wide text-cyan-700">Paid ({reportMonth || 'All'})</p>
@@ -1077,6 +1096,7 @@ export default function RepaymentReportPage() {
                     <th rowSpan={2} className="px-3 py-2.5 font-semibold">Due Amount</th>
                     <th rowSpan={2} className="px-3 py-2.5 font-semibold">Outstanding</th>
                     <th rowSpan={2} className="px-3 py-2.5 font-semibold">Arrears</th>
+                    <th rowSpan={2} className="px-3 py-2.5 font-semibold whitespace-nowrap">Paid ({reportMonth || 'All'})</th>
                     <th className="px-3 py-2.5 font-semibold whitespace-nowrap">{dateColumnLabel}</th>
                     <th className="px-3 py-2.5 font-semibold whitespace-nowrap">{dateColumnLabel}</th>
                     <th className="px-3 py-2.5 font-semibold whitespace-nowrap">{dateColumnLabel}</th>
@@ -1106,7 +1126,7 @@ export default function RepaymentReportPage() {
                     return (
                       <Fragment key={`center-block-${centerBlock.key}`}>
                         <tr className="bg-slate-200/85 border-t border-slate-300">
-                          <td colSpan={10} className="px-3 py-2 font-bold text-slate-900 uppercase tracking-wide">
+                          <td colSpan={11} className="px-3 py-2 font-bold text-slate-900 uppercase tracking-wide">
                             {centerBlock.centerName} ({centerBlock.centerCode})
                           </td>
                         </tr>
@@ -1128,7 +1148,7 @@ export default function RepaymentReportPage() {
                           return (
                             <Fragment key={`group-block-${centerBlock.key}-${groupKey}`}>
                               <tr className="bg-slate-100/90 border-t border-slate-200">
-                                <td colSpan={10} className="px-3 py-2 font-semibold text-slate-800">
+                                <td colSpan={11} className="px-3 py-2 font-semibold text-slate-800">
                                   Group {groupCode} - {groupName}
                                 </td>
                               </tr>
@@ -1140,7 +1160,12 @@ export default function RepaymentReportPage() {
                                   <td className="px-3 py-2">{formatMoney(row.loanAmount)}</td>
                                   <td className="px-3 py-2">{formatMoney(row.dueAmount)}</td>
                                   <td className="px-3 py-2 text-rose-700 font-semibold">{formatMoney(row.pendingAmount)}</td>
-                                  <td className="px-3 py-2 text-amber-700 font-semibold">{formatMoney(row.arrearsBalance)}</td>
+                                  <td className={`px-3 py-2 font-semibold ${row.arrearsBalance > 0 ? 'text-amber-700' : 'text-slate-500'}`}>
+                                    {formatMoney(row.arrearsBalance)}
+                                    {row.paidAheadAmount > 0 && (
+                                      <span className="block text-[11px] font-semibold text-emerald-700 whitespace-nowrap">Paid ahead {formatMoney(row.paidAheadAmount)}</span>
+                                    )}
+                                  </td>
                                   <td className="px-3 py-2 text-emerald-700 font-semibold">{formatMoney(monthPaidByLoan.get(row.loanId) || 0)}</td>
                                   <td className="px-3 py-2">-</td>
                                   <td className="px-3 py-2">-</td>
@@ -1183,13 +1208,13 @@ export default function RepaymentReportPage() {
                     );
                   })}
                   <tr className="bg-white">
-                    <td colSpan={10} className="px-3 py-2 text-slate-700">Executive</td>
+                    <td colSpan={11} className="px-3 py-2 text-slate-700">Executive</td>
                   </tr>
                   <tr className="bg-slate-50">
-                    <td colSpan={10} className="px-3 py-2 text-slate-700">Cashier</td>
+                    <td colSpan={11} className="px-3 py-2 text-slate-700">Cashier</td>
                   </tr>
                   <tr className="bg-white">
-                    <td colSpan={10} className="px-3 py-2 text-slate-700">Manager</td>
+                    <td colSpan={11} className="px-3 py-2 text-slate-700">Manager</td>
                   </tr>
                 </tbody>
               </table>

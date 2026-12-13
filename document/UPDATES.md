@@ -11,6 +11,47 @@ Each update says:
 
 ---
 
+## 2026-12-13 – Microfinance Repayment report: arrears, outstanding and column fix
+
+**Problem**
+- Center-Based Repayment showed **Arrears −550.00** for loan RL-002-L0001. The customer paid one installment (550) on 2026-12-13, one day before the first due date (2026-12-14). The stored `arrears_balance = −550` is correct: negative means "paid ahead". But the report showed it as arrears and added it into the arrears totals, so the totals went down.
+- The table header had 10 columns but each row had 11. The month's paid amount showed under the first "Date ___/12/2026" column.
+- Outstanding used `max(loan_balance, refundable − collected)`, which the business rules forbid. A paid-off (`released`) loan could still show money owed.
+- Overdue days were counted even when the customer was not behind.
+
+**What we changed**
+- Arrears = only the positive part of `arrears_balance`, capped at what the customer still owes. A loan paid ahead shows 0.00 with a green "Paid ahead 550.00" note. The Arrears card shows the paid-ahead total separately.
+- Outstanding = refundable − total collected, for `approved` loans only. Paid-off loans show 0.
+- Overdue days are counted only when the customer has arrears.
+- Added the missing "Paid (month)" header column, so the columns line up.
+- CSV and PDF exports use the same corrected values.
+- The other reports already ignored negative arrears. No data change: the stored values are correct.
+
+**Files**
+- `frontend/app/dashboard/microfinance/reports/repayment/page.tsx`
+
+---
+
+## 2026-12-13 – Super Admin login for the xtmicro database
+
+**Problem**
+- `backend/.env` now uses the database `xtmicro`. It was empty, with no users and no roles, so nobody could log in.
+
+**What we changed**
+- Ran `backend/create_user.php` on `xtmicro`. It added the default roles and permissions and created the Super Admin user (id 1).
+- Login: `superadmin@softcodelk.com` / `password`.
+- Backup before the change: `backend/storage/app/backups/xtmicro_superadmin_20261213_220336.sql`.
+- `microfinanceprov4` was not changed.
+
+**Files**
+- None (data only).
+
+**You need to do**
+- Change the password after the first login. `password` is not safe on a live server.
+- In `.env` the line is `DB_DATABASE=xtmicro ` with a space at the end. Remove the space.
+
+---
+
 ## 2026-12-13 – Finance: "Past data" tick box and 0 = not paid
 
 **Problem**
