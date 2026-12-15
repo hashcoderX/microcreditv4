@@ -43,6 +43,8 @@ type LoanRow = {
   nic_passport?: string | null;
   customer_name: string;
   loan_scope: 'route_loan' | 'center_loan' | 'direct_loan';
+  mf_loan_product_id?: number | string | null;
+  loan_product?: { id?: number | string; name?: string | null } | null;
   mf_route_id?: number | string | null;
   route_name?: string | null;
   route_code?: string | null;
@@ -255,6 +257,9 @@ export default function CollectionManagementPage() {
   const [loanOfficerFilter, setLoanOfficerFilter] = useState('all');
   const [loanRouteFilter, setLoanRouteFilter] = useState('all');
   const [loanCenterFilter, setLoanCenterFilter] = useState('all');
+  // Loan type (Center / Route / Direct) and loan product filters.
+  const [loanTypeFilter, setLoanTypeFilter] = useState<'all' | 'center_loan' | 'route_loan' | 'direct_loan'>('all');
+  const [loanProductFilter, setLoanProductFilter] = useState('all');
   const [selectedCenterId, setSelectedCenterId] = useState<number | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
@@ -1550,6 +1555,44 @@ export default function CollectionManagementPage() {
       .slice(0, 20);
   }, [finderCustomerNo, finderLoans]);
 
+  // Product key of a loan: product id as text, or '__none__' for loans saved without a product.
+  const loanProductKey = (loan: LoanRow): string =>
+    String(loan.loan_product?.id ?? loan.mf_loan_product_id ?? '').trim() || '__none__';
+
+  // One check for the Loan Type and Loan Product filters, used by every list on this page.
+  const matchesLoanTypeAndProduct = useCallback(
+    (loan: LoanRow): boolean => {
+      if (loanTypeFilter !== 'all' && loan.loan_scope !== loanTypeFilter) return false;
+      if (loanProductFilter !== 'all' && loanProductKey(loan) !== loanProductFilter) return false;
+      return true;
+    },
+    [loanTypeFilter, loanProductFilter]
+  );
+
+  // Products used by the loaded loans, narrowed to the chosen loan type.
+  const loanProductOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    scopedLoans.forEach((loan) => {
+      if (loanTypeFilter !== 'all' && loan.loan_scope !== loanTypeFilter) return;
+      const key = loanProductKey(loan);
+      map.set(key, key === '__none__' ? 'No product' : String(loan.loan_product?.name || `Product ${key}`).trim());
+    });
+    return Array.from(map.entries())
+      .map(([key, name]) => ({ key, name }))
+      .sort((a, b) => {
+        if (a.key === '__none__') return 1;
+        if (b.key === '__none__') return -1;
+        return a.name.localeCompare(b.name);
+      });
+  }, [scopedLoans, loanTypeFilter]);
+
+  // A product picked for one loan type is cleared when the new type does not use it.
+  useEffect(() => {
+    if (loanProductFilter !== 'all' && !loanProductOptions.some((option) => option.key === loanProductFilter)) {
+      setLoanProductFilter('all');
+    }
+  }, [loanProductOptions, loanProductFilter]);
+
   const filteredLoans = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     const selectedRouteId = loanRouteFilter === 'all' ? null : Number(loanRouteFilter);
@@ -1572,6 +1615,7 @@ export default function CollectionManagementPage() {
       }
 
       if (scopeType && loan.loan_scope !== scopeType) return false;
+      if (!matchesLoanTypeAndProduct(loan)) return false;
       if (!keyword) return true;
 
       const haystack = [
@@ -1586,7 +1630,7 @@ export default function CollectionManagementPage() {
 
       return haystack.includes(keyword);
     });
-  }, [scopedLoans, query, scopeType, loanOfficerFilter, loanRouteFilter, loanCenterFilter]);
+  }, [scopedLoans, query, scopeType, loanOfficerFilter, loanRouteFilter, loanCenterFilter, matchesLoanTypeAndProduct]);
 
   const loanOfficerOptions = useMemo(() => {
     return Array.from(
@@ -1654,9 +1698,9 @@ export default function CollectionManagementPage() {
         if (centerId !== selectedCenterIdByFilter) return false;
       }
 
-      return true;
+      return matchesLoanTypeAndProduct(loan);
     });
-  }, [scopedLoans, loanOfficerFilter, loanRouteFilter, loanCenterFilter]);
+  }, [scopedLoans, loanOfficerFilter, loanRouteFilter, loanCenterFilter, matchesLoanTypeAndProduct]);
 
   const routeCollections = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -3567,6 +3611,32 @@ export default function CollectionManagementPage() {
                   {loanCenterOptions.map((center) => (
                     <option key={center.id} value={String(center.id)}>
                       {center.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  className="px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  value={loanTypeFilter}
+                  onChange={(e) => setLoanTypeFilter(e.target.value as 'all' | 'center_loan' | 'route_loan' | 'direct_loan')}
+                  aria-label="Loan type"
+                >
+                  <option value="all">All Loan Types</option>
+                  <option value="center_loan">Center Loan</option>
+                  <option value="route_loan">Route Loan</option>
+                  <option value="direct_loan">Direct Loan</option>
+                </select>
+
+                <select
+                  className="px-3 py-2 rounded-lg border border-cyan-100 bg-white text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                  value={loanProductFilter}
+                  onChange={(e) => setLoanProductFilter(e.target.value)}
+                  aria-label="Loan product"
+                >
+                  <option value="all">All Loan Products</option>
+                  {loanProductOptions.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.name}
                     </option>
                   ))}
                 </select>

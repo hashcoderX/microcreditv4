@@ -13,6 +13,9 @@ type LoanRow = {
   customer_name?: string | null;
   field_officer?: string | null;
   status?: string | null;
+  loan_scope?: string | null;
+  mf_loan_product_id?: number | string | null;
+  loan_product?: { id?: number | string; name?: string | null } | null;
   loan_amount?: number | string | null;
   net_disbursed_amount?: number | string | null;
   refundable_amount?: number | string | null;
@@ -39,6 +42,11 @@ type DisbursementRow = {
   customerName: string;
   fieldOfficer: string;
   status: string;
+  /** route_loan | center_loan | direct_loan ('' if not set). */
+  loanScope: string;
+  /** Loan product id as text ('' = no product). */
+  productKey: string;
+  productName: string;
   loanAmount: number;
   netDisbursedAmount: number;
   refundableAmount: number;
@@ -72,6 +80,16 @@ const toNumber = (value: unknown): number => {
 const normalizeStatus = (value: unknown): string => String(value || '').trim().toLowerCase();
 
 const DISBURSED_STATUSES = new Set(['approved', 'released', 'completed']);
+
+type LoanScopeFilter = 'all' | 'center_loan' | 'route_loan' | 'direct_loan';
+const LOAN_SCOPE_LABELS: Record<string, string> = {
+  center_loan: 'Center',
+  route_loan: 'Route',
+  direct_loan: 'Direct',
+};
+const loanScopeLabel = (scope: string): string => LOAN_SCOPE_LABELS[scope] || '-';
+/** Product filter value for loans saved without a product. */
+const NO_PRODUCT_KEY = '__none__';
 type LoanStatusFilter = 'all' | 'approved' | 'released' | 'completed' | 'active_loan' | 'finished_loan';
 
 export default function MicrofinanceLoanDisbursementReportPage() {
@@ -83,6 +101,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
   const [keyword, setKeyword] = useState('');
   const [officerFilter, setOfficerFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<LoanStatusFilter>('all');
+  const [scopeFilter, setScopeFilter] = useState<LoanScopeFilter>('all');
+  const [productFilter, setProductFilter] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [officerOptions, setOfficerOptions] = useState<string[]>([]);
@@ -234,6 +254,9 @@ export default function MicrofinanceLoanDisbursementReportPage() {
               customerName: String(loan.customer_name || '-'),
               fieldOfficer: String(loan.field_officer || 'Unassigned'),
               status: String(loan.status || '-'),
+              loanScope: normalizeStatus(loan.loan_scope),
+              productKey: String(loan.loan_product?.id ?? loan.mf_loan_product_id ?? '').trim(),
+              productName: String(loan.loan_product?.name || '').trim() || 'No product',
               loanAmount,
               netDisbursedAmount,
               refundableAmount,
@@ -273,6 +296,29 @@ export default function MicrofinanceLoanDisbursementReportPage() {
     loadReport();
   }, [token]);
 
+  // Products used by the disbursed loans, narrowed to the chosen loan type.
+  const productOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    rows.forEach((row) => {
+      if (scopeFilter !== 'all' && row.loanScope !== scopeFilter) return;
+      map.set(row.productKey || NO_PRODUCT_KEY, row.productName);
+    });
+    return Array.from(map.entries())
+      .map(([key, name]) => ({ key, name }))
+      .sort((a, b) => {
+        if (a.key === NO_PRODUCT_KEY) return 1;
+        if (b.key === NO_PRODUCT_KEY) return -1;
+        return a.name.localeCompare(b.name);
+      });
+  }, [rows, scopeFilter]);
+
+  // A product picked for one loan type is cleared when it is not used by the new type.
+  useEffect(() => {
+    if (productFilter !== 'all' && !productOptions.some((option) => option.key === productFilter)) {
+      setProductFilter('all');
+    }
+  }, [productOptions, productFilter]);
+
   const filteredRows = useMemo(() => {
     const search = keyword.trim().toLowerCase();
     const from = fromDate ? new Date(`${fromDate}T00:00:00`) : null;
@@ -290,6 +336,14 @@ export default function MicrofinanceLoanDisbursementReportPage() {
       }
 
       if (officerFilter !== 'all' && row.fieldOfficer.toLowerCase() !== officerFilter) {
+        return false;
+      }
+
+      if (scopeFilter !== 'all' && row.loanScope !== scopeFilter) {
+        return false;
+      }
+
+      if (productFilter !== 'all' && (row.productKey || NO_PRODUCT_KEY) !== productFilter) {
         return false;
       }
 
@@ -322,13 +376,14 @@ export default function MicrofinanceLoanDisbursementReportPage() {
         row.centerName,
         row.groupName,
         row.routeName,
+        row.productName,
       ]
         .join(' ')
         .toLowerCase();
 
       return haystack.includes(search);
     });
-  }, [rows, keyword, officerFilter, statusFilter, fromDate, toDate]);
+  }, [rows, keyword, officerFilter, statusFilter, scopeFilter, productFilter, fromDate, toDate]);
 
   const summary = useMemo(() => {
     const customerKeys = new Set<string>();
@@ -373,6 +428,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
     const usingDefaultFilters =
       officerFilter === 'all' &&
       statusFilter === 'all' &&
+      scopeFilter === 'all' &&
+      productFilter === 'all' &&
       keyword.trim() === '' &&
       fromDate === '' &&
       toDate === '';
@@ -388,11 +445,11 @@ export default function MicrofinanceLoanDisbursementReportPage() {
       totalNetDisbursed,
       totalOutstanding,
     };
-  }, [filteredRows, officerFilter, statusFilter, keyword, fromDate, toDate, totalRegisteredCustomers]);
+  }, [filteredRows, officerFilter, statusFilter, scopeFilter, productFilter, keyword, fromDate, toDate, totalRegisteredCustomers]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [keyword, officerFilter, statusFilter, fromDate, toDate, pageSize, rows.length]);
+  }, [keyword, officerFilter, statusFilter, scopeFilter, productFilter, fromDate, toDate, pageSize, rows.length]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -428,6 +485,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
       'Customer Name',
       'Field Officer',
       'Status',
+      'Loan Type',
+      'Loan Product',
       'Center',
       'Group',
       'Route',
@@ -456,6 +515,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
       row.customerName,
       row.fieldOfficer,
       row.status,
+      loanScopeLabel(row.loanScope),
+      row.productName,
       row.centerName,
       row.groupName,
       row.routeName,
@@ -506,11 +567,15 @@ export default function MicrofinanceLoanDisbursementReportPage() {
     };
     const statusText = `Status: ${statusMap[statusFilter]}`;
     const periodText = `Disbursed Date: ${fromDate || 'Any'} to ${toDate || 'Any'}`;
+    const scopeText = `Loan Type: ${scopeFilter === 'all' ? 'All' : loanScopeLabel(scopeFilter)}`;
+    const productText = `Product: ${
+      productFilter === 'all' ? 'All' : productOptions.find((option) => option.key === productFilter)?.name || productFilter
+    }`;
 
     doc.setFontSize(16);
     doc.text('Micro Finance Loan Disbursement Report', 40, 40);
     doc.setFontSize(10);
-    doc.text(`${officerText} | ${statusText} | ${periodText} | Generated: ${generatedAt}`, 40, 58);
+    doc.text(`${officerText} | ${statusText} | ${scopeText} | ${productText} | ${periodText} | Generated: ${generatedAt}`, 40, 58);
 
     autoTable(doc, {
       startY: 72,
@@ -521,6 +586,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
         'Customer Name',
         'Officer',
         'Status',
+        'Type',
+        'Product',
         'Center',
         'Group',
         'Route',
@@ -540,6 +607,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
         row.customerName,
         row.fieldOfficer,
         row.status,
+        loanScopeLabel(row.loanScope),
+        row.productName,
         row.centerName,
         row.groupName,
         row.routeName,
@@ -648,7 +717,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
               </button>
             </WidgetCloseGate>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Search</label>
                 <input
@@ -689,6 +758,34 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                 </select>
               </div>
               <div>
+                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Loan Type</label>
+                <select
+                  value={scopeFilter}
+                  onChange={(e) => setScopeFilter(e.target.value as LoanScopeFilter)}
+                  className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                >
+                  <option value="all">All Types</option>
+                  <option value="center_loan">Center Loan</option>
+                  <option value="route_loan">Route Loan</option>
+                  <option value="direct_loan">Direct Loan</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Loan Product</label>
+                <select
+                  value={productFilter}
+                  onChange={(e) => setProductFilter(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-cyan-200"
+                >
+                  <option value="all">All Products</option>
+                  {productOptions.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
                 <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">From Date</label>
                 <input
                   type="date"
@@ -715,6 +812,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                   setKeyword('');
                   setOfficerFilter('all');
                   setStatusFilter('all');
+                  setScopeFilter('all');
+                  setProductFilter('all');
                   setFromDate('');
                   setToDate('');
                 }}
@@ -815,6 +914,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                         <th className="px-3 py-2 font-semibold">Customer</th>
                         <th className="px-3 py-2 font-semibold">Officer</th>
                         <th className="px-3 py-2 font-semibold">Status</th>
+                        <th className="px-3 py-2 font-semibold">Type</th>
+                        <th className="px-3 py-2 font-semibold">Product</th>
                         <th className="px-3 py-2 font-semibold">Center</th>
                         <th className="px-3 py-2 font-semibold">Group</th>
                         <th className="px-3 py-2 font-semibold">Route</th>
@@ -837,6 +938,8 @@ export default function MicrofinanceLoanDisbursementReportPage() {
                           <td className="px-3 py-2">{row.customerName}</td>
                           <td className="px-3 py-2">{row.fieldOfficer}</td>
                           <td className="px-3 py-2 capitalize">{row.status}</td>
+                          <td className="px-3 py-2">{loanScopeLabel(row.loanScope)}</td>
+                          <td className="px-3 py-2">{row.productName}</td>
                           <td className="px-3 py-2">{row.centerName}</td>
                           <td className="px-3 py-2">{row.groupName}</td>
                           <td className="px-3 py-2">{row.routeName}</td>

@@ -11,6 +11,42 @@ Each update says:
 
 ---
 
+## 2026-12-15 – Microfinance Collections page: Loan Type and Loan Product filters
+
+**Problem**
+- The Collections page could filter by officer, route and center, but not by loan type or loan product.
+
+**What we changed**
+- Two new filters next to Officer / Route / Center:
+  - **Loan Type**: All / Center Loan / Route Loan / Direct Loan.
+  - **Loan Product**: the products used by the loaded loans. When a loan type is picked, only that type's products are listed. Loans saved without a product show as "No product".
+- One shared check drives every view on the page (Center, Route, Today, Next day, Office and the totals), so they all show the same loans.
+- Finding a loan by its loan code or QR code still searches all loans, whatever the filters are.
+
+**Files**
+- `frontend/app/dashboard/microfinance/collections/page.tsx`
+
+---
+
+## 2026-12-15 – Loan Disbursement report: Loan Type and Loan Product filters
+
+**Problem**
+- The Micro Finance Loan Disbursement report could not be filtered by loan product, or by loan type (Center / Route / Direct).
+
+**What we changed**
+- Two new filters on the report:
+  - **Loan Type**: All / Center Loan / Route Loan / Direct Loan (uses the loan's own type).
+  - **Loan Product**: the products used by the disbursed loans. When a loan type is picked, only the products used for that type are listed. Loans saved without a product show as "No product".
+- New **Type** and **Product** columns in the table, the CSV and the PDF. The PDF heading shows the chosen type and product.
+- The search box also finds the product name.
+- The summary cards follow the new filters.
+- An earlier change the same day (a "Loan Type" field on Settings → Loan Products) was undone at the user's request. Its database column `mf_loan_products.loan_scope` is still in `microfinanceprov4`. It is empty and not used.
+
+**Files**
+- `frontend/app/dashboard/microfinance/reports/loan-disbursement/page.tsx`
+
+---
+
 ## 2026-12-13 – Microfinance Repayment report: arrears, outstanding and column fix
 
 **Problem**
