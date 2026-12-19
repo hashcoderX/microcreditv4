@@ -11,6 +11,51 @@ Each update says:
 
 ---
 
+## 2026-12-19 – Arrears checker (Company settings, Super Admin only)
+
+**Problem**
+- There was no way to see which loans have wrong arrears. Microfinance arrears are added in three places (night job, opening a loan, taking a payment), so a missed night job or a manual edit leaves a wrong value that nobody notices.
+- Mortgages use three different arrears rules (schedule rows, contract vs payments, payment screen).
+
+**What we changed**
+- New tab **Company settings → Arrears checker**. Only Super Admin sees it, and the server refuses everyone else (403).
+- Pick a module: Microfinance, Finance leasing, Speed Draft or Mortgage. The page lists every loan whose stored arrears or next due date differ from what the schedule and payment history give today. Click a loan to see the calculation.
+- Rules used (the same as the existing screens and night jobs):
+  - **Microfinance**: installments due (date + grace passed, or paid on/after the date) × installment − everything collected. Never more than refundable − collected. All terms due = whole amount owed. Paid off = 0.
+  - **Finance leasing**: contract schedule rule (owner decision 2026-12-03).
+  - **Speed Draft**: unpaid monthly interest the night job has not added yet.
+  - **Mortgage**: contract installments due − paid (Payment History pop-up). **Preview only**, see below.
+- **Fix selected loans**: tick loans, write a reason, confirm. Before any change the loan rows are saved to `storage/app/backups/arrears_checker_<module>_<date_time>.json`. Each change is written to the activity log (before value, after value, reason).
+- Safety: a loan is changed only if its arrears are still the value shown in the preview, and only if it is still wrong. Running the fix twice changes nothing. A preview from an earlier day must be checked again first.
+- Table text is black and easy to read.
+- Microfinance fixes also move the next due date, so the night job does not add the same installments again.
+- Not fixable from the screen (shown with a warning):
+  - Microfinance loans whose schedule does not match the loan dates (payments started long before the first due date, or the first due date is before the loan started). The loan end date may be wrong. Found locally: RL-TDM-DL-001-L0044, RL-TDM-DL-001-L0024, RL-TDM-DL-001-L0053, DL-L0041.
+  - Microfinance loans paid in full but still active.
+  - Mortgages: the mortgage list recalculates arrears with another rule each time it is opened, so a fix would be overwritten.
+- Same check from the terminal: `php artisan arrears:check [--module=microfinance|finance|speed_draft|mortgage] [--id=..] [--details]` (dry run). `--apply` fixes the listed loans the same way.
+- The microfinance schedule (due dates from the loan end date) now comes from one place, `LoanScheduleCalendar::loanDueDates`, used by both the night job and the checker. The night job's result is unchanged (checked with a dry run before and after).
+
+**Files**
+- `backend/app/Services/Arrears/ArrearsChecker.php` (new)
+- `backend/app/Http/Controllers/Api/ArrearsCheckerController.php` (new)
+- `backend/app/Console/Commands/CheckLoanArrears.php` (new)
+- `backend/app/Services/Microfinance/LoanScheduleCalendar.php`
+- `backend/app/Console/Commands/RecalculateMicrofinanceArrears.php`
+- `backend/app/Http/Controllers/Api/FinanceController.php` (read-only `contractArrearsCheck`)
+- `backend/app/Http/Controllers/Api/MortgageController.php` (read-only `contractArrearsCheck`)
+- `backend/routes/api.php`
+- `frontend/app/components/settings/ArrearsCheckerPanel.tsx` (new)
+- `frontend/lib/superAdmin.ts` (new)
+- `frontend/app/dashboard/company-settings/page.tsx`
+
+**You need to do**
+- After deploying, open the checker on the live system and review the list before fixing anything.
+- Owner decision needed: which mortgage arrears rule is correct. Until then mortgages are preview only.
+- Check the loan end dates of the loans listed above with the owner.
+
+---
+
 ## 2026-12-15 – Microfinance Collections page: Loan Type and Loan Product filters
 
 **Problem**

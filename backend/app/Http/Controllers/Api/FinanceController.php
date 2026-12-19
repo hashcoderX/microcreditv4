@@ -4758,6 +4758,17 @@ class FinanceController extends Controller
      * Used by the night job (finance:recalculate-arrears). Saves the changes; the caller decides
      * whether to commit or roll back the surrounding transaction.
      */
+    /**
+     * Read-only: the leasing arrears the contract schedule gives on a date (nothing is saved).
+     * Used by the Arrears checker (App\Services\Arrears\ArrearsChecker).
+     *
+     * @return array<string, mixed> see computeFinanceArrearsAsOf
+     */
+    public function contractArrearsCheck(Finance $finance, Carbon $asOf): array
+    {
+        return $this->computeFinanceArrearsAsOf($finance, $asOf->copy()->startOfDay());
+    }
+
     public function refreshFinanceArrears(Finance $finance, ?Carbon $asOfDate = null): void
     {
         $this->applyAutomaticFinanceArrearsAccrual($finance, $asOfDate);

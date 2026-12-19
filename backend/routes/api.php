@@ -176,6 +176,10 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::post('activity-logs/{id}/restore', [ActivityLogController::class, 'restore'])->whereNumber('id');
     Route::post('activity-logs/clear', [ActivityLogController::class, 'clear']);
 
+    // Arrears checker (Company settings, Super Admin only – checked in the controller).
+    Route::get('arrears-checker', [\App\Http\Controllers\Api\ArrearsCheckerController::class, 'index']);
+    Route::post('arrears-checker/recover', [\App\Http\Controllers\Api\ArrearsCheckerController::class, 'recover']);
+
     Route::get('system/status', [CompanyController::class, 'getSystemStatus']);
     Route::post('system/status', [CompanyController::class, 'updateSystemStatus']);
     Route::get('system/storage-link', [CompanyController::class, 'getStorageLinkStatus']);

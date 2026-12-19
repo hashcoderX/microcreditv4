@@ -174,28 +174,7 @@ class RecalculateMicrofinanceArrears extends Command
         int $termCount,
         ?string $meetingDay
     ): ?array {
-        $endDate = $this->toDate($loan->loan_end_date);
-        if (!$endDate) {
-            return null;
-        }
-
-        $unit = match ($refundOption) {
-            'day' => 'day',
-            'week' => 'week',
-            default => 'month',
-        };
-        $firstDue = $calendar->normalize(
-            $endDate->modify('-' . max($termCount - 1, 0) . ' ' . $unit),
-            $refundOption,
-            $meetingDay
-        );
-
-        $schedule = [$firstDue];
-        for ($i = 1; $i < $termCount; $i++) {
-            $schedule[] = $calendar->shift($schedule[$i - 1], $refundOption, 1, $meetingDay);
-        }
-
-        return $schedule;
+        return $calendar->loanDueDates($this->dateString($loan->loan_end_date), $refundOption, $termCount, $meetingDay);
     }
 
     private function resolveScheduleCursor(

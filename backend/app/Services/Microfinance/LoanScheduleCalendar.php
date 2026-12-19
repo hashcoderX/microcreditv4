@@ -50,6 +50,41 @@ class LoanScheduleCalendar
         return $cursor;
     }
 
+    /**
+     * All due dates of a loan (one per term). The first due date is anchored on loan_end_date
+     * the same way approval sets it (end = first due + (terms - 1) steps), then each step skips
+     * holidays / aligns to the meeting day. Holidays push dates forward, so the schedule may run
+     * past loan_end_date. Null when the loan has no valid end date.
+     * Used by the nightly arrears job and the arrears checker, so both count the same dates.
+     *
+     * @return list<\DateTimeImmutable>|null
+     */
+    public function loanDueDates(?string $loanEndDate, string $refundOption, int $termCount, ?string $meetingDay = null): ?array
+    {
+        $raw = substr(trim((string) $loanEndDate), 0, 10);
+        if ($raw === '') {
+            return null;
+        }
+        try {
+            $endDate = new \DateTimeImmutable($raw);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $termCount = max($termCount, 1);
+        $unit = match ($refundOption) {
+            'day' => 'day',
+            'week' => 'week',
+            default => 'month',
+        };
+        $schedule = [$this->normalize($endDate->modify('-' . ($termCount - 1) . ' ' . $unit), $refundOption, $meetingDay)];
+        for ($i = 1; $i < $termCount; $i++) {
+            $schedule[] = $this->shift($schedule[$i - 1], $refundOption, 1, $meetingDay);
+        }
+
+        return $schedule;
+    }
+
     /** Normalise a schedule date: meeting day (non-daily loans) and holiday skip. */
     public function normalize(\DateTimeImmutable $date, string $refundOption, ?string $meetingDay = null): \DateTimeImmutable
     {

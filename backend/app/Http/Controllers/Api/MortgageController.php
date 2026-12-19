@@ -486,6 +486,49 @@ class MortgageController extends Controller
         return round(max((float) ($mortgage->due_amount ?? 0) + (float) ($mortgage->due_interest_amount ?? 0), 0), 2);
     }
 
+    /**
+     * Read-only: mortgage arrears by the contract rule of the Payment History pop-up
+     * (installments past due date + grace - everything paid, kept between 0 and what is owed),
+     * next to the value the mortgage screens work out (unpaid schedule rows). Nothing is saved.
+     * Used by the Arrears checker (App\Services\Arrears\ArrearsChecker).
+     *
+     * @return array{arrears: float, screen_arrears: float, due_total: float, paid_total: float, contract_total: float, balance: float, installments_due: int, installments_total: int, grace_days: int, next_due_date: ?string}
+     */
+    public function contractArrearsCheck(Mortgage $mortgage, Carbon $asOf): array
+    {
+        $asOf = $asOf->copy()->startOfDay();
+        $graceDays = $this->resolveMortgageGraceDays($mortgage);
+        $schedule = $this->mortgageContractSchedule($mortgage);
+        $contractTotal = round(array_sum(array_column($schedule, 'amount')), 2);
+        $paid = round((float) MortgagePayment::query()->where('mortgage_id', $mortgage->id)->sum('amount'), 2);
+
+        $dueTotal = 0.0;
+        $dueCount = 0;
+        $nextDue = null;
+        foreach ($schedule as $row) {
+            if ($asOf->gt($row['due_date']->copy()->addDays($graceDays))) {
+                $dueTotal = round($dueTotal + $row['amount'], 2);
+                $dueCount++;
+            } elseif ($nextDue === null) {
+                $nextDue = $row['due_date']->toDateString();
+            }
+        }
+        $balance = round(max($contractTotal - $paid, 0), 2);
+
+        return [
+            'arrears' => round(min(max($dueTotal - $paid, 0), $balance), 2),
+            'screen_arrears' => $this->computeMortgageArrearsByDate($mortgage, $asOf),
+            'due_total' => $dueTotal,
+            'paid_total' => $paid,
+            'contract_total' => $contractTotal,
+            'balance' => $balance,
+            'installments_due' => $dueCount,
+            'installments_total' => count($schedule),
+            'grace_days' => $graceDays,
+            'next_due_date' => $nextDue,
+        ];
+    }
+
     private function applyAutomaticMortgageArrearsAccrual(Mortgage $mortgage, ?Carbon $asOfDate = null): void
     {
         if (in_array((string) ($mortgage->status ?? ''), ['draft', 'submitted', 'rejected', 'settled'], true)) {

@@ -31,13 +31,16 @@ import {
   Upload,
   Wallet,
   X,
+  Scale,
 } from 'lucide-react';
 import CompanyAccountingPanel from '@/app/components/accounting/CompanyAccountingPanel';
 import { refreshCompanyLogo } from '@/app/components/CompanyLogo';
 import { resolveStorageAssetUrl } from '@/lib/api';
 import { useWidgetsFixed } from '@/lib/useWidgetsFixed';
+import ArrearsCheckerPanel from '@/app/components/settings/ArrearsCheckerPanel';
+import { isSuperAdminUser, readStoredAuthUser } from '@/lib/superAdmin';
 
-type SettingsSection = 'profile' | 'accounting' | 'templates' | 'holidays' | 'penalty' | 'transfer_loans' | 'system' | 'sms' | 'whatsapp';
+type SettingsSection = 'profile' | 'accounting' | 'templates' | 'holidays' | 'penalty' | 'transfer_loans' | 'system' | 'sms' | 'whatsapp' | 'arrears_checker';
 
 const inputClass =
   'w-full rounded-xl border border-cyan-200/80 bg-white px-3.5 py-2.5 text-sm text-black shadow-sm transition focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/80 placeholder:text-slate-400 [color-scheme:light]';
@@ -417,6 +420,7 @@ const SECTION_TABS: { key: SettingsSection; label: string; icon: typeof Building
   { key: 'system', label: 'System admin', icon: Settings },
   { key: 'sms', label: 'SMS gateway', icon: MessageSquare },
   { key: 'whatsapp', label: 'WhatsApp gateway', icon: MessageCircle },
+  { key: 'arrears_checker', label: 'Arrears checker', icon: Scale },
 ];
 
 type PenaltyApplicableFor = 'microfinance' | 'finance' | 'mortgage';
@@ -738,6 +742,11 @@ export default function CompanySettingsPage() {
     verifying: false,
   });
   const { widgetsFixed, toggleWidgetsFixed } = useWidgetsFixed();
+  // Arrears checker tab: Super Admin only (the server checks every request too).
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  useEffect(() => {
+    setIsSuperAdmin(isSuperAdminUser(readStoredAuthUser()));
+  }, []);
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
     if (!storedToken) {
@@ -2766,7 +2775,7 @@ export default function CompanySettingsPage() {
         <div className="rounded-xl border border-white/80 bg-white shadow-lg overflow-hidden">
           <div className="border-b border-slate-100 px-4 sm:px-6 py-4">
             <div className="flex flex-wrap gap-2">
-              {SECTION_TABS.map((tab) => {
+              {SECTION_TABS.filter((tab) => tab.key !== 'arrears_checker' || isSuperAdmin).map((tab) => {
                 const active = activeSection === tab.key;
                 const Icon = tab.icon;
                 return (
@@ -4118,6 +4127,8 @@ export default function CompanySettingsPage() {
                     </div>
                   </div>
                 )}
+
+                {activeSection === 'arrears_checker' && isSuperAdmin && <ArrearsCheckerPanel token={token} />}
 
                 {activeSection === 'sms' && (
                   <div className="space-y-5">
