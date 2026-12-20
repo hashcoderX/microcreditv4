@@ -2,6 +2,8 @@
 
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -59,7 +61,7 @@ export default function MicrofinanceChargesReportPage() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [officerFilter, setOfficerFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('given_out');
   const [loanScopeFilter, setLoanScopeFilter] = useState<'all' | 'route_loan' | 'center_loan' | 'direct_loan'>('all');
   const [keyword, setKeyword] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -221,7 +223,8 @@ export default function MicrofinanceChargesReportPage() {
         return false;
       }
 
-      if (statusFilter !== 'all' && row.status !== statusFilter) {
+      // Charges are only taken when the loan is given out (approved = active, released = paid off).
+      if (statusFilter === 'given_out' ? !['approved', 'released'].includes(row.status) : statusFilter !== 'all' && row.status !== statusFilter) {
         return false;
       }
 
@@ -344,7 +347,7 @@ export default function MicrofinanceChargesReportPage() {
     }).format(parsed);
   };
 
-  const getReportFileDate = () => new Date().toISOString().slice(0, 10);
+  const getReportFileDate = () => localDateString();
 
   const handleDownloadCsv = () => {
     const headers = [
@@ -452,6 +455,7 @@ export default function MicrofinanceChargesReportPage() {
       },
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`microfinance-charges-report-${getReportFileDate()}.pdf`);
   };
 
@@ -542,7 +546,8 @@ export default function MicrofinanceChargesReportPage() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-cyan-100 px-3 py-2 text-sm text-black"
               >
-                <option value="all">All Statuses</option>
+                <option value="given_out">Given out loans (active + paid off)</option>
+                <option value="all">All (incl. not given out)</option>
                 <option value="requested">Requested</option>
                 <option value="approved">Approved</option>
                 <option value="released">Released</option>

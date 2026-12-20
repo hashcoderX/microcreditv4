@@ -502,6 +502,8 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     // Microfinance Collections
     Route::prefix('microfinance/collections')->group(function () {
         Route::get('/', [MicrofinanceLoanCollectionController::class, 'index']);
+        Route::get('/par-report', [MicrofinanceLoanCollectionController::class, 'parReport']);
+        Route::get('/{collection}/receipt', [MicrofinanceLoanCollectionController::class, 'receiptCopy']);
         Route::post('/', [MicrofinanceLoanCollectionController::class, 'store']);
         Route::post('/early-settlement', [MicrofinanceLoanCollectionController::class, 'settleEarly']);
         Route::delete('/{collection}', [MicrofinanceLoanCollectionController::class, 'destroy']);

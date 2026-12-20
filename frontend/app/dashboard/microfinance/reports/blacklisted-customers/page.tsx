@@ -3,6 +3,8 @@
 import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { getApiBaseUrl, getBackendOrigin } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -33,12 +35,11 @@ type LoanRow = {
   field_officer?: string | null;
   refundable_amount?: number | string | null;
   arrears_balance?: number | string | null;
+  total_paid_amount?: number | string | null;
 };
 
-type CollectionRow = {
-  mf_loan_request_id: number | string;
-  collected_amount?: number | string | null;
-};
+/** Loans that were given out: approved = active, released = paid off (owes 0). */
+const GIVEN_OUT_STATUSES = new Set(['approved', 'released']);
 
 type AuthUser = {
   id: number;
@@ -181,7 +182,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
               ? { per_page: 1000, branch_id: authUser.branch_id }
               : { per_page: 1000 };
 
-        const [customerRes, loanRes, collectionRes] = await Promise.all([
+        const [customerRes, loanRes] = await Promise.all([
           axios.get(`${API_BASE}/customers`, {
             params: customerParams,
             headers: {
@@ -190,15 +191,6 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
             },
           }),
           axios.get(`${API_BASE}/microfinance/loan-requests`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: 'application/json',
-            },
-            params: {
-              branch_id: branchId,
-            },
-          }),
-          axios.get(`${API_BASE}/microfinance/collections`, {
             headers: {
               Authorization: `Bearer ${token}`,
               Accept: 'application/json',
@@ -218,15 +210,10 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
           ? customerPayload.customers
           : [];
 
-        const loans: LoanRow[] = Array.isArray(loanRes.data) ? loanRes.data : [];
-        const collections: CollectionRow[] = Array.isArray(collectionRes.data) ? collectionRes.data : [];
-
-        const paidByLoan = new Map<number, number>();
-        collections.forEach((collection) => {
-          const loanId = Number(collection.mf_loan_request_id || 0);
-          if (!loanId) return;
-          paidByLoan.set(loanId, (paidByLoan.get(loanId) || 0) + Number(collection.collected_amount || 0));
-        });
+        // Only loans that were given out. Requested / rejected / hold loans never had money given, so they owe nothing.
+        const loans: LoanRow[] = (Array.isArray(loanRes.data) ? loanRes.data : []).filter((loan: LoanRow) =>
+          GIVEN_OUT_STATUSES.has(String(loan.status || '').toLowerCase())
+        );
 
         const blacklistedCustomers = customers.filter(
           (customer) => String(customer.status || '').toLowerCase() === 'blacklisted'
@@ -250,17 +237,22 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
           let arrearsAmount = 0;
           let officer = 'Unassigned';
 
+          let pendingAmount = 0;
           linkedLoans.forEach((loan) => {
-            const loanId = Number(loan.id || 0);
-            totalRefundable += Number(loan.refundable_amount || 0);
-            totalCollected += paidByLoan.get(loanId) || 0;
-            arrearsAmount += Math.max(Number(loan.arrears_balance || 0), 0);
+            const refundable = Number(loan.refundable_amount || 0);
+            const collected = Number(loan.total_paid_amount || 0);
+            totalRefundable += refundable;
+            totalCollected += collected;
+            // Customer owes = refundable - collected, active (approved) loans only; paid off owes 0.
+            if (String(loan.status || '').toLowerCase() === 'approved') {
+              pendingAmount += Math.max(refundable - collected, 0);
+              arrearsAmount += Math.max(Number(loan.arrears_balance || 0), 0);
+            }
             if (officer === 'Unassigned' && String(loan.field_officer || '').trim() !== '') {
               officer = String(loan.field_officer);
             }
           });
 
-          const pendingAmount = Math.max(totalRefundable - totalCollected, 0);
           const riskScore = pendingAmount + arrearsAmount;
 
           const riskLevel: 'high' | 'medium' | 'low' =
@@ -465,7 +457,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
 
   const formatMoney = (value: number) => Number(value || 0).toFixed(2);
 
-  const getReportFileDate = () => new Date().toISOString().slice(0, 10);
+  const getReportFileDate = () => localDateString();
 
   const handleDownloadCsv = () => {
     const headers = [
@@ -579,6 +571,7 @@ export default function MicrofinanceBlacklistedCustomersReportPage() {
       theme: 'striped',
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`blacklisted-customer-report-${getReportFileDate()}.pdf`);
   };
 

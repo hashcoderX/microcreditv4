@@ -2,6 +2,8 @@
 
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
@@ -21,6 +23,7 @@ type LoanRow = {
   refundable_amount?: number | string | null;
   loan_balance?: number | string | null;
   arrears_balance?: number | string | null;
+  total_paid_amount?: number | string | null;
   due_date?: string | null;
   next_payment_date?: string | null;
   loan_request_date?: string | null;
@@ -28,11 +31,6 @@ type LoanRow = {
   center?: { id?: number | string; name?: string | null; code?: string | null } | null;
   group?: { id?: number | string; name?: string | null; code?: string | null } | null;
   route?: { id?: number | string; name?: string | null; code?: string | null } | null;
-};
-
-type CollectionRow = {
-  mf_loan_request_id: number | string;
-  collected_amount?: number | string | null;
 };
 
 type DisbursementRow = {
@@ -194,7 +192,9 @@ export default function MicrofinanceLoanDisbursementReportPage() {
     const loadReport = async () => {
       setLoading(true);
       try {
-        const [loanRes, collectionRes, customerRes] = await Promise.all([
+        // Paid per loan comes with the loan list (total_paid_amount = all payments of the loan),
+        // so it is the same for every user (the payments list shows field officers only their own entries).
+        const [loanRes, customerRes] = await Promise.all([
           axios.get(`${API_BASE}/microfinance/loan-requests`, {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -202,12 +202,6 @@ export default function MicrofinanceLoanDisbursementReportPage() {
             },
             params: {
               dashboard_summary: 1,
-            },
-          }),
-          axios.get(`${API_BASE}/microfinance/collections`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: 'application/json',
             },
           }),
           axios.get(`${API_BASE}/customers`, {
@@ -220,19 +214,11 @@ export default function MicrofinanceLoanDisbursementReportPage() {
         ]);
 
         const loans: LoanRow[] = Array.isArray(loanRes.data) ? loanRes.data : [];
-        const collections: CollectionRow[] = Array.isArray(collectionRes.data) ? collectionRes.data : [];
         const customers = Array.isArray(customerRes.data?.data)
           ? customerRes.data.data
           : Array.isArray(customerRes.data)
             ? customerRes.data
             : [];
-
-        const paidByLoan = new Map<number, number>();
-        collections.forEach((collection) => {
-          const loanId = Number(collection.mf_loan_request_id || 0);
-          if (!loanId) return;
-          paidByLoan.set(loanId, (paidByLoan.get(loanId) || 0) + toNumber(collection.collected_amount));
-        });
 
         const mapped = loans
           .filter((loan) => DISBURSED_STATUSES.has(normalizeStatus(loan.status)))
@@ -241,10 +227,10 @@ export default function MicrofinanceLoanDisbursementReportPage() {
             const loanAmount = toNumber(loan.loan_amount);
             const netDisbursedAmount = toNumber(loan.net_disbursed_amount) || loanAmount;
             const refundableAmount = toNumber(loan.refundable_amount);
-            const collectedAmount = paidByLoan.get(loanId) || 0;
-            const backendOutstandingAmount = toNumber(loan.loan_balance);
-            const derivedOutstandingAmount = Math.max(refundableAmount - collectedAmount, 0);
-            const outstandingAmount = Math.max(backendOutstandingAmount, derivedOutstandingAmount, 0);
+            const collectedAmount = toNumber(loan.total_paid_amount);
+            // Customer owes = refundable - collected, active (approved) loans only. Paid off (released/completed) owes 0.
+            const outstandingAmount =
+              normalizeStatus(loan.status) === 'approved' ? Math.max(refundableAmount - collectedAmount, 0) : 0;
             const arrearsAmount = Math.max(toNumber(loan.arrears_balance), 0);
 
             return {
@@ -475,7 +461,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
     }).format(parsed);
   };
 
-  const getReportFileDate = () => new Date().toISOString().slice(0, 10);
+  const getReportFileDate = () => localDateString();
 
   const handleDownloadCsv = () => {
     const headers = [
@@ -628,6 +614,7 @@ export default function MicrofinanceLoanDisbursementReportPage() {
       tableWidth: 'auto',
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`loan-disbursement-report-${getReportFileDate()}.pdf`);
   };
 

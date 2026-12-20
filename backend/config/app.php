@@ -71,6 +71,9 @@ return [
     // collection dates and the nightly arrears job. Stored timestamps stay in UTC.
     'business_timezone' => env('BUSINESS_TIMEZONE', 'Asia/Colombo'),
 
+    // Printed at the end of every bill and report (frontend copy: frontend/lib/softwareCredit.ts).
+    'software_credit' => 'Software by Softcodelk (Pvt) Ltd - 0702932000',
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

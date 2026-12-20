@@ -6,6 +6,7 @@ import axios from 'axios';
 import Badge from '../_components/Badge';
 import ClientMountGate from '@/app/components/ClientMountGate';
 import { getApiBaseUrl } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import {
   ArrowLeft,
@@ -393,6 +394,7 @@ export default function MortgageReportsPage() {
       styles: { fontSize: 9 },
       headStyles: { fillColor: [13, 148, 136] },
     });
+    addSoftwareCreditFooter(doc);
     doc.save(fileName);
   };
 

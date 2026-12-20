@@ -20,6 +20,7 @@ import {
   type CompanyOption,
 } from '@/app/components/accounting/AccountingReportShell';
 import { accountingInputClass, accountingLabelClass } from '@/app/components/accounting/companyAccountingUtils';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
 
 type DisbursementRow = {
   date: string;
@@ -278,6 +279,7 @@ export default function LoanDisbursementReportPage() {
       columnStyles: { 7: { halign: 'right' } },
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`loan-disbursement-${selectedCompanyId}-${todayIso()}.pdf`);
   };
 

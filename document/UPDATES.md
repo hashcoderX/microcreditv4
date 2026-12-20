@@ -11,6 +11,143 @@ Each update says:
 
 ---
 
+## 2026-12-21 – "Software by Softcodelk (Pvt) Ltd - 0702932000" on every bill and report
+
+**Problem**
+- Bills and reports did not show who made the software.
+
+**What we changed**
+- Every bill now ends with "Software by Softcodelk (Pvt) Ltd - 0702932000":
+  - The shared receipt pop-up: microfinance collections, payment bill copy, finance collections and office collections.
+  - The microfinance batch bill print.
+  - The mortgage collection bill.
+  - The finance bill HTML download.
+- Every report PDF has the line at the bottom of **every page**. That is 21 report screens, including microfinance reports, PAR, branch reports, interest income, mortgage reports and the customer list.
+- Server PDFs: the loan repayment report and the mortgage payment history PDF.
+- The text is kept in one place on each side: `frontend/lib/softwareCredit.ts` and `config('app.software_credit')` in `backend/config/app.php`.
+- Not changed: the finance agreement and the HR appointment letter. They are legal documents, not bills or reports.
+
+**Files**
+- `frontend/lib/softwareCredit.ts` (new)
+- `frontend/app/components/collections/CollectionReceiptBill.tsx`
+- `frontend/app/dashboard/microfinance/collections/page.tsx`, `mortgages/collections/page.tsx`, `finance/collections/page.tsx`
+- 21 report pages that download a PDF (each calls `addSoftwareCreditFooter(doc)` before saving)
+- `backend/config/app.php`, `backend/resources/views/reports/loan-repayment.blade.php`, `backend/app/Http/Controllers/Api/MortgageController.php`
+
+**You need to do**
+- On the live server, run `php artisan config:clear` after deploying.
+
+---
+
+## 2026-12-21 – Print a bill copy from the Payments page
+
+**Problem**
+- There was no way to print a bill again after the payment was saved (for example when the customer lost it).
+
+**What we changed**
+- Payments page: new "Bill" button in the Action column. It is in the main list and in the loan payment history pop-up, and every user can see it. Delete stays for managers only.
+- It opens the normal receipt pop-up (Thermal 80mm / Dot matrix / A4) and prints it. The bill is clearly marked "*** COPY - DUPLICATE BILL ***", with the date and time the copy was printed.
+- New server endpoint `GET /api/microfinance/collections/{id}/receipt`:
+  - Same bill number as the original.
+  - Amount, capital, interest and penalty come from the saved payment.
+  - "Total paid to date" and "Outstanding" are as they were right after that payment.
+  - Arrears before and after, and the next due date at that time, are not saved anywhere. The copy leaves those lines out, so it never prints wrong values.
+  - Deleted payments cannot be printed. Other branches' payments are refused.
+- Every copy is written to the activity log ("receipt_reprinted"), so duplicate bills can be checked later.
+- Tested on the real-data copy (loan RL-TDM-DL-001-L0066): the last bill copy shows 52,000.00 paid and 13,000.00 outstanding, which matches the loan.
+
+**Files**
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+- `backend/routes/api.php`
+- `frontend/app/components/collections/CollectionReceiptBill.tsx`
+- `frontend/app/dashboard/microfinance/payments/page.tsx`
+
+---
+
+## 2026-12-21 – Microfinance reports checked and corrected
+
+**Problem**
+I checked all 13 microfinance reports against the real-data copy. These were wrong:
+- Loan Disbursement used "the larger of loan_balance and refundable − paid" for outstanding. Paid-off loans also showed an amount owed. Outstanding was 215,465.87 too high (13,469,765.27 instead of 13,254,299.40).
+- Charges counted charges on loans that were never given out (4 requested, 1 on hold): 15,884.00 too much.
+- Customer Payment History showed an amount owed on paid-off loans (the written-off L0026 showed 2,000 and L0056 showed 10,000).
+- Blacklisted Customers counted requested, rejected and paid-off loans as money owed. No customer is blacklisted today, so no numbers are wrong yet.
+- Field officers saw only the payments they entered themselves. So one loan's payment history was incomplete, and paid totals in Loan Disbursement and Blacklisted were too low.
+- "Today only" payments used the UTC date. Between 00:00 and 05:30 it showed yesterday. The Collection report's "Today collected" had the same problem.
+- The Collection report showed "MF-<id>" instead of the real loan code.
+- Every report named its download files with the UTC date.
+
+**What we changed**
+- Loan Disbursement:
+  - Outstanding = refundable − paid, active loans only. Paid off = 0.
+  - Paid comes from the loan's own total.
+- Charges: shows "Given out loans" (active + paid off) by default. "All" and each status can still be picked.
+- Customer Payment History: paid-off loans owe 0.
+- Blacklisted Customers: only loans that were given out. Amount owed and arrears come from active loans only.
+- Payments list (server):
+  - "Today only" uses the Sri Lanka date.
+  - A single loan's history shows every payment of that loan to field officers too.
+  - The normal list still shows field officers only their own entries.
+- Collection report: real loan code. "Today collected" uses the local date.
+- New shared `localDateString()` for the local date. It is used by all reports for file names and month defaults.
+- Checked and correct (no change needed): Active Members, Not Paid Customers, Outstanding Customers, Center Collection, Field Officer Collection, Today Collection, Year-End Summary.
+
+**Files**
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+- `frontend/lib/localDate.ts` (new)
+- `frontend/app/dashboard/microfinance/reports/*/page.tsx` (loan-disbursement, charges, customer-payment-history, blacklisted-customers, collection, and the date fix in the others)
+
+**You need to do**
+- Owner: one officer is saved under two names: "Rusiru Hashan Chandrasiri" (18 loans) and "K.A. Rusiru Hashan Chandrasiri" (2 loans). His totals are split in every officer report. Confirm it is the same person, then the names can be joined (with a backup).
+- Owner: Field Officer Collection groups payments by the officer assigned to the loan, not by who took the money. About 430 payments (2.4 million) were entered by other staff, for example Thaaridu Dushmantha. Decide which one the report should show.
+
+---
+
+## 2026-12-21 – New PAR report, Arrears report numbers corrected
+
+**Problem**
+- The "Portfolio at Risk (PAR) Report" link only opened the Arrears report. There was no real PAR.
+- The Arrears report counted paid-off (released) loans. The two loans the owner wrote off (L0026, L0056) showed as "Overdue".
+- "Outstanding" used the larger of loan_balance and refundable − paid. It was 187,565.87 too high on the real-data copy.
+- "Overdue days" counted from the current due date, which moves forward every installment. 78 of 105 loans in arrears showed 0 days.
+- Field officers saw only their own payments, so "Paid" was too low for them.
+- "Loan Code" column showed the customer number. File names used the UTC date.
+
+**What we changed**
+- New server report `GET /api/microfinance/collections/par-report`:
+  - Active (approved) loans only.
+  - Paid = all payments for the loan, so every user sees the same figure.
+  - Still owed = refundable − paid.
+  - Days late = days since the oldest unpaid installment. The arrears are counted back over the schedule dates (holidays skipped), newest first.
+  - When the loan end date does not fit the arrears, the days are estimated and marked "(est.)".
+- New PAR page:
+  - PAR 1+, PAR 30+ and PAR 90+ %, where PAR % = capital still owed on late loans ÷ all capital still owed.
+  - Buckets: Current, 1–30, 31–90 and over 90 days.
+  - Filters for officer, loan type and loan product. Loan list with CSV and PDF.
+- Arrears report now uses the same server numbers:
+  - No paid-off loans.
+  - Correct "Still owed".
+  - "Days Late" from the oldest unpaid installment.
+  - Paid-ahead loans are not shown as overdue.
+  - Real loan code shown, local date in file names.
+- Checked on the real-data copy:
+  - 157 active loans and 105 in arrears.
+  - Still owed on loans in arrears is 10,860,571.40, and arrears are 4,242,111.71. Both match a direct database count.
+  - PAR 1+ 84.54%, PAR 30+ 62.68%, PAR 90+ 55.97%.
+
+**Files**
+- `backend/app/Services/Microfinance/ParReport.php` (new)
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+- `backend/routes/api.php`
+- `frontend/app/dashboard/microfinance/reports/par/page.tsx`
+- `frontend/app/dashboard/microfinance/reports/arrears/page.tsx`
+
+**You need to do**
+- PAR is only as correct as the stored arrears. Run the Arrears checker (Company settings) and fix the wrong arrears first.
+- Owner: confirm the PAR rule (capital still owed) and the day buckets (1–30, 31–90, over 90).
+
+---
+
 ## 2026-12-19 – Arrears checker (Company settings, Super Admin only)
 
 **Problem**

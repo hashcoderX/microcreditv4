@@ -2,6 +2,8 @@
 
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
@@ -325,7 +327,7 @@ export default function NotPaidCustomersReportPage() {
     return '-';
   };
 
-  const getReportFileDate = () => new Date().toISOString().slice(0, 10);
+  const getReportFileDate = () => localDateString();
 
   const handleDownloadCsv = () => {
     const headers = [
@@ -450,6 +452,7 @@ export default function NotPaidCustomersReportPage() {
       theme: 'striped',
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`not-paid-customers-report-${getReportFileDate()}.pdf`);
   };
 

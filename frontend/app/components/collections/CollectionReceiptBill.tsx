@@ -2,6 +2,7 @@
 
 import { Printer, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { SOFTWARE_CREDIT } from "@/lib/softwareCredit";
 
 export type CollectionReceipt = {
   bill_no: string;
@@ -19,8 +20,9 @@ export type CollectionReceipt = {
   principal_paid: number;
   interest_paid: number;
   penalty_paid: number;
-  arrears_before: number;
-  arrears_after: number;
+  /** null = not known (bill copy: arrears at that time are not saved), the line is left out. */
+  arrears_before: number | null;
+  arrears_after: number | null;
   outstanding: number;
   total_paid_cumulative: number;
   installment_amount: number;
@@ -28,6 +30,8 @@ export type CollectionReceipt = {
   note: string | null;
   collection_id: number | null;
   printed_at?: string;
+  /** Re-printed copy of an earlier bill (shown as "COPY" on the bill). */
+  is_copy?: boolean;
 };
 
 export type ReceiptPrintFormat = "thermal-80" | "dot-matrix" | "a4";
@@ -185,7 +189,9 @@ export default function CollectionReceiptBill({
       <div className="w-full max-w-lg max-h-[96vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 shrink-0">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Collection receipt</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+              {receipt.is_copy ? "Collection receipt - copy" : "Collection receipt"}
+            </p>
             <p className="text-sm font-extrabold text-slate-900">{receipt.bill_no}</p>
           </div>
           <button
@@ -236,6 +242,9 @@ export default function CollectionReceiptBill({
               {companyContactNo ? <p className="text-[10px] mt-0.5">Contact: {companyContactNo}</p> : null}
               <p className="text-[10px] font-bold uppercase mt-1">OFFICIAL COLLECTION RECEIPT</p>
               <p className="text-[10px] mt-0.5">{receipt.product_label}</p>
+              {receipt.is_copy ? (
+                <p className="paid-box text-[11px] font-bold uppercase mt-1 border border-slate-800 py-0.5">*** COPY - DUPLICATE BILL ***</p>
+              ) : null}
             </div>
 
             <hr className="divider border-t border-dashed border-slate-800 my-2" />
@@ -250,19 +259,23 @@ export default function CollectionReceiptBill({
             <hr className="divider border-t border-dashed border-slate-800 my-2" />
 
             <div className="paid-box border border-slate-800 py-2 px-2 my-2 text-center">
-              <p className="text-[10px] uppercase">Amount paid today</p>
+              <p className="text-[10px] uppercase">{receipt.is_copy ? "Amount paid" : "Amount paid today"}</p>
               <p className="amt text-sm font-bold mt-0.5">LKR {formatAmount(receipt.paid_amount)}</p>
             </div>
 
             {line("Principal paid", formatAmount(receipt.principal_paid))}
             {line("Interest paid", formatAmount(receipt.interest_paid))}
             {line("Penalty paid", formatAmount(receipt.penalty_paid))}
-            {line("Arrears (before)", formatAmount(receipt.arrears_before))}
-            {line("Arrears (after)", formatAmount(receipt.arrears_after))}
+            {receipt.arrears_before !== null && receipt.arrears_before !== undefined
+              ? line("Arrears (before)", formatAmount(receipt.arrears_before))
+              : null}
+            {receipt.arrears_after !== null && receipt.arrears_after !== undefined
+              ? line("Arrears (after)", formatAmount(receipt.arrears_after))
+              : null}
             {line("Total paid to date", formatAmount(receipt.total_paid_cumulative), true)}
             {line("Outstanding balance", formatAmount(receipt.outstanding), true)}
             {line("Installment", formatAmount(receipt.installment_amount))}
-            {line("Next due date", formatDate(receipt.next_due_date))}
+            {receipt.is_copy && !receipt.next_due_date ? null : line("Next due date", formatDate(receipt.next_due_date))}
 
             <hr className="divider border-t border-dashed border-slate-800 my-2" />
 
@@ -271,10 +284,12 @@ export default function CollectionReceiptBill({
             {receipt.note ? line("Note", receipt.note) : null}
 
             <p className="text-center text-[9px] mt-3 text-slate-600">
-              Thank you — keep this receipt
+              {receipt.is_copy ? "Copy of the original bill" : "Thank you — keep this receipt"}
               <br />
+              {receipt.is_copy ? "Copy printed: " : ""}
               {receipt.printed_at ? new Date(receipt.printed_at).toLocaleString() : new Date().toLocaleString()}
             </p>
+            <p className="center text-center text-[9px] mt-2 text-slate-600">{SOFTWARE_CREDIT}</p>
           </div>
         </div>
 

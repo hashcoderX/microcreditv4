@@ -2,6 +2,8 @@
 
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -164,7 +166,7 @@ export default function YearEndSummaryReportPage() {
       .join(' ');
   }, [monthSummary, chartScale]);
   const formatMoney = (value: number) => Number(value || 0).toFixed(2);
-  const getReportFileDate = () => new Date().toISOString().slice(0, 10);
+  const getReportFileDate = () => localDateString();
 
   const handleDownloadCsv = () => {
     const headers = ['Year', 'Month', 'Total Collection', 'Capital Collection', 'Profit'];
@@ -256,6 +258,7 @@ export default function YearEndSummaryReportPage() {
       theme: 'striped',
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`year-end-summary-${selectedYear}-${getReportFileDate()}.pdf`);
   };
 

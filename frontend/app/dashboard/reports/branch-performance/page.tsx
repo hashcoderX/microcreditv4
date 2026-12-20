@@ -2,6 +2,7 @@
 
 import axios from "axios";
 import { getApiBaseUrl } from "@/lib/api";
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import jsPDF from "jspdf";
@@ -503,6 +504,7 @@ function BranchPerformanceReportContent() {
       },
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`branch-performance-report-${getReportFileDate()}.pdf`);
   };
 

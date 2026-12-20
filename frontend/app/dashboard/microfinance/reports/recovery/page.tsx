@@ -2,6 +2,8 @@
 
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import jsPDF from 'jspdf';
@@ -319,7 +321,7 @@ export default function RecoveryReportPage() {
     }).format(parsed);
   };
 
-  const getReportFileDate = () => new Date().toISOString().slice(0, 10);
+  const getReportFileDate = () => localDateString();
 
   const handleDownloadCsv = () => {
     const headers = [
@@ -430,6 +432,7 @@ export default function RecoveryReportPage() {
       theme: 'striped',
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`recovery-report-${getReportFileDate()}.pdf`);
   };
 

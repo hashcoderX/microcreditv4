@@ -2,6 +2,8 @@
 
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -351,10 +353,14 @@ export default function CustomerPaymentHistoryReportPage() {
               issueAmount: Number(loan.net_disbursed_amount || loan.loan_amount || 0),
               refundableAmount: Number(loan.refundable_amount || 0),
               totalPaidAmount: Number(loan.total_paid_amount || loan.collections_sum_collected_amount || 0),
-              outstandingAmount: Math.max(
-                Number(loan.refundable_amount || 0) - Number(loan.total_paid_amount || loan.collections_sum_collected_amount || 0),
-                0
-              ),
+              // Paid off (released) owes 0, even when the owner wrote off a small short amount.
+              outstandingAmount:
+                String(loan.status || '').toLowerCase() === 'approved'
+                  ? Math.max(
+                      Number(loan.refundable_amount || 0) - Number(loan.total_paid_amount || loan.collections_sum_collected_amount || 0),
+                      0
+                    )
+                  : 0,
               lastPayDate: String(loan.last_pay_date || ''),
               issueDate: String(loan.loan_request_date || loan.created_at || ''),
             };
@@ -647,7 +653,7 @@ export default function CustomerPaymentHistoryReportPage() {
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      const fileDate = new Date().toISOString().slice(0, 10);
+      const fileDate = localDateString();
       link.href = url;
       link.download = `payment-history-${selectedLoan.loanCode || selectedLoan.id}-${fileDate}.csv`;
       document.body.appendChild(link);
@@ -730,7 +736,8 @@ export default function CustomerPaymentHistoryReportPage() {
       doc.text(`Penalty: ${formatMoney(historySummary.penalty)}`, 520, tableEndY + 18);
       doc.text(`Extra: ${formatMoney(historySummary.extraCharges)}`, 620, tableEndY + 18);
 
-      const fileDate = new Date().toISOString().slice(0, 10);
+      const fileDate = localDateString();
+      addSoftwareCreditFooter(doc);
       doc.save(`payment-history-${selectedLoan.loanCode || selectedLoan.id}-${fileDate}.pdf`);
     } finally {
       setExportingPdf(false);

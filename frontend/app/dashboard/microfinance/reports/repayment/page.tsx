@@ -2,6 +2,8 @@
 
 import axios from 'axios';
 import { getApiBaseUrl, getBackendOrigin } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import jsPDF from 'jspdf';
@@ -71,7 +73,7 @@ export default function RepaymentReportPage() {
   const [officerFilter, setOfficerFilter] = useState('all');
   const [repaymentFilter, setRepaymentFilter] = useState<'all' | 'excellent' | 'good' | 'watch' | 'critical'>('all');
   const [centerFilter, setCenterFilter] = useState('all');
-  const [reportMonth, setReportMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [reportMonth, setReportMonth] = useState(() => localDateString().slice(0, 7));
   const [loadingWidgets, setLoadingWidgets] = useState(true);
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<Set<string>>(new Set());
   const [widgetNotice, setWidgetNotice] = useState<{ open: boolean; title: string; message: string }>({
@@ -519,7 +521,7 @@ export default function RepaymentReportPage() {
     (column) => !hiddenWidgetKeys.has(`${widgetPrefix}table_col_${column.key}`)
   );
 
-  const getReportFileDate = () => new Date().toISOString().slice(0, 10);
+  const getReportFileDate = () => localDateString();
 
   const handleDownloadCsv = () => {
     const headers = [
@@ -634,6 +636,7 @@ export default function RepaymentReportPage() {
       theme: 'striped',
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`repayment-report-${getReportFileDate()}.pdf`);
   };
 
@@ -808,6 +811,7 @@ export default function RepaymentReportPage() {
       theme: 'grid',
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`center-repayment-report-${getReportFileDate()}.pdf`);
   };
 

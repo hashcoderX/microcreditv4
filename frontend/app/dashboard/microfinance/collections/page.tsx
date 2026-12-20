@@ -5,6 +5,7 @@ import PageSkeleton from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl, getBackendOrigin, resolveStorageAssetUrl } from '@/lib/api';
+import { SOFTWARE_CREDIT } from '@/lib/softwareCredit';
 import CollectionReceiptBill, {
   type CollectionReceipt,
 } from '@/app/components/collections/CollectionReceiptBill';
@@ -2373,6 +2374,7 @@ export default function CollectionManagementPage() {
               <p class="thanks">Thank you — keep this receipt<br/>${
                 receipt.printed_at ? new Date(receipt.printed_at).toLocaleString() : new Date().toLocaleString()
               }</p>
+              <p class="thanks">${SOFTWARE_CREDIT}</p>
             </section>
           `;
         })

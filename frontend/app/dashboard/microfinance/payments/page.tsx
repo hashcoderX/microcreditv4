@@ -3,7 +3,8 @@
 import ModuleTopBar from '@/app/components/ModuleTopBar';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
-import { getApiBaseUrl } from '@/lib/api';
+import { getApiBaseUrl, getBackendOrigin, resolveStorageAssetUrl } from '@/lib/api';
+import CollectionReceiptBill, { type CollectionReceipt } from '@/app/components/collections/CollectionReceiptBill';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -244,6 +245,10 @@ export default function MicrofinancePaymentsPage() {
   const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [deletingInvoiceId, setDeletingInvoiceId] = useState<number | null>(null);
+  // Bill copy (re-print) of a saved payment.
+  const [billReceipt, setBillReceipt] = useState<CollectionReceipt | null>(null);
+  const [billLoadingId, setBillLoadingId] = useState<number | null>(null);
+  const [billCompany, setBillCompany] = useState<{ name: string; address: string; contactNo: string; logoUrl: string } | null>(null);
   const [reloadCounter, setReloadCounter] = useState(0);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [pendingDeleteInvoiceId, setPendingDeleteInvoiceId] = useState<number | null>(null);
@@ -292,6 +297,60 @@ export default function MicrofinancePaymentsPage() {
     }),
     [token]
   );
+
+  /** Company name / address / logo for the bill header (loaded once, on the first bill). */
+  const loadBillCompany = async () => {
+    if (billCompany) return billCompany;
+    const fallback = { name: 'BMS Collection Center', address: '', contactNo: '', logoUrl: '/media/company/logo' };
+    try {
+      const response = await axios.get(`${API_BASE}/companies`, { headers });
+      const list: Array<Record<string, unknown>> = Array.isArray(response.data)
+        ? response.data
+        : Array.isArray(response.data?.data)
+          ? response.data.data
+          : [];
+      const branchId = Number(authUser?.branch_id || 0);
+      const company = list.find((item) => Number(item.id) === branchId) || list[0];
+      if (!company) return fallback;
+      const logoSource = String(company.logo_url || company.logo_path || '').trim();
+      const logo = logoSource ? resolveStorageAssetUrl(logoSource) : '/media/company/logo';
+      const info = {
+        name: String(company.name || fallback.name),
+        address: String(company.address || ''),
+        contactNo: String(company.phone || ''),
+        logoUrl: logoSource && logo.startsWith('/') ? `${getBackendOrigin()}${logo}` : logo,
+      };
+      setBillCompany(info);
+      return info;
+    } catch {
+      return fallback;
+    }
+  };
+
+  const openBillCopy = async (collectionId: number) => {
+    if (!token || !collectionId || billLoadingId) return;
+    setBillLoadingId(collectionId);
+    try {
+      const [response] = await Promise.all([
+        axios.get(`${API_BASE}/microfinance/collections/${collectionId}/receipt`, { headers }),
+        loadBillCompany(),
+      ]);
+      const receipt = response.data?.receipt as CollectionReceipt | undefined;
+      if (!receipt) {
+        openAlert('Bill not available', 'Could not build the bill for this payment.');
+        return;
+      }
+      setBillReceipt(receipt);
+    } catch (error) {
+      const message =
+        axios.isAxiosError(error) && typeof error.response?.data?.message === 'string'
+          ? error.response.data.message
+          : 'Could not load the bill. Please try again.';
+      openAlert('Bill not available', message);
+    } finally {
+      setBillLoadingId(null);
+    }
+  };
 
   const fetchNotificationPreview = async (authToken: string) => {
     try {
@@ -1255,7 +1314,7 @@ export default function MicrofinancePaymentsPage() {
                       <th className="px-3 py-2 font-semibold">Note</th>
                       <th className="px-3 py-2 font-semibold">Record</th>
                       <th className="px-3 py-2 font-semibold">Deleted By</th>
-                      {canDeletePayments && <th className="px-3 py-2 font-semibold">Action</th>}
+                      <th className="px-3 py-2 font-semibold">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1285,22 +1344,33 @@ export default function MicrofinancePaymentsPage() {
                             ? `${row.deleted_by_name || '-'}${row.deletion_reason ? ` (${row.deletion_reason})` : ''}`
                             : '-'}
                         </td>
-                        {canDeletePayments && (
-                          <td className="px-3 py-2">
-                            {row.is_deleted ? (
-                              <span className="text-xs text-slate-400">-</span>
-                            ) : (
+                        <td className="px-3 py-2">
+                          {row.is_deleted ? (
+                            <span className="text-xs text-slate-400">-</span>
+                          ) : (
+                            <div className="flex items-center gap-1.5 whitespace-nowrap">
                               <button
                                 type="button"
-                                onClick={() => openDeleteConfirm(row.id)}
-                                disabled={deletingInvoiceId === row.id}
-                                className="rounded-lg bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-60"
+                                onClick={() => void openBillCopy(row.id)}
+                                disabled={billLoadingId !== null}
+                                title="Preview and print a copy of this bill"
+                                className="rounded-lg bg-indigo-100 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
                               >
-                                {deletingInvoiceId === row.id ? 'Deleting...' : 'Delete'}
+                                {billLoadingId === row.id ? 'Loading...' : 'Bill'}
                               </button>
-                            )}
-                          </td>
-                        )}
+                              {canDeletePayments && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDeleteConfirm(row.id)}
+                                  disabled={deletingInvoiceId === row.id}
+                                  className="rounded-lg bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {deletingInvoiceId === row.id ? 'Deleting...' : 'Delete'}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -1439,7 +1509,7 @@ export default function MicrofinancePaymentsPage() {
                         <th className="px-3 py-2 font-semibold">Note</th>
                         <th className="px-3 py-2 font-semibold">Record</th>
                         <th className="px-3 py-2 font-semibold">Deleted By</th>
-                        {canDeletePayments && <th className="px-3 py-2 font-semibold">Action</th>}
+                        <th className="px-3 py-2 font-semibold">Action</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1478,22 +1548,33 @@ export default function MicrofinancePaymentsPage() {
                               ? `${row.deleted_by_name || '-'}${row.deletion_reason ? ` (${row.deletion_reason})` : ''}`
                               : '-'}
                           </td>
-                          {canDeletePayments && (
-                            <td className="px-3 py-2">
-                              {row.kind === 'payment' && !row.is_deleted ? (
+                          <td className="px-3 py-2">
+                            {row.kind === 'payment' && !row.is_deleted ? (
+                              <div className="flex items-center gap-1.5 whitespace-nowrap">
                                 <button
                                   type="button"
-                                  onClick={() => openDeleteConfirm(Number(row.id))}
-                                  disabled={deletingInvoiceId === Number(row.id)}
-                                  className="rounded-lg bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-60"
+                                  onClick={() => void openBillCopy(Number(row.id))}
+                                  disabled={billLoadingId !== null}
+                                  title="Preview and print a copy of this bill"
+                                  className="rounded-lg bg-indigo-100 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
-                                  {deletingInvoiceId === Number(row.id) ? 'Deleting...' : 'Delete'}
+                                  {billLoadingId === Number(row.id) ? 'Loading...' : 'Bill'}
                                 </button>
-                              ) : (
-                                <span className="text-xs text-slate-400">-</span>
-                              )}
-                            </td>
-                          )}
+                                {canDeletePayments && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openDeleteConfirm(Number(row.id))}
+                                    disabled={deletingInvoiceId === Number(row.id)}
+                                    className="rounded-lg bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    {deletingInvoiceId === Number(row.id) ? 'Deleting...' : 'Delete'}
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400">-</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1504,6 +1585,16 @@ export default function MicrofinancePaymentsPage() {
           </div>
         </div>
       )}
+
+      <CollectionReceiptBill
+        open={billReceipt !== null}
+        receipt={billReceipt}
+        companyName={billCompany?.name}
+        companyAddress={billCompany?.address}
+        companyContactNo={billCompany?.contactNo}
+        companyLogoUrl={billCompany?.logoUrl}
+        onClose={() => setBillReceipt(null)}
+      />
 
       {canDeletePayments && deleteConfirmOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">

@@ -3,6 +3,8 @@
 import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { getApiBaseUrl, getBackendOrigin } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -10,6 +12,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
 type LoanRow = {
+  loan_code?: string | null;
   customer_no?: string | null;
   customer_name?: string | null;
   field_officer?: string | null;
@@ -235,7 +238,7 @@ export default function MicrofinanceCollectionReportPage() {
             return {
               id: Number(collection.id),
               date: String(collection.collection_date || collection.created_at || ''),
-              loanCode: String(`MF-${loanId || 0}`),
+              loanCode: String(loan?.loan_code || '').trim() || `LR-${loanId || 0}`,
               customerNo: String(loan?.customer_no || '-'),
               customerName: String(loan?.customer_name || '-'),
               fieldOfficer: String(loan?.field_officer || 'Unassigned'),
@@ -335,7 +338,7 @@ export default function MicrofinanceCollectionReportPage() {
     let totalCorrection = 0;
     let totalBreakdownGap = 0;
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateString();
     let todayCollected = 0;
 
     const officers = new Set<string>();
@@ -485,7 +488,7 @@ export default function MicrofinanceCollectionReportPage() {
 
   const formatMoney = (value: number) => Number(value || 0).toFixed(2);
 
-  const getReportFileDate = () => new Date().toISOString().slice(0, 10);
+  const getReportFileDate = () => localDateString();
 
   const handleDownloadCsv = () => {
     const headers = [
@@ -624,6 +627,7 @@ export default function MicrofinanceCollectionReportPage() {
       theme: 'striped',
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`collection-report-${getReportFileDate()}.pdf`);
   };
 

@@ -8,6 +8,7 @@ import axios from 'axios';
 import Badge from '../_components/Badge';
 import ClientMountGate from '@/app/components/ClientMountGate';
 import { getApiBaseUrl } from '@/lib/api';
+import { SOFTWARE_CREDIT } from '@/lib/softwareCredit';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import {
   AlertTriangle,
@@ -1011,6 +1012,7 @@ export default function MortgageCollectionsPage() {
             <tr><td>Payment Method</td><td>${billData.paymentMethod}</td></tr>
             <tr><td>Remarks</td><td>${billData.remarks || '—'}</td></tr>
           </table>
+          <p style="text-align:center; font-size:11px; color:#64748b; margin-top:16px;">${SOFTWARE_CREDIT}</p>
         </body>
       </html>
     `;

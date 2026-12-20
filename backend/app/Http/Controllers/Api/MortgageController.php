@@ -1487,6 +1487,7 @@ class MortgageController extends Controller
             . '<table><thead><tr><th>ID</th><th>Paid Date</th><th>Amount</th><th>Interest</th><th>Principal</th><th>Method</th><th>Remarks</th></tr></thead><tbody>'
             . $rowsHtml
             . '</tbody></table>'
+            . '<p style="text-align:center; font-size:10px; color:#666; margin-top:16px;">' . e((string) config('app.software_credit')) . '</p>'
             . '</body></html>';
 
         $fileName = sprintf('mortgage_%d_payment_history_%s.pdf', (int) $mortgage->id, $customerCode);

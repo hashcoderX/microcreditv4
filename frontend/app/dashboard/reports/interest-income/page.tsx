@@ -20,6 +20,7 @@ import {
   type CompanyOption,
 } from '@/app/components/accounting/AccountingReportShell';
 import { accountingInputClass, accountingLabelClass } from '@/app/components/accounting/companyAccountingUtils';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
 
 type ProductIncomeRow = {
   product: string;
@@ -309,6 +310,7 @@ export default function InterestIncomeReportPage() {
       });
     }
 
+    addSoftwareCreditFooter(doc);
     doc.save(`interest-income-${selectedCompanyId}-${todayIso()}.pdf`);
   };
 

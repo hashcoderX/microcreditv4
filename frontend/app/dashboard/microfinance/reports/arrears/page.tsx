@@ -3,31 +3,33 @@
 import PageSkeleton from '@/app/components/PageSkeleton';
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
+import { localDateString } from '@/lib/localDate';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
-type LoanRow = {
+/** One active loan from /microfinance/collections/par-report (worked out on the server). */
+type ParLoanRow = {
   id: number;
-  status?: string | null;
-  customer_no?: string | null;
-  customer_name?: string | null;
-  field_officer?: string | null;
-  due_date?: string | null;
-  refundable_amount?: number | string | null;
-  loan_balance?: number | string | null;
-  installment_amount?: number | string | null;
-  arrears_balance?: number | string | null;
-};
-
-type CollectionRow = {
-  mf_loan_request_id: number | string;
-  collected_amount?: number | string | null;
+  loan_code: string;
+  customer_no: string;
+  customer_name: string;
+  field_officer: string;
+  due_date: string | null;
+  refundable: number;
+  installment: number;
+  paid: number;
+  still_owed: number;
+  arrears: number;
+  paid_ahead: number;
+  days_late: number;
 };
 
 type ArrearsRow = {
   loanId: number;
+  loanCode: string;
   customerNo: string;
   customerName: string;
   fieldOfficer: string;
@@ -73,65 +75,43 @@ export default function ArrearsReportPage() {
     const loadReport = async () => {
       setLoading(true);
       try {
-        const [loanRes, collectionRes] = await Promise.all([
-          axios.get(`${API_BASE}/microfinance/loan-requests`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: 'application/json',
-            },
-            params: {
-              dashboard_summary: 1,
-              branch_id: branchId,
-            },
-          }),
-          axios.get(`${API_BASE}/microfinance/collections`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: 'application/json',
-            },
-            params: {
-              branch_id: branchId,
-            },
-          }),
-        ]);
-
-        const loans: LoanRow[] = Array.isArray(loanRes.data) ? loanRes.data : [];
-        const collections: CollectionRow[] = Array.isArray(collectionRes.data) ? collectionRes.data : [];
-
-        const paidByLoan = new Map<number, number>();
-        collections.forEach((collection) => {
-          const loanId = Number(collection.mf_loan_request_id || 0);
-          if (!loanId) return;
-          paidByLoan.set(loanId, (paidByLoan.get(loanId) || 0) + Number(collection.collected_amount || 0));
+        // Server report: active (approved) loans only, paid = all payments (same for every user),
+        // still owed = refundable - paid, days late = from the oldest unpaid installment.
+        const res = await axios.get(`${API_BASE}/microfinance/collections/par-report`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+          },
+          params: {
+            branch_id: branchId,
+          },
         });
+
+        const loans: ParLoanRow[] = Array.isArray(res.data?.rows) ? res.data.rows : [];
 
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
         const mapped = loans
-          .filter((loan) => {
-            const loanStatus = String(loan.status || '').toLowerCase();
-            return loanStatus === 'approved' || loanStatus === 'released';
-          })
           .map((loan) => {
             const loanId = Number(loan.id || 0);
             const dueDateText = String(loan.due_date || '').slice(0, 10);
             const dueDate = dueDateText ? new Date(`${dueDateText}T00:00:00`) : null;
             const dueDateValid = !!dueDate && !Number.isNaN(dueDate.getTime());
-
-            const overdueDays = dueDateValid
+            const daysPastDueDate = dueDateValid
               ? Math.max(Math.floor((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)), 0)
               : 0;
 
-            const totalPayable = Number(loan.refundable_amount || 0);
-            const paidAmount = paidByLoan.get(loanId) || 0;
-            const backendOutstandingAmount = Number(loan.loan_balance || 0);
-            const derivedOutstandingAmount = Math.max(totalPayable - paidAmount, 0);
-            const pendingAmount = Math.max(backendOutstandingAmount, derivedOutstandingAmount, 0);
-            const rawArrearsAmount = Math.max(Number(loan.arrears_balance || 0), 0);
-            const installmentAmount = Math.max(Number(loan.installment_amount || 0), 0);
+            const totalPayable = Number(loan.refundable || 0);
+            const paidAmount = Number(loan.paid || 0);
+            const pendingAmount = Number(loan.still_owed || 0);
+            const rawArrearsAmount = Math.max(Number(loan.arrears || 0), 0);
+            const installmentAmount = Math.max(Number(loan.installment || 0), 0);
+            const paidAhead = Number(loan.paid_ahead || 0) > 0;
 
-            const isOverdue = overdueDays > 0 && pendingAmount > 0;
+            // Overdue = due date passed but the installment is not in arrears yet (grace days). Paid-ahead loans are not overdue.
+            const isOverdue = rawArrearsAmount <= 0 && !paidAhead && daysPastDueDate > 0 && pendingAmount > 0;
+            const overdueDays = rawArrearsAmount > 0 ? Number(loan.days_late || 0) : isOverdue ? daysPastDueDate : 0;
             const status = rawArrearsAmount > 0 ? 'Arrears' : isOverdue ? 'Overdue' : 'Current';
             const arrearsAmount = rawArrearsAmount > 0
               ? rawArrearsAmount
@@ -141,6 +121,7 @@ export default function ArrearsReportPage() {
             const riskRate = totalPayable > 0 ? Math.min((arrearsAmount / totalPayable) * 100, 100) : 0;
             return {
               loanId,
+              loanCode: String(loan.loan_code || '-'),
               customerNo: String(loan.customer_no || '-'),
               customerName: String(loan.customer_name || '-'),
               fieldOfficer: String(loan.field_officer || 'Unassigned'),
@@ -353,7 +334,7 @@ export default function ArrearsReportPage() {
     ]);
   }, [filteredRows]);
 
-  const getReportFileDate = () => new Date().toISOString().slice(0, 10);
+  const getReportFileDate = () => localDateString();
 
   const handleDownloadCsv = () => {
     const headers = [
@@ -362,7 +343,7 @@ export default function ArrearsReportPage() {
       'Customer',
       'Field Officer',
       'Due Date',
-      'Overdue Days',
+      'Days Late',
       'Total Payable',
       'Paid Amount',
       'Outstanding Amount',
@@ -381,7 +362,7 @@ export default function ArrearsReportPage() {
 
     const body = filteredRows.map((row) => [
       row.loanId || '-',
-      row.customerNo,
+      row.loanCode,
       row.customerName,
       row.fieldOfficer,
       formatDate(row.dueDate),
@@ -431,7 +412,7 @@ export default function ArrearsReportPage() {
         'Customer',
         'Field Officer',
         'Due Date',
-        'Overdue Days',
+        'Days Late',
         'Total Payable',
         'Paid',
         'Outstanding',
@@ -441,7 +422,7 @@ export default function ArrearsReportPage() {
       ]],
       body: filteredRows.map((row) => [
         row.loanId || '-',
-        row.customerNo,
+        row.loanCode,
         row.customerName,
         row.fieldOfficer,
         formatDate(row.dueDate),
@@ -468,6 +449,7 @@ export default function ArrearsReportPage() {
       theme: 'striped',
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`arrears-report-${getReportFileDate()}.pdf`);
   };
 
@@ -671,7 +653,7 @@ export default function ArrearsReportPage() {
                     <th className="px-3 py-2 font-semibold">Customer</th>
                     <th className="px-3 py-2 font-semibold">Field Officer</th>
                     <th className="px-3 py-2 font-semibold">Due Date</th>
-                    <th className="px-3 py-2 font-semibold">Overdue Days</th>
+                    <th className="px-3 py-2 font-semibold">Days Late</th>
                     <th className="px-3 py-2 font-semibold">Total Payable</th>
                     <th className="px-3 py-2 font-semibold">Paid</th>
                     <th className="px-3 py-2 font-semibold">Outstanding</th>
@@ -685,7 +667,7 @@ export default function ArrearsReportPage() {
                     <tr key={row.loanId} className="border-b border-cyan-100 last:border-b-0 hover:bg-cyan-50/40 transition-colors">
                       <td className="px-3 py-2 font-semibold text-slate-700">{(currentPage - 1) * rowsPerPage + index + 1}</td>
                       <td className="px-3 py-2">{row.loanId || '-'}</td>
-                      <td className="px-3 py-2 font-semibold text-slate-900">{row.customerNo}</td>
+                      <td className="px-3 py-2 font-semibold text-slate-900">{row.loanCode}</td>
                       <td className="px-3 py-2">{row.customerName}</td>
                       <td className="px-3 py-2">{row.fieldOfficer}</td>
                       <td className="px-3 py-2">{formatDate(row.dueDate)}</td>

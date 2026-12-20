@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import CollectionReceiptBill, { type CollectionReceipt } from '@/app/components/collections/CollectionReceiptBill';
 import { getApiBaseUrl, getBackendOrigin, resolveStorageAssetUrl } from '@/lib/api';
+import { SOFTWARE_CREDIT } from '@/lib/softwareCredit';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import { ArrowLeft, CalendarDays, Eye, HandCoins, History, Search, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react';
 
@@ -1465,6 +1466,8 @@ export default function FinanceCollectionsPage() {
   <div class="r"><span>Outstanding</span><span>${escapeHtml(formatAmount(receipt.outstanding))}</span></div>
   <div class="r"><span>Pay type</span><span>${escapeHtml(String(receipt.payment_type || '').replaceAll('_', ' ').toUpperCase())}</span></div>
   ${receipt.payment_reference ? `<div class="r"><span>Reference no</span><span>${escapeHtml(receipt.payment_reference)}</span></div>` : ''}
+  <div class="d"></div>
+  <div class="c" style="font-size:9px;">${escapeHtml(SOFTWARE_CREDIT)}</div>
 </body>
 </html>`;
 

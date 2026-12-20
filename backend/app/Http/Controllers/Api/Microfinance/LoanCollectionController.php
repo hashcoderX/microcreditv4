@@ -9,7 +9,9 @@ use App\Models\LoanPenaltyRule;
 use App\Models\MicrofinanceLoanCollection;
 use App\Models\MicrofinanceLoanRequest;
 use App\Models\User;
+use App\Services\ActivityLog\ActivityLogger;
 use App\Services\Microfinance\LoanScheduleCalendar;
+use App\Services\Microfinance\ParReport;
 use App\Services\Penalty\PenaltyFormula;
 use App\Services\SmsGatewayService;
 use Carbon\Carbon;
@@ -619,6 +621,17 @@ class LoanCollectionController extends Controller
         return trim((string) ($loanRequest->contact_no ?? ''));
     }
 
+    /**
+     * Portfolio at Risk report (active loans only, days late from the oldest unpaid installment).
+     * Paid amounts are worked out here from all payments, so every user sees the same numbers.
+     */
+    public function parReport(Request $request, ParReport $report)
+    {
+        $asOf = Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString());
+
+        return response()->json($report->build($asOf, $this->scopedBranchId($request)));
+    }
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -642,7 +655,9 @@ class LoanCollectionController extends Controller
         $usePagination = $perPage > 0;
         $todayOnly = filter_var($request->get('today_only', false), FILTER_VALIDATE_BOOLEAN);
         $selfOnlyRequested = filter_var($request->get('self_only', false), FILTER_VALIDATE_BOOLEAN);
-        $selfOnly = $selfOnlyRequested || $this->isFieldOfficerUser($user);
+        // Field officers see only the payments they entered, except in one loan's payment history:
+        // there every payment of the loan is needed, or the history (and its balance) is incomplete.
+        $selfOnly = $selfOnlyRequested || ($this->isFieldOfficerUser($user) && $loanRequestId <= 0);
 
         $datePattern = '/^\d{4}-\d{2}-\d{2}$/';
         $dateFrom = trim((string) $request->get('date_from', ''));
@@ -656,7 +671,8 @@ class LoanCollectionController extends Controller
         }
 
         if ($todayOnly) {
-            $today = now()->toDateString();
+            // Business date (Sri Lanka): the server runs in UTC, which is still "yesterday" until 05:30.
+            $today = Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString();
             $dateFrom = $today;
             $dateTo = $today;
         }
@@ -1114,6 +1130,83 @@ class LoanCollectionController extends Controller
                 $validated['note'] ?? null
             ),
         ], 201);
+    }
+
+    /**
+     * Copy of the bill for a saved payment (re-print).
+     * Amounts come from the saved payment. "Total paid to date" and "Outstanding" are worked out
+     * as they were right after this payment (earlier payments + this one, deleted ones left out).
+     * Arrears and next due date at that time are not saved anywhere, so the copy leaves them out
+     * instead of printing today's values. Every re-print goes to the activity log.
+     */
+    public function receiptCopy(Request $request, MicrofinanceLoanCollection $collection)
+    {
+        $loanRequest = MicrofinanceLoanRequest::find($collection->mf_loan_request_id);
+        if (!$loanRequest) {
+            return response()->json(['message' => 'Loan not found for this payment.'], 404);
+        }
+
+        $branchId = $this->scopedBranchId($request);
+        if ($branchId !== null && (int) ($loanRequest->branch_id ?? 0) !== $branchId) {
+            return response()->json(['message' => 'You can print bills only for loans in your branch.'], 403);
+        }
+
+        $paymentDate = Carbon::parse($collection->collection_date)->toDateString();
+        $paidToDate = (float) MicrofinanceLoanCollection::query()
+            ->where('mf_loan_request_id', $loanRequest->id)
+            ->where(function ($query) use ($paymentDate, $collection) {
+                $query->whereDate('collection_date', '<', $paymentDate)
+                    ->orWhere(function ($sameDay) use ($paymentDate, $collection) {
+                        $sameDay->whereDate('collection_date', '=', $paymentDate)
+                            ->where('id', '<=', $collection->id);
+                    });
+            })
+            ->sum('collected_amount');
+        $refundable = (float) ($loanRequest->refundable_amount ?? 0);
+        $reference = trim((string) ($collection->payment_reference ?? ''));
+        $note = trim((string) ($collection->note ?? ''));
+
+        $receipt = [
+            'bill_no' => sprintf('BILL-MIC-%d-%d', $loanRequest->id, $collection->id),
+            'product_type' => 'microfinance',
+            'product_label' => 'Micro Credit',
+            'reference' => (string) ($loanRequest->loan_code ?: ('MF-' . $loanRequest->id)),
+            'source_id' => (int) $loanRequest->id,
+            'customer_name' => (string) ($loanRequest->customer_name ?: ''),
+            'customer_no' => $loanRequest->customer_no,
+            'loan_product' => 'Micro Loan',
+            'payment_date' => $paymentDate,
+            'payment_type' => (string) ($collection->payment_type ?: 'cash'),
+            'payment_reference' => $reference !== '' ? $reference : null,
+            'paid_amount' => round((float) $collection->collected_amount, 2),
+            'principal_paid' => round((float) ($collection->capital_amount ?? 0), 2),
+            'interest_paid' => round((float) ($collection->interest_amount ?? 0), 2),
+            'penalty_paid' => round((float) ($collection->penalty_amount ?? 0), 2),
+            'arrears_before' => null,
+            'arrears_after' => null,
+            'outstanding' => round(max($refundable - $paidToDate, 0), 2),
+            'total_paid_cumulative' => round($paidToDate, 2),
+            'installment_amount' => round((float) ($loanRequest->installment_amount ?? 0), 2),
+            'next_due_date' => null,
+            'note' => $note !== '' ? $note : null,
+            'collection_id' => (int) $collection->id,
+            'is_copy' => true,
+            'printed_at' => now()->toIso8601String(),
+        ];
+
+        ActivityLogger::record([
+            'module' => 'microfinance',
+            'action' => 'receipt_reprinted',
+            'category' => 'view',
+            'severity' => 'info',
+            'subject_type' => MicrofinanceLoanCollection::class,
+            'subject_id' => (int) $collection->id,
+            'subject_label' => $receipt['bill_no'],
+            'branch_id' => (int) ($loanRequest->branch_id ?? 0),
+            'description' => sprintf('Bill copy %s opened for %s (%s, LKR %s).', $receipt['bill_no'], $receipt['reference'], $paymentDate, number_format($receipt['paid_amount'], 2)),
+        ]);
+
+        return response()->json(['receipt' => $receipt]);
     }
 
     public function destroy(Request $request, MicrofinanceLoanCollection $collection)

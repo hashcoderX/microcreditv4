@@ -5,6 +5,7 @@ import { InlineSkeleton } from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl, resolveStorageAssetUrl } from '@/lib/api';
+import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -810,6 +811,7 @@ export default function MicrofinanceCustomersPage() {
       margin: { left: 26, right: 26 },
     });
 
+    addSoftwareCreditFooter(doc);
     doc.save(`microfinance-customers-${stamp}.pdf`);
   };
 

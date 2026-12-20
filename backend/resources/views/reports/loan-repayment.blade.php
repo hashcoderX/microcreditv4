@@ -290,5 +290,6 @@
             </tbody>
         </table>
     </div>
+    <p style="text-align:center; font-size:10px; color:#64748b; margin-top:16px;">{{ config('app.software_credit') }}</p>
 </body>
 </html>
