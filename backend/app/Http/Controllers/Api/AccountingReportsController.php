@@ -1862,6 +1862,10 @@ class AccountingReportsController extends Controller
             'loan_scope' => ['nullable', 'string', 'in:all,route_loan,center_loan,direct_loan'],
             'officer' => ['nullable', 'string', 'max:150'],
             'q' => ['nullable', 'string', 'max:150'],
+            // Payment period: one day (date) or a range (date_from + date_to). Default: today.
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         $branchId = (int) ($validated['branch_id'] ?? $validated['company_id'] ?? 0);
@@ -1882,23 +1886,37 @@ class AccountingReportsController extends Controller
             return response()->json(['message' => 'Select a branch to view unpaid customers.'], 422);
         }
 
+        // Business date (Sri Lanka); the server runs in UTC.
+        $today = Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString();
+        $periodFrom = $validated['date_from'] ?? $validated['date'] ?? $today;
+        $periodTo = $validated['date_to'] ?? $validated['date'] ?? $periodFrom;
+        if (!empty($validated['date_from']) && empty($validated['date_to'])) {
+            $periodTo = $today;
+        }
+        if ($periodFrom > $periodTo) {
+            return response()->json(['message' => 'The "From" date must be on or before the "To" date.'], 422);
+        }
+        if ($periodTo > $today) {
+            return response()->json(['message' => 'The date cannot be after today (' . $today . ').'], 422);
+        }
+
         $company = Company::query()->findOrFail($branchId);
         $statusFilter = strtolower(trim((string) ($validated['status'] ?? 'all')));
         $loanScopeFilter = strtolower(trim((string) ($validated['loan_scope'] ?? 'all')));
         $officerFilter = strtolower(trim((string) ($validated['officer'] ?? '')));
         $search = strtolower(trim((string) ($validated['q'] ?? '')));
-        // Business date (Sri Lanka); the server runs in UTC.
-        $today = Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString();
 
         $collectionSums = DB::table('mf_loan_collections')
             ->whereNull('deleted_at')
-            ->selectRaw('mf_loan_request_id, ROUND(COALESCE(SUM(collected_amount), 0), 2) as collected_amount')
+            ->selectRaw('mf_loan_request_id, ROUND(COALESCE(SUM(collected_amount), 0), 2) as collected_amount, DATE_FORMAT(MAX(collection_date), "%Y-%m-%d") as last_paid_date')
             ->groupBy('mf_loan_request_id');
 
+        // Paid in the chosen period (today by default).
         $todaySums = DB::table('mf_loan_collections')
             ->whereNull('deleted_at')
             ->selectRaw('mf_loan_request_id, ROUND(COALESCE(SUM(collected_amount), 0), 2) as paid_today_amount')
-            ->whereDate('collection_date', '=', $today)
+            ->whereDate('collection_date', '>=', $periodFrom)
+            ->whereDate('collection_date', '<=', $periodTo)
             ->groupBy('mf_loan_request_id');
 
         $base = DB::table('mf_loan_requests as loans')
@@ -1912,6 +1930,8 @@ class AccountingReportsController extends Controller
             ->whereIn('loans.status', ['approved', 'released', 'completed'])
             ->when($statusFilter !== '' && $statusFilter !== 'all', fn ($query) => $query->whereRaw('LOWER(loans.status) = ?', [$statusFilter]))
             ->when($loanScopeFilter !== '' && $loanScopeFilter !== 'all', fn ($query) => $query->whereRaw('LOWER(COALESCE(loans.loan_scope, "")) = ?', [$loanScopeFilter]))
+            // Not-paid list: a loan that started after the period could not have been paid in it.
+            ->when($excludePaidToday, fn ($query) => $query->whereRaw('DATE(COALESCE(loans.loan_request_date, loans.created_at)) <= ?', [$periodTo]))
             ->selectRaw('loans.id as loan_id')
             ->selectRaw('COALESCE(loans.loan_code, "") as loan_code')
             ->selectRaw('COALESCE(loans.loan_scope, "") as loan_scope')
@@ -1927,7 +1947,8 @@ class AccountingReportsController extends Controller
             // Arrears can never be more than what the customer still owes.
             ->selectRaw('ROUND(LEAST(GREATEST(COALESCE(loans.arrears_balance, 0), 0), CASE WHEN LOWER(COALESCE(loans.status, "")) IN ("released", "completed") THEN 0 ELSE GREATEST(COALESCE(loans.refundable_amount, 0) - COALESCE(col.collected_amount, 0), 0) END), 2) as arrears_amount')
             ->selectRaw('DATE_FORMAT(loans.due_date, "%Y-%m-%d") as due_date')
-            ->selectRaw('DATE_FORMAT(loans.next_payment_date, "%Y-%m-%d") as next_payment_date');
+            ->selectRaw('DATE_FORMAT(loans.next_payment_date, "%Y-%m-%d") as next_payment_date')
+            ->selectRaw('col.last_paid_date as last_paid_date');
 
         $rows = $base
             ->havingRaw('outstanding_amount > 0.009')
@@ -1962,6 +1983,7 @@ class AccountingReportsController extends Controller
                 'arrearsAmount' => $this->roundMoney((float) ($row->arrears_amount ?? 0)),
                 'dueDate' => (string) ($row->due_date ?? '-'),
                 'nextPaymentDate' => (string) ($row->next_payment_date ?? '-'),
+                'lastPaidDate' => (string) ($row->last_paid_date ?? ''),
             ])
             ->values();
 
@@ -1998,6 +2020,8 @@ class AccountingReportsController extends Controller
                 'officer' => $officerFilter !== '' ? $officerFilter : null,
                 'q' => $search !== '' ? $search : null,
                 'date' => $today,
+                'date_from' => $periodFrom,
+                'date_to' => $periodTo,
             ],
             'summary' => [
                 'customers' => $uniqueCustomers,

@@ -11,6 +11,68 @@ Each update says:
 
 ---
 
+## 2026-12-22 – Repayment report: customer phone and center name
+
+**Problem**
+- The center repayment sheet did not show the customer's phone number or the center name.
+
+**What we changed**
+- PDF: the phone number is printed under the member name ("Tel: 07…").
+- PDF: a bold "Center: <name> (<code>)" heading row is printed above each center's groups.
+- Screen table: the phone number is shown under the name.
+- CSV: new "Phone" column.
+- The phone comes from the loan's contact number. Every loan has one, and where the customer profile also has a phone, the two are the same.
+- Note: in the real-data copy no loan is linked to a center yet (222 route loans, 49 direct loans), so the heading shows "Unassigned Center" until loans are linked to centers.
+
+**Files**
+- `frontend/app/dashboard/microfinance/reports/repayment/page.tsx`
+
+---
+
+## 2026-12-22 – Repayment report PDF: black table lines
+
+**Problem**
+- In the Repayment report PDF the row and column lines were very light grey, which is hard to read on paper.
+
+**What we changed**
+- Both PDFs of the Repayment report (the center repayment sheet and the repayment list):
+  - Every row and column line is black (0.75pt), including the header and the outer border.
+  - Body text is black.
+- The repayment list now uses grid lines as well (before it had stripes only).
+
+**Files**
+- `frontend/app/dashboard/microfinance/reports/repayment/page.tsx`
+
+---
+
+## 2026-12-21 – Not Paid Customers report: date and date range filter
+
+**Problem**
+- The Not Paid Customers report could only show who did not pay **today**.
+
+**What we changed**
+- New "Payment Date" filter with three choices:
+  - Today (the same as before).
+  - Single date: customers who still owe and made no payment on that date.
+  - Date range: customers who still owe and made **no payment at all** from the "From" date to the "To" date.
+- Loans that started after the chosen period are left out, because they could not have been paid in it.
+- New "Last Paid" column (screen, CSV and PDF). It shows "Never" when the customer has not paid yet.
+- The PDF heading shows the chosen period.
+- Future dates and a "From" date after the "To" date are refused with a clear message.
+- Amount owed and arrears are still as of today.
+- Checked on the real-data copy:
+
+| Period | Customers listed |
+|---|---|
+| 2026-12-19 | 78 |
+| 2026-12-14 to 2026-12-19 | 58 (matches a direct database count) |
+
+**Files**
+- `backend/app/Http/Controllers/Api/AccountingReportsController.php` (`date`, `date_from`, `date_to` on `/api/reports/not-paid-customers`; the Outstanding Customers report is unchanged)
+- `frontend/app/dashboard/microfinance/reports/not-paid-customers/page.tsx`
+
+---
+
 ## 2026-12-21 – "Software by Softcodelk (Pvt) Ltd - 0702932000" on every bill and report
 
 **Problem**

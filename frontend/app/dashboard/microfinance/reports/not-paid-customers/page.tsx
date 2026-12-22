@@ -24,12 +24,17 @@ type NotPaidRow = {
   arrearsAmount: number;
   dueDate: string;
   nextPaymentDate: string;
+  lastPaidDate?: string;
 };
 
 type ReportResponse = {
   rows?: NotPaidRow[];
   officer_options?: string[];
+  filters?: { date_from?: string; date_to?: string };
 };
+
+/** Payment period: today, one chosen date, or a date range (no payment at all in the range). */
+type DateMode = 'today' | 'date' | 'range';
 
 const API_BASE = getApiBaseUrl();
 const isUnauthorizedError = (error: unknown): boolean =>
@@ -45,6 +50,12 @@ export default function NotPaidCustomersReportPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'approved' | 'released' | 'completed'>('all');
   const [loanTypeFilter, setLoanTypeFilter] = useState<'all' | 'route_loan' | 'center_loan' | 'direct_loan'>('all');
   const [officerOptions, setOfficerOptions] = useState<string[]>([]);
+  const [dateMode, setDateMode] = useState<DateMode>('today');
+  const [singleDate, setSingleDate] = useState(() => localDateString());
+  const [rangeFrom, setRangeFrom] = useState(() => localDateString());
+  const [rangeTo, setRangeTo] = useState(() => localDateString());
+  const [periodLabel, setPeriodLabel] = useState('Today');
+  const [loadError, setLoadError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<Set<string>>(new Set());
@@ -132,7 +143,18 @@ export default function NotPaidCustomersReportPage() {
     if (!token) return;
 
     const loadReport = async () => {
+      // Wait until a range is complete and in order (the server checks it too).
+      if (dateMode === 'date' && !singleDate) return;
+      if (dateMode === 'range') {
+        if (!rangeFrom || !rangeTo) return;
+        if (rangeFrom > rangeTo) {
+          setLoadError('The "From" date must be on or before the "To" date.');
+          return;
+        }
+      }
+
       setLoading(true);
+      setLoadError('');
       try {
         const response = await axios.get<ReportResponse>(`${API_BASE}/reports/not-paid-customers`, {
           headers: {
@@ -143,8 +165,17 @@ export default function NotPaidCustomersReportPage() {
             status: statusFilter,
             loan_scope: loanTypeFilter,
             q: keyword.trim() || undefined,
+            date: dateMode === 'date' ? singleDate : undefined,
+            date_from: dateMode === 'range' ? rangeFrom : undefined,
+            date_to: dateMode === 'range' ? rangeTo : undefined,
           },
         });
+
+        const from = String(response.data?.filters?.date_from || '');
+        const to = String(response.data?.filters?.date_to || '');
+        setPeriodLabel(
+          dateMode === 'today' ? `Today (${from})` : from && to && from !== to ? `${from} to ${to}` : from || 'Today'
+        );
 
         const nextRows = Array.isArray(response.data?.rows) ? response.data.rows : [];
         const optionsFromRows = Array.from(
@@ -162,6 +193,11 @@ export default function NotPaidCustomersReportPage() {
           handleUnauthorized();
           return;
         }
+        setLoadError(
+          axios.isAxiosError(error) && typeof error.response?.data?.message === 'string'
+            ? error.response.data.message
+            : 'Could not load the report. Please try again.'
+        );
         setRows([]);
         setOfficerOptions([]);
       } finally {
@@ -170,7 +206,7 @@ export default function NotPaidCustomersReportPage() {
     };
 
     loadReport();
-  }, [token, statusFilter, loanTypeFilter, keyword]);
+  }, [token, statusFilter, loanTypeFilter, keyword, dateMode, singleDate, rangeFrom, rangeTo]);
 
   const filteredRows = useMemo(() => {
     const search = keyword.trim().toLowerCase();
@@ -344,6 +380,7 @@ export default function NotPaidCustomersReportPage() {
       'Arrears',
       'Due Date',
       'Next Payment',
+      'Last Paid',
     ];
 
     const escapeCsv = (value: string | number) => {
@@ -368,6 +405,7 @@ export default function NotPaidCustomersReportPage() {
       formatMoney(row.arrearsAmount),
       formatDate(row.dueDate),
       formatDate(row.nextPaymentDate),
+      row.lastPaidDate ? formatDate(row.lastPaidDate) : 'Never',
     ]);
 
     const csv = [headers, ...body].map((line) => line.map(escapeCsv).join(',')).join('\n');
@@ -403,7 +441,7 @@ export default function NotPaidCustomersReportPage() {
     doc.setFontSize(16);
     doc.text('Not Paid Customer Report', 40, 40);
     doc.setFontSize(10);
-    doc.text(`${officerText} | ${statusText} | ${loanTypeText} | Generated: ${generatedAt}`, 40, 58);
+    doc.text(`Not paid: ${periodLabel} | ${officerText} | ${statusText} | ${loanTypeText} | Generated: ${generatedAt}`, 40, 58);
 
     autoTable(doc, {
       startY: 72,
@@ -421,6 +459,7 @@ export default function NotPaidCustomersReportPage() {
         'Arrears',
         'Due Date',
         'Next Payment',
+        'Last Paid',
       ]],
       body: filteredRows.map((row) => [
         row.loanCode,
@@ -436,6 +475,7 @@ export default function NotPaidCustomersReportPage() {
         formatMoney(row.arrearsAmount),
         formatDate(row.dueDate),
         formatDate(row.nextPaymentDate),
+        row.lastPaidDate ? formatDate(row.lastPaidDate) : 'Never',
       ]),
       styles: {
         fontSize: 8,
@@ -594,7 +634,64 @@ export default function NotPaidCustomersReportPage() {
                 <option value="direct_loan">Direct Loan</option>
               </select>
             </div>
+            <div>
+              <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Payment Date</label>
+              <select
+                value={dateMode}
+                onChange={(e) => setDateMode(e.target.value as DateMode)}
+                className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+              >
+                <option value="today">Today</option>
+                <option value="date">Single date</option>
+                <option value="range">Date range</option>
+              </select>
+            </div>
+            {dateMode === 'date' && (
+              <div>
+                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Date (not paid on)</label>
+                <input
+                  type="date"
+                  value={singleDate}
+                  max={localDateString()}
+                  onChange={(e) => setSingleDate(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-rose-100 bg-white px-3 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                />
+              </div>
+            )}
+            {dateMode === 'range' && (
+              <div>
+                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">No payment from / to</label>
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={rangeFrom}
+                    max={rangeTo || localDateString()}
+                    onChange={(e) => setRangeFrom(e.target.value)}
+                    className="w-full rounded-lg border border-rose-100 bg-white px-2 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                  />
+                  <span className="text-xs text-slate-500">to</span>
+                  <input
+                    type="date"
+                    value={rangeTo}
+                    min={rangeFrom || undefined}
+                    max={localDateString()}
+                    onChange={(e) => setRangeTo(e.target.value)}
+                    className="w-full rounded-lg border border-rose-100 bg-white px-2 py-2.5 text-sm text-black focus:outline-none focus:ring-2 focus:ring-rose-200"
+                  />
+                </div>
+              </div>
+            )}
           </div>
+
+          <p className="mt-2 text-xs text-slate-600">
+            {dateMode === 'range'
+              ? 'Shows customers who still owe and made no payment at all in this date range.'
+              : 'Shows customers who still owe and made no payment on this date.'}{' '}
+            Period: <span className="font-semibold text-slate-800">{periodLabel}</span>. Balances are as of today.
+          </p>
+          {loadError && (
+            <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{loadError}</div>
+          )}
 
           <div className="mt-3 flex items-center justify-end gap-2 flex-wrap">
             <button
@@ -618,6 +715,10 @@ export default function NotPaidCustomersReportPage() {
                 setOfficerFilter('all');
                 setStatusFilter('all');
                 setLoanTypeFilter('all');
+                setDateMode('today');
+                setSingleDate(localDateString());
+                setRangeFrom(localDateString());
+                setRangeTo(localDateString());
               }}
               className="rounded-lg border border-rose-100 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-rose-50"
             >
@@ -780,6 +881,7 @@ export default function NotPaidCustomersReportPage() {
                     <th className="px-3 py-2 font-semibold">Arrears</th>
                     <th className="px-3 py-2 font-semibold">Due Date</th>
                     <th className="px-3 py-2 font-semibold">Next Payment</th>
+                    <th className="px-3 py-2 font-semibold">Last Paid</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -798,6 +900,7 @@ export default function NotPaidCustomersReportPage() {
                       <td className="px-3 py-2 text-orange-700 font-semibold">{formatMoney(row.arrearsAmount)}</td>
                       <td className="px-3 py-2">{formatDate(row.dueDate)}</td>
                       <td className="px-3 py-2">{formatDate(row.nextPaymentDate)}</td>
+                      <td className="px-3 py-2">{row.lastPaidDate ? formatDate(row.lastPaidDate) : 'Never'}</td>
                     </tr>
                   ))}
                 </tbody>

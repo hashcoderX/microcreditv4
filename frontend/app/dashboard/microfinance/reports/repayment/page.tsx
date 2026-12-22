@@ -14,6 +14,7 @@ type LoanRow = {
   id: number;
   customer_no?: string | null;
   customer_name?: string | null;
+  contact_no?: string | null;
   field_officer?: string | null;
   status?: string | null;
   refundable_amount?: number | string | null;
@@ -37,6 +38,7 @@ type RepaymentRow = {
   loanId: number;
   customerNo: string;
   customerName: string;
+  contactNo: string;
   centerName: string;
   centerCode: string;
   groupName: string;
@@ -230,6 +232,7 @@ export default function RepaymentReportPage() {
               loanId,
               customerNo: String(loan.customer_no || '-'),
               customerName: String(loan.customer_name || '-'),
+              contactNo: String(loan.contact_no || '').trim(),
               centerName: String(loan.center?.name || 'Unassigned Center'),
               centerCode: String(loan.center?.code || '-'),
               groupName: String(loan.group?.name || 'Ungrouped'),
@@ -624,16 +627,21 @@ export default function RepaymentReportPage() {
       styles: {
         fontSize: 8,
         cellPadding: 4,
+        lineColor: [0, 0, 0],
+        lineWidth: 0.75,
+        textColor: [0, 0, 0],
       },
       headStyles: {
         fillColor: [67, 56, 202],
         textColor: [255, 255, 255],
+        lineColor: [0, 0, 0],
+        lineWidth: 0.75,
       },
       alternateRowStyles: {
         fillColor: [238, 242, 255],
       },
       margin: { left: 24, right: 24, top: 72, bottom: 24 },
-      theme: 'striped',
+      theme: 'grid',
     });
 
     addSoftwareCreditFooter(doc);
@@ -646,6 +654,7 @@ export default function RepaymentReportPage() {
       'Group',
       'Member No',
       'Member Name',
+      'Phone',
       'Loan Amount',
       'Due Amount',
       'Outstanding',
@@ -665,12 +674,12 @@ export default function RepaymentReportPage() {
     const body: Array<Array<string | number>> = [];
 
     centerGroupedRows.forEach((centerBlock) => {
-      body.push([`Center: ${centerBlock.centerName} (${centerBlock.centerCode})`, '', '', '', '', '', '', '', '', '']);
+      body.push([`Center: ${centerBlock.centerName} (${centerBlock.centerCode})`, '', '', '', '', '', '', '', '', '', '']);
 
       Array.from(centerBlock.groupMap.entries()).forEach(([groupKey, groupRows]) => {
         const [groupCode, groupName] = groupKey.split('__');
 
-        body.push([`Group ${groupCode} - ${groupName}`, '', '', '', '', '', '', '', '', '']);
+        body.push([`Group ${groupCode} - ${groupName}`, '', '', '', '', '', '', '', '', '', '']);
 
         groupRows.forEach((row) => {
           body.push([
@@ -678,6 +687,7 @@ export default function RepaymentReportPage() {
             groupName,
             row.customerNo,
             row.customerName,
+            row.contactNo || '-',
             formatMoney(row.loanAmount),
             formatMoney(row.dueAmount),
             formatMoney(row.pendingAmount),
@@ -728,6 +738,15 @@ export default function RepaymentReportPage() {
     const body: Array<Array<string | number | { content: string; colSpan?: number; styles?: Record<string, unknown> }>> = [];
 
     centerGroupedRows.forEach((centerBlock) => {
+      // Center heading above its groups.
+      body.push([
+        {
+          content: `Center: ${centerBlock.centerName}${centerBlock.centerCode && centerBlock.centerCode !== '-' ? ` (${centerBlock.centerCode})` : ''}`,
+          colSpan: 10,
+          styles: { fontStyle: 'bold', fontSize: 10, fillColor: [220, 242, 238], textColor: [0, 0, 0] },
+        },
+      ]);
+
       Array.from(centerBlock.groupMap.entries()).forEach(([groupKey, groupRows]) => {
         const [groupCode, groupName] = groupKey.split('__');
         const groupTotal = groupRows.reduce(
@@ -752,7 +771,8 @@ export default function RepaymentReportPage() {
         groupRows.forEach((row) => {
           body.push([
             row.customerNo,
-            row.customerName,
+            // Phone number on a second line under the name.
+            row.contactNo ? `${row.customerName}\nTel: ${row.contactNo}` : row.customerName,
             formatMoney(row.loanAmount),
             formatMoney(row.dueAmount),
             formatMoney(row.pendingAmount),
@@ -790,9 +810,10 @@ export default function RepaymentReportPage() {
       styles: {
         fontSize: 9,
         cellPadding: 5,
-        lineColor: [226, 232, 240],
-        lineWidth: 0.5,
-        textColor: [55, 65, 81],
+        // Black row and column lines, so the printed sheet is easy to read and fill in.
+        lineColor: [0, 0, 0],
+        lineWidth: 0.75,
+        textColor: [0, 0, 0],
       },
       headStyles: {
         fillColor: [17, 167, 145],
@@ -800,7 +821,11 @@ export default function RepaymentReportPage() {
         fontStyle: 'bold',
         halign: 'left',
         valign: 'middle',
+        lineColor: [0, 0, 0],
+        lineWidth: 0.75,
       },
+      tableLineColor: [0, 0, 0],
+      tableLineWidth: 0.75,
       bodyStyles: {
         fillColor: [255, 255, 255],
       },
@@ -1160,7 +1185,10 @@ export default function RepaymentReportPage() {
                               {groupRows.map((row, rowIndex) => (
                                 <tr key={`center-${centerBlock.key}-group-${groupKey}-loan-${row.loanId}`} className={`border-b border-cyan-100 last:border-b-0 transition-colors hover:bg-cyan-50/50 ${rowIndex % 2 === 0 ? 'bg-white' : 'bg-cyan-50/20'}`}>
                                   <td className="px-3 py-2 font-semibold text-slate-900">{row.customerNo}</td>
-                                  <td className="px-3 py-2">{row.customerName}</td>
+                                  <td className="px-3 py-2">
+                                    <div>{row.customerName}</div>
+                                    {row.contactNo ? <div className="text-xs text-slate-500">Tel: {row.contactNo}</div> : null}
+                                  </td>
                                   <td className="px-3 py-2">{formatMoney(row.loanAmount)}</td>
                                   <td className="px-3 py-2">{formatMoney(row.dueAmount)}</td>
                                   <td className="px-3 py-2 text-rose-700 font-semibold">{formatMoney(row.pendingAmount)}</td>
