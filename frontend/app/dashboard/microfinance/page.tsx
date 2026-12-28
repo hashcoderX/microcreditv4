@@ -500,6 +500,16 @@ export default function MicrofinanceDashboard() {
       permissionTokens: ['not paid customer report', '/dashboard/microfinance/reports/not-paid-customers'],
     },
     {
+      key: 'mf_widget_report_due_today',
+      name: 'Loan Amount To Be Collected Today',
+      icon: Hourglass,
+      color: 'bg-cyan-600',
+      bgColor: 'bg-cyan-50',
+      description: 'Loans with an installment due today: amount to collect, paid today, and still to collect.',
+      path: '/dashboard/microfinance/reports/due-today',
+      permissionTokens: ['due today report', 'loan amount to be collected today', '/dashboard/microfinance/reports/due-today'],
+    },
+    {
       key: 'mf_widget_report_loan_disbursement',
       name: 'Micro Finance Loan Disbursement Report',
       icon: Wallet,

@@ -6,6 +6,8 @@ import CompanyNameText from '@/app/components/CompanyNameText';
 import axios from 'axios';
 import { getApiBaseUrl, getBackendOrigin, resolveStorageAssetUrl } from '@/lib/api';
 import { SOFTWARE_CREDIT } from '@/lib/softwareCredit';
+import { printToBillPrinter, readBillPrinter } from '@/lib/printerDevices';
+import { collectionReceiptLines } from '@/lib/receiptLines';
 import CollectionReceiptBill, {
   type CollectionReceipt,
 } from '@/app/components/collections/CollectionReceiptBill';
@@ -68,6 +70,9 @@ type LoanRow = {
   penalty_amount_or_rate?: number | string | null;
   penalty_lapse_days?: number | string | null;
   penalty_preview_amount?: number | string | null;
+  penalty_rule_found?: boolean | null;
+  penalty_rule_source?: string | null;
+  penalty_rule_name?: string | null;
   penalty_rate?: number | string | null;
   penalty_grace_days?: number | string | null;
   due_date?: string | null;
@@ -281,6 +286,7 @@ export default function CollectionManagementPage() {
     penaltyValueMode: 'amount' | 'percentage';
     penaltyAmountOrRate: number;
     penaltyRate: number;
+    penaltyRuleNote: string;
     graceDays: number;
     note: string;
     date: string;
@@ -301,6 +307,7 @@ export default function CollectionManagementPage() {
     penaltyValueMode: 'percentage',
     penaltyAmountOrRate: 0,
     penaltyRate: 0,
+    penaltyRuleNote: '',
     graceDays: 0,
     note: '',
     date: localDateKey(),
@@ -1297,6 +1304,12 @@ export default function CollectionManagementPage() {
       penaltyValueMode,
       penaltyAmountOrRate: Number.isFinite(configuredAmountOrRate) ? Math.max(configuredAmountOrRate, 0) : 0,
       penaltyRate: Number.isFinite(penaltyRate) ? penaltyRate : 0,
+      penaltyRuleNote:
+        loan.penalty_rule_source === 'settings_default'
+          ? `Rule from Penalty settings: ${loan.penalty_rule_name || 'microfinance rule'}`
+          : loan.penalty_rule_source === 'none'
+            ? 'No active penalty rule'
+            : loan.penalty_rule_name || '',
       graceDays,
       note: '',
       date: localDateKey(),
@@ -2226,6 +2239,7 @@ export default function CollectionManagementPage() {
       penaltyValueMode: 'percentage',
       penaltyAmountOrRate: 0,
       penaltyRate: 0,
+      penaltyRuleNote: '',
       graceDays: 0,
       note: '',
       date: localDateKey(),
@@ -2304,8 +2318,6 @@ export default function CollectionManagementPage() {
     (receipts: CollectionReceipt[]) => {
       if (!receipts.length) return;
       if (typeof window === 'undefined') return;
-      const printWindow = window.open('', '_blank', 'width=1000,height=760');
-      if (!printWindow) return;
 
       const escapeHtml = (value: string) =>
         String(value || '')
@@ -2331,7 +2343,7 @@ export default function CollectionManagementPage() {
         </div>
       `;
 
-      const slipsHtml = receipts
+      const slips = receipts
         .map((receipt) => {
           const logoHtml = receiptCompany.logoUrl
             ? `<img src="${escapeHtml(receiptCompany.logoUrl)}" alt="Company logo" class="logo" />`
@@ -2377,10 +2389,9 @@ export default function CollectionManagementPage() {
               <p class="thanks">${SOFTWARE_CREDIT}</p>
             </section>
           `;
-        })
-        .join('');
+        });
 
-      const html = `
+      const pageHtml = (body: string, forBrowser: boolean) => `
         <!doctype html>
         <html>
           <head>
@@ -2415,17 +2426,40 @@ export default function CollectionManagementPage() {
                 .receipt { border: none; margin: 0 auto; padding: 0; }
               }
             </style>
+            ${forBrowser ? '' : '<style>.receipt { border: none; margin: 0 auto; padding: 0; }</style>'}
           </head>
           <body>
-            ${slipsHtml}
-            <script>window.onload = function(){ window.focus(); window.print(); }</script>
+            ${body}
+            ${forBrowser ? '<script>window.onload = function(){ window.focus(); window.print(); }</script>' : ''}
           </body>
         </html>
       `;
 
-      printWindow.document.open();
-      printWindow.document.write(html);
-      printWindow.document.close();
+      const openBrowserPrint = () => {
+        const printWindow = window.open('', '_blank', 'width=1000,height=760');
+        if (!printWindow) return;
+        printWindow.document.open();
+        printWindow.document.write(pageHtml(slips.join(''), true));
+        printWindow.document.close();
+      };
+
+      // Bill printer chosen in Company Settings -> Connect device: print there, else use the browser.
+      const billPrinter = readBillPrinter();
+      if (!billPrinter) {
+        openBrowserPrint();
+        return;
+      }
+      const company = { name: receiptCompany.name, address: receiptCompany.address, contactNo: receiptCompany.contactNo };
+      const jobs = receipts.map((receipt, index) => ({
+        html: pageHtml(slips[index], false),
+        lines: collectionReceiptLines(receipt, company),
+        paper: 'thermal' as const,
+      }));
+      printToBillPrinter(billPrinter, jobs).catch((err) => {
+        const message = err instanceof Error ? err.message : String(err || 'Printer did not respond.');
+        window.alert(`Could not print on ${billPrinter.name}: ${message}\n\nThe receipts will open in the browser print window instead.`);
+        openBrowserPrint();
+      });
     },
     [receiptCompany]
   );
@@ -2654,12 +2688,13 @@ export default function CollectionManagementPage() {
       return { lateDays: 0, penaltyAmount: 0 };
     }
 
-    if (!collectModal.dueDate || !collectModal.date || collectModal.penaltyAmountOrRate <= 0) {
+    if (!collectModal.dueDate || !collectModal.date) {
       return { lateDays: 0, penaltyAmount: 0 };
     }
 
-    const dueDate = new Date(`${collectModal.dueDate}T00:00:00`);
-    const payDate = new Date(`${collectModal.date}T00:00:00`);
+    // The API may send the due date with a time part (e.g. 2026-12-14T00:00:00.000000Z): use the date only.
+    const dueDate = new Date(`${String(collectModal.dueDate).slice(0, 10)}T00:00:00`);
+    const payDate = new Date(`${String(collectModal.date).slice(0, 10)}T00:00:00`);
 
     if (Number.isNaN(dueDate.getTime()) || Number.isNaN(payDate.getTime())) {
       return { lateDays: 0, penaltyAmount: 0 };
@@ -2673,6 +2708,9 @@ export default function CollectionManagementPage() {
     }
 
     const lateDays = dayDiff - collectModal.graceDays;
+    if (collectModal.penaltyAmountOrRate <= 0) {
+      return { lateDays, penaltyAmount: 0 };
+    }
     const calculated = calculatePenaltyAmount(
       collectModal.penaltyScheme,
       collectModal.penaltyValueMode,
@@ -4422,6 +4460,9 @@ export default function CollectionManagementPage() {
                     <p className="uppercase text-slate-500">Penalty Config</p>
                     <p className="font-semibold text-slate-800">
                       {collectModal.penaltyAmountOrRate.toFixed(4)}{collectModal.penaltyValueMode === 'percentage' ? '%' : ''}
+                      {collectModal.penaltyRuleNote ? (
+                        <span className="block text-[10px] font-semibold text-slate-500">{collectModal.penaltyRuleNote}</span>
+                      ) : null}
                     </p>
                   </div>
                   <div>

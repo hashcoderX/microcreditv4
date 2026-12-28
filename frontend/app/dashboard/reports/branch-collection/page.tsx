@@ -39,6 +39,7 @@ type BranchCollectionRow = {
   mortgage_collected: number;
   mortgage_profit: number;
   mortgage_transactions: number;
+  mortgage_outstanding: number;
   mortgage_arrears: number;
   instant_collected: number;
   instant_transactions: number;
@@ -194,6 +195,7 @@ function BranchCollectionReportContent() {
       "Mortgage Collected",
       "Mortgage Profit",
       "Mortgage Transactions",
+      "Mortgage Pending",
       "Mortgage Arrears",
       "Instant Collected",
       "Instant Transactions",
@@ -223,6 +225,7 @@ function BranchCollectionReportContent() {
         r.mortgage_collected,
         r.mortgage_profit,
         r.mortgage_transactions,
+        r.mortgage_outstanding,
         r.mortgage_arrears,
         r.instant_collected,
         r.instant_transactions,
@@ -316,6 +319,7 @@ function BranchCollectionReportContent() {
       formatMoney(row.finance_outstanding),
       formatMoney(row.finance_arrears),
       formatMoney(row.mortgage_collected),
+      formatMoney(row.mortgage_outstanding),
       formatMoney(row.mortgage_arrears),
       formatMoney(row.instant_collected),
       formatMoney(row.instant_outstanding),
@@ -336,6 +340,7 @@ function BranchCollectionReportContent() {
         "—",
         "—",
         formatMoney(summary.mortgage_collected),
+        "—",
         "—",
         formatMoney(summary.instant_collected),
         "—",
@@ -359,6 +364,7 @@ function BranchCollectionReportContent() {
           "Fin Pend.",
           "Fin Arr.",
           "Mtge Coll.",
+          "Mtge Pend.",
           "Mtge Arr.",
           "Inst Coll.",
           "Inst Pend.",
@@ -616,7 +622,7 @@ function BranchCollectionReportContent() {
                       </th>
                       <th
                         className="py-2 pr-3 text-center text-indigo-800 border-b border-orange-100 whitespace-nowrap"
-                        colSpan={3}
+                        colSpan={4}
                       >
                         Mortgage
                       </th>
@@ -645,6 +651,7 @@ function BranchCollectionReportContent() {
                       <th className="py-2 pr-2 text-right text-emerald-800">Arr.</th>
                       <th className="py-2 pr-2 text-right text-indigo-800">Coll.</th>
                       <th className="py-2 pr-2 text-right text-indigo-800">Profit</th>
+                      <th className="py-2 pr-2 text-right text-indigo-800">Pend.</th>
                       <th className="py-2 pr-2 text-right text-indigo-800">Arr.</th>
                       <th className="py-2 pr-2 text-right text-violet-800">Coll.</th>
                       <th className="py-2 pr-2 text-right text-violet-800">Txns</th>
@@ -671,6 +678,7 @@ function BranchCollectionReportContent() {
                         <td className="py-3 pr-2 text-right tabular-nums text-amber-800">{formatAmount(row.finance_arrears)}</td>
                         <td className="py-3 pr-2 text-right tabular-nums text-indigo-900">{formatAmount(row.mortgage_collected)}</td>
                         <td className="py-3 pr-2 text-right tabular-nums text-indigo-800">{formatAmount(row.mortgage_profit)}</td>
+                        <td className="py-3 pr-2 text-right tabular-nums text-indigo-800">{formatAmount(row.mortgage_outstanding)}</td>
                         <td className="py-3 pr-2 text-right tabular-nums text-amber-800">{formatAmount(row.mortgage_arrears)}</td>
                         <td className="py-3 pr-2 text-right tabular-nums text-violet-900">{formatAmount(row.instant_collected)}</td>
                         <td className="py-3 pr-2 text-right tabular-nums text-violet-800">{row.instant_transactions}</td>
@@ -702,6 +710,7 @@ function BranchCollectionReportContent() {
                         <td className="py-3 pr-2 text-right">—</td>
                         <td className="py-3 pr-2 text-right tabular-nums">{formatAmount(summary.mortgage_collected)}</td>
                         <td className="py-3 pr-2 text-right tabular-nums">{formatAmount(summary.mortgage_profit)}</td>
+                        <td className="py-3 pr-2 text-right">—</td>
                         <td className="py-3 pr-2 text-right">—</td>
                         <td className="py-3 pr-2 text-right tabular-nums">{formatAmount(summary.instant_collected)}</td>
                         <td className="py-3 pr-2 text-right tabular-nums">{summary.instant_transactions}</td>

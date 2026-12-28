@@ -216,35 +216,13 @@ class BranchRepaymentReportController extends Controller
      */
     private function mfRepaymentByBranch(array $branchIds): array
     {
-        $stats = MicrofinanceLoanRequest::query()
-            ->whereIn('branch_id', $branchIds)
-            ->whereIn('status', ['approved', 'released'])
-            ->groupBy('branch_id')
-            ->selectRaw('branch_id')
-            ->selectRaw('COUNT(*) as active_loans')
-            ->selectRaw('COALESCE(SUM(refundable_amount), 0) as total_due')
-            ->get()
-            ->keyBy('branch_id');
-
-        $repaidTotals = MicrofinanceLoanCollection::query()
-            ->join('mf_loan_requests', 'mf_loan_requests.id', '=', 'mf_loan_collections.mf_loan_request_id')
-            ->whereNull('mf_loan_collections.deleted_at')
-            ->whereIn('mf_loan_requests.branch_id', $branchIds)
-            ->whereIn('mf_loan_requests.status', ['approved', 'released'])
-            ->groupBy('mf_loan_requests.branch_id')
-            ->selectRaw('mf_loan_requests.branch_id as branch_id')
-            ->selectRaw('COALESCE(SUM(mf_loan_collections.collected_amount), 0) as total_repaid')
-            ->get()
-            ->keyBy('branch_id');
-
+        // Running loans only (approved). Pending = refundable - collected (see PortfolioTotals).
         $mapped = [];
-        foreach ($branchIds as $branchId) {
-            $stat = $stats->get($branchId);
-            $repaid = $repaidTotals->get($branchId);
+        foreach (\App\Services\Reports\PortfolioTotals::microfinanceByBranch($branchIds) as $branchId => $totals) {
             $mapped[$branchId] = [
-                'active_loans' => (int) ($stat->active_loans ?? 0),
-                'total_due' => (float) ($stat->total_due ?? 0),
-                'total_repaid' => (float) ($repaid->total_repaid ?? 0),
+                'active_loans' => $totals['loans'],
+                'total_due' => $totals['refundable'],
+                'total_repaid' => $totals['collected'],
             ];
         }
 
@@ -263,7 +241,8 @@ class BranchRepaymentReportController extends Controller
             ->groupBy('branch_id')
             ->selectRaw('branch_id')
             ->selectRaw('COUNT(*) as active_accounts')
-            ->selectRaw('COALESCE(SUM(refund_amount), 0) as total_due')
+            // Contract = still owed + paid (balance_amount already net of payments and includes extra charges).
+            ->selectRaw('COALESCE(SUM(balance_amount + total_paid_amount), 0) as total_due')
             ->selectRaw('COALESCE(SUM(total_paid_amount), 0) as total_repaid')
             ->get();
 
@@ -276,35 +255,27 @@ class BranchRepaymentReportController extends Controller
      */
     private function mortgageRepaymentByBranch(array $branchIds): array
     {
-        $activeStatuses = ['approved', 'active', 'arrears', 'released'];
+        // Running mortgages only. Pending = same "outstanding" as the Mortgages Summary (see PortfolioTotals).
+        $running = \App\Services\Reports\PortfolioTotals::MORTGAGE_RUNNING;
 
         $repaidRows = MortgagePayment::query()
-            ->whereIn('branch_id', $branchIds)
-            ->groupBy('branch_id')
-            ->selectRaw('branch_id')
-            ->selectRaw('COALESCE(SUM(amount), 0) as total_repaid')
-            ->get()
-            ->keyBy('branch_id');
-
-        $dueRows = Mortgage::query()
-            ->whereIn('branch_id', $branchIds)
-            ->whereIn('status', $activeStatuses)
-            ->groupBy('branch_id')
-            ->selectRaw('branch_id')
-            ->selectRaw('COUNT(*) as active_accounts')
-            ->selectRaw('COALESCE(SUM(due_amount), 0) as due_remaining')
+            ->join('mortgages', 'mortgages.id', '=', 'mortgage_payments.mortgage_id')
+            ->whereIn('mortgages.branch_id', $branchIds)
+            ->whereIn('mortgages.status', $running)
+            ->groupBy('mortgages.branch_id')
+            ->selectRaw('mortgages.branch_id as branch_id')
+            ->selectRaw('COALESCE(SUM(mortgage_payments.amount), 0) as total_repaid')
+            ->toBase()
             ->get()
             ->keyBy('branch_id');
 
         $mapped = [];
-        foreach ($branchIds as $branchId) {
+        foreach (\App\Services\Reports\PortfolioTotals::mortgageByBranch($branchIds) as $branchId => $totals) {
             $repaid = (float) ($repaidRows->get($branchId)->total_repaid ?? 0);
-            $dueRemaining = (float) ($dueRows->get($branchId)->due_remaining ?? 0);
-
             $mapped[$branchId] = [
-                'active_accounts' => (int) ($dueRows->get($branchId)->active_accounts ?? 0),
-                'total_repaid' => $repaid,
-                'total_due' => round($repaid + $dueRemaining, 2),
+                'active_accounts' => $totals['accounts'],
+                'total_repaid' => round($repaid, 2),
+                'total_due' => round($repaid + $totals['outstanding'], 2),
             ];
         }
 
@@ -417,7 +388,8 @@ class BranchRepaymentReportController extends Controller
             if ($branchId <= 0) {
                 continue;
             }
-            $mapped[$branchId] = (array) $row;
+            // Eloquent rows must be read with getAttributes(): casting a model to array gives its internals, not the columns.
+            $mapped[$branchId] = $row instanceof \Illuminate\Database\Eloquent\Model ? $row->getAttributes() : (array) $row;
         }
 
         return $mapped;

@@ -6,6 +6,7 @@ import { getApiBaseUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import BranchSnapshot from '@/app/components/BranchSnapshot';
 
 type Branch = {
   id: number;
@@ -521,6 +522,11 @@ export default function BranchDashboardPage() {
             path: withBranch('/dashboard/microfinance/reports/not-paid-customers'),
           },
           {
+            title: 'Loan Amount To Be Collected Today',
+            description: 'Loans with an installment due today and the amount still to collect.',
+            path: withBranch('/dashboard/microfinance/reports/due-today'),
+          },
+          {
             title: 'Micro Finance Loan Disbursement Report',
             description: 'Analyze disbursed loans, active borrowers, and completed loans.',
             path: withBranch('/dashboard/microfinance/reports/loan-disbursement'),
@@ -771,6 +777,10 @@ export default function BranchDashboardPage() {
           </div>
         ) : (
           <>
+            {!hiddenWidgetKeys.includes(`${widgetPrefix}snapshot`) && token ? (
+              <BranchSnapshot branchId={branchId} token={token} apiBase={apiBase} />
+            ) : null}
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
               {!hiddenWidgetKeys.includes(`${widgetPrefix}branch_details`) && (
                 <div className="bg-white rounded-2xl shadow-lg border border-white/20 p-6 relative">

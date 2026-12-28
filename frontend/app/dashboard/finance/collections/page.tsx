@@ -10,6 +10,8 @@ import CollectionReceiptBill, { type CollectionReceipt } from '@/app/components/
 import { getApiBaseUrl, getBackendOrigin, resolveStorageAssetUrl } from '@/lib/api';
 import { SOFTWARE_CREDIT } from '@/lib/softwareCredit';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
+import FinancePaymentHistoryView from '@/app/components/finance/FinancePaymentHistoryView';
+import { buildFinancePaymentHistory, collectionBalancesFor, openingOutstandingFor } from '@/lib/financePaymentHistory';
 import { ArrowLeft, CalendarDays, Eye, HandCoins, History, Search, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react';
 
 type FinanceRow = {
@@ -76,10 +78,13 @@ type FinanceRow = {
     cheque_bank?: string | null;
     interest_charged?: number | string | null;
     interest_paid?: number | string | null;
+    // Early settlement: interest deducted (not money received).
+    interest_rebate?: number | string | null;
     principal_paid?: number | string | null;
     arrears?: number | string | null;
     remaining_capital?: number | string | null;
     meta?: {
+      early_settlement?: boolean | null;
       opening_capital?: number | string | null;
       opening_arrears?: number | string | null;
       arrears_before_payment?: number | string | null;
@@ -142,26 +147,6 @@ type FinanceRow = {
   } | null;
 };
 
-// One line of the Payment History pop-up.
-type PaymentHistoryLine = {
-  key: string;
-  kind: 'payment' | 'draft_arrears' | 'due' | 'contract_end';
-  date: string;
-  lateDays: number | null;
-  paid: number | null;
-  refund: number;
-  arrearsAdded: number | null;
-  arrearsBalance: number;
-  balance: number;
-};
-
-// Whole days from one YYYY-MM-DD date to another (no time zone shift).
-function daysBetweenDateTexts(from: string, to: string): number | null {
-  const a = Date.parse(`${String(from).slice(0, 10)}T00:00:00Z`);
-  const b = Date.parse(`${String(to).slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(a) || Number.isNaN(b)) return null;
-  return Math.round((b - a) / 86400000);
-}
 
 type AuthUser = {
   id?: number;
@@ -217,82 +202,25 @@ function formatDate(v: unknown): string {
   if (Number.isNaN(d.getTime())) return '-';
   return d.toLocaleDateString();
 }
+/** GET /api/finances/{id}/settlement-quote (FinanceController::financeSettlementQuote). */
+type SettlementQuote = {
+  model: 'fixed_rate' | 'reducing' | 'speed_draft';
+  date: string;
+  payoff_amount: number;
+  capital_outstanding: number;
+  extra_charges: number;
+  max_rebate: number;
+  suggested_rebate: number;
+  future_installments: number;
+  interest_per_installment: number;
+  arrears: number;
+  total_paid_amount: number;
+};
+
 function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-// Opening (contract) outstanding = what was owed before any collection.
-// balance_amount is already net of payments, so add total_paid back.
-function openingOutstandingFor(record: FinanceRow | null): number {
-  if (!record) return 0;
-
-  if (isDraftProductType(record.product_type)) {
-    const draftValue = toNumber(record.financed_amount);
-    if (Number.isFinite(draftValue)) {
-      return roundCurrency(Math.max(draftValue, 0));
-    }
-  }
-
-  const outstanding = toNumber(record.balance_amount);
-  const paid = toNumber(record.total_paid_amount);
-  if (Number.isFinite(outstanding)) {
-    return roundCurrency(Math.max(outstanding, 0) + (Number.isFinite(paid) ? Math.max(paid, 0) : 0));
-  }
-
-  const refundable = toNumber(record.refund_amount);
-  if (Number.isFinite(refundable)) {
-    return roundCurrency(Math.max(refundable, 0));
-  }
-
-  const financed = toNumber(record.financed_amount);
-  return Number.isFinite(financed) ? roundCurrency(Math.max(financed, 0)) : 0;
-}
-
-// Collections oldest first (by payment date, then id).
-function sortCollectionsByDate(collections: FinanceCollectionItem[]): FinanceCollectionItem[] {
-  return [...collections].sort((a, b) => {
-    const aTime = Date.parse(String(a.payment_date || ''));
-    const bTime = Date.parse(String(b.payment_date || ''));
-    const safeATime = Number.isNaN(aTime) ? 0 : aTime;
-    const safeBTime = Number.isNaN(bTime) ? 0 : bTime;
-    if (safeATime !== safeBTime) {
-      return safeATime - safeBTime;
-    }
-
-    return Number(a.id || 0) - Number(b.id || 0);
-  });
-}
-
-// Loan balance left after each collection, by collection id.
-// Used by the Collection History table and the Payment History pop-up (one source of truth).
-function collectionBalancesFor(record: FinanceRow | null): Map<number, number> {
-  const outstandingById = new Map<number, number>();
-  if (!record || !Array.isArray(record.collections)) {
-    return outstandingById;
-  }
-
-  const isDraft = isDraftProductType(record.product_type);
-  const openingOutstanding = openingOutstandingFor(record);
-  let runningPaid = 0;
-  for (const item of sortCollectionsByDate(record.collections)) {
-    const key = Number(item.id);
-    if (!Number.isFinite(key)) {
-      continue;
-    }
-
-    if (isDraft) {
-      outstandingById.set(key, roundCurrency(Math.max(Number(item.remaining_capital || 0), 0)));
-      continue;
-    }
-
-    // Overpayment is refunded, so only the applied portion reduces the balance.
-    const paidNow = Math.max(0, Number(item.payment_amount || 0) - Math.max(0, Number(item.refund_amount || 0)));
-    runningPaid = roundCurrency(runningPaid + paidNow);
-    outstandingById.set(key, roundCurrency(Math.max(openingOutstanding - runningPaid, 0)));
-  }
-
-  return outstandingById;
-}
 
 // Business date (Sri Lanka) as YYYY-MM-DD. Never use toISOString() for a date:
 // it gives the UTC date, which is still "yesterday" between 00:00 and 05:30 in Sri Lanka.
@@ -452,6 +380,13 @@ export default function FinanceCollectionsPage() {
   const [collectionAmount, setCollectionAmount] = useState('');
   // Past data: staff entering old payment history. Allows 0 = customer did not pay on that date.
   const [collectionIsPastData, setCollectionIsPastData] = useState(false);
+  // Early settlement: pay off the whole loan now with an optional interest deduction.
+  const [earlySettle, setEarlySettle] = useState(false);
+  const [settleQuote, setSettleQuote] = useState<SettlementQuote | null>(null);
+  const [settleCanDiscount, setSettleCanDiscount] = useState(false);
+  const [settleLoading, setSettleLoading] = useState(false);
+  const [settleError, setSettleError] = useState('');
+  const [settleRebate, setSettleRebate] = useState('');
   const [collectionPayType, setCollectionPayType] = useState<'cash' | 'bank_transfer' | 'cheque' | 'card' | 'online'>('cash');
   const [collectionReference, setCollectionReference] = useState('');
   const [chequeNo, setChequeNo] = useState('');
@@ -918,6 +853,61 @@ export default function FinanceCollectionsPage() {
 
     return { allowed: true, reason: '' };
   }, [selectedRecord]);
+  // Early settlement figures from the server for the chosen date. The suggested deduction is
+  // prefilled (staff may change it, never above the maximum); the payment = settlement − deduction.
+  const loadSettlementQuote = async (date: string) => {
+    if (!token || !selectedRecord) return;
+    setSettleLoading(true);
+    setSettleError('');
+    try {
+      const response = await fetch(`/api/finances/${selectedRecord.id}/settlement-quote?date=${encodeURIComponent(date)}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        setSettleQuote(null);
+        setSettleError(String(payload?.message || 'Could not load the settlement amount.'));
+        return;
+      }
+      const quote = payload.quote as SettlementQuote;
+      const canDiscount = Boolean(payload.can_give_discount);
+      const rebate = canDiscount ? roundCurrency(Number(quote.suggested_rebate || 0)) : 0;
+      setSettleQuote(quote);
+      setSettleCanDiscount(canDiscount);
+      setSettleRebate(rebate.toFixed(2));
+      setCollectionAmount(roundCurrency(Number(quote.payoff_amount || 0) - rebate).toFixed(2));
+    } catch {
+      setSettleQuote(null);
+      setSettleError('Could not load the settlement amount.');
+    } finally {
+      setSettleLoading(false);
+    }
+  };
+
+  const changeSettleRebate = (value: string) => {
+    setSettleRebate(value);
+    if (!settleQuote) return;
+    const rebate = Number(value || 0);
+    if (Number.isFinite(rebate)) {
+      setCollectionAmount(roundCurrency(Math.max(Number(settleQuote.payoff_amount || 0) - Math.max(rebate, 0), 0)).toFixed(2));
+    }
+  };
+
+  const toggleEarlySettle = (next: boolean) => {
+    setEarlySettle(next);
+    setCollectionError('');
+    setSettleError('');
+    setSettleQuote(null);
+    setSettleRebate('');
+    setCollectionAmount('');
+    if (next) {
+      setCollectionIsPastData(false);
+      const today = businessTodayText();
+      setCollectionDate(today);
+      void loadSettlementQuote(today);
+    }
+  };
+
   const canDeletePayment = Boolean(selectedRecord?.workflow_permissions?.can_delete_payment);
   const openingOutstandingAmount = useMemo(() => openingOutstandingFor(selectedRecord), [selectedRecord]);
   // Penalty = the value stored on the loan by the server. The page no longer makes up its own
@@ -984,167 +974,10 @@ export default function FinanceCollectionsPage() {
     setPaymentHistory({ open: false, financeId: null, loading: false, error: '', record: null });
   };
 
-  const paymentHistoryView = useMemo(() => {
-    const record = paymentHistory.record;
-    if (!record) return null;
-
-    const balances = collectionBalancesFor(record);
-    const items = sortCollectionsByDate(Array.isArray(record.collections) ? record.collections : []);
-    const totalPaid = items.reduce((sum, item) => {
-      if (item.meta?.model === 'speed_draft_arrears_added') return sum;
-      const applied = Math.max(0, toNumber(item.payment_amount) || 0) - Math.max(0, toNumber(item.refund_amount) || 0);
-      return roundCurrency(sum + Math.max(applied, 0));
-    }, 0);
-
-    const currentBalance = toNumber(record.balance_amount);
-    const lines: PaymentHistoryLine[] = items.map((item) => {
-      const isArrearsRow = item.meta?.model === 'speed_draft_arrears_added';
-      return {
-        key: `c-${item.id}`,
-        kind: isArrearsRow ? 'draft_arrears' : 'payment',
-        date: String(item.payment_date || ''),
-        lateDays: null,
-        paid: isArrearsRow ? null : toNumber(item.payment_amount) || 0,
-        refund: isArrearsRow ? 0 : Math.max(0, toNumber(item.refund_amount) || 0),
-        arrearsAdded: isArrearsRow ? toNumber(item.interest_charged) || 0 : null,
-        arrearsBalance: Math.max(0, toNumber(item.arrears) || 0),
-        balance: balances.get(Number(item.id)) ?? (toNumber(item.remaining_capital) || 0),
-      };
-    });
-
-    // Leasing (contract schedule): every contract due date and every payment in date order.
-    // Arrears after each line = installments due so far - paid so far, between 0 and the balance owed.
-    // Same rule as the server, so the last line equals the loan's arrears.
-    const breakdown = record.arrears_breakdown;
-    if (breakdown && breakdown.rule === 'contract_schedule' && Array.isArray(breakdown.items)) {
-      const asOf = String(breakdown.as_of || businessTodayText());
-      const opening = openingOutstandingFor(record);
-      const finalArrears = Math.max(0, toNumber(breakdown.arrears) || 0);
-
-      // Which installments are still (partly) unpaid today: payments cover the oldest first.
-      let coverage = Math.max(0, toNumber(breakdown.paid_total) || 0);
-      const unpaidByIndex = breakdown.items.map((due) => {
-        const amount = Math.max(0, toNumber(due.amount) || 0);
-        const covered = Math.min(amount, coverage);
-        coverage = roundCurrency(coverage - covered);
-        return roundCurrency(amount - covered);
-      });
-
-      type Event = { date: string; order: number; due?: { amount: number; index: number }; line?: PaymentHistoryLine; paid?: number };
-      const events: Event[] = [
-        ...lines.map((line, i) => ({
-          date: line.date.slice(0, 10),
-          order: i,
-          line,
-          paid: Math.max(0, (line.paid || 0) - line.refund),
-        })),
-        ...breakdown.items.map((due, index) => ({
-          date: String(due.due_date || '').slice(0, 10),
-          // A payment on the due date itself is on time, so it is listed before the installment.
-          order: 100000 + index,
-          due: { amount: Math.max(0, toNumber(due.amount) || 0), index },
-        })),
-      ].sort((a, b) => (a.date === b.date ? a.order - b.order : a.date < b.date ? -1 : 1));
-
-      let dueSoFar = 0;
-      let paidSoFar = 0;
-      let running = 0;
-      const merged: PaymentHistoryLine[] = [];
-      events.forEach((event) => {
-        if (event.due) {
-          dueSoFar = roundCurrency(dueSoFar + event.due.amount);
-        } else {
-          paidSoFar = roundCurrency(paidSoFar + (event.paid || 0));
-        }
-        const balanceAtLine = Math.max(0, roundCurrency(opening - paidSoFar));
-        const next = Math.min(balanceAtLine, Math.max(0, roundCurrency(dueSoFar - paidSoFar)));
-        if (event.due) {
-          const unpaid = unpaidByIndex[event.due.index] || 0;
-          const added = roundCurrency(Math.max(0, next - running));
-          merged.push({
-            key: `d-${event.due.index}-${event.date}`,
-            kind: 'due',
-            date: event.date,
-            lateDays: unpaid > 0.009 ? daysBetweenDateTexts(event.date, asOf) : null,
-            paid: null,
-            refund: 0,
-            // null = this installment was already covered by earlier (advance) payments.
-            arrearsAdded: added > 0.009 ? added : null,
-            arrearsBalance: next,
-            balance: balanceAtLine,
-          });
-        } else if (event.line) {
-          merged.push({ ...event.line, arrearsBalance: next });
-        }
-        running = next;
-      });
-
-      if (breakdown.whole_balance_due && breakdown.schedule_end_date) {
-        merged.push({
-          key: 'contract-end',
-          kind: 'contract_end',
-          date: String(breakdown.schedule_end_date),
-          lateDays: daysBetweenDateTexts(String(breakdown.schedule_end_date), asOf),
-          paid: null,
-          refund: 0,
-          arrearsAdded: roundCurrency(Math.max(0, finalArrears - running)),
-          arrearsBalance: finalArrears,
-          balance: Number.isFinite(currentBalance) ? currentBalance : 0,
-        });
-      }
-
-      lines.splice(0, lines.length, ...merged);
-    } else if (breakdown && Array.isArray(breakdown.items)) {
-      // Older server response: installments that fell due unpaid since the last payment.
-      const finalArrears = Math.max(0, toNumber(breakdown.arrears) || 0);
-      const asOf = String(breakdown.as_of || businessTodayText());
-      const balanceNow = Number.isFinite(currentBalance) ? currentBalance : 0;
-      let running = Math.min(
-        finalArrears,
-        Math.max(0, roundCurrency((toNumber(breakdown.opening_arrears) || 0) - (toNumber(breakdown.schedule_credit) || 0))),
-      );
-      breakdown.items.forEach((due, index) => {
-        const dueDate = String(due.due_date || '');
-        const next = Math.min(finalArrears, roundCurrency(running + Math.max(0, toNumber(due.amount) || 0)));
-        lines.push({
-          key: `d-${index}-${dueDate}`,
-          kind: 'due',
-          date: dueDate,
-          lateDays: daysBetweenDateTexts(dueDate, asOf),
-          paid: null,
-          refund: 0,
-          arrearsAdded: roundCurrency(next - running),
-          arrearsBalance: next,
-          balance: balanceNow,
-        });
-        running = next;
-      });
-
-      if (breakdown.whole_balance_due && breakdown.schedule_end_date) {
-        lines.push({
-          key: 'contract-end',
-          kind: 'contract_end',
-          date: String(breakdown.schedule_end_date),
-          lateDays: daysBetweenDateTexts(String(breakdown.schedule_end_date), asOf),
-          paid: null,
-          refund: 0,
-          arrearsAdded: roundCurrency(Math.max(0, finalArrears - running)),
-          arrearsBalance: finalArrears,
-          balance: balanceNow,
-        });
-      }
-    }
-
-    return {
-      record,
-      lines,
-      isDraft: isDraftProductType(record.product_type),
-      opening: openingOutstandingFor(record),
-      totalPaid,
-      currentBalance,
-      currentArrears: rowArrears(record),
-    };
-  }, [paymentHistory.record]);
+  const paymentHistoryView = useMemo(
+    () => (paymentHistory.record ? buildFinancePaymentHistory(paymentHistory.record) : null),
+    [paymentHistory.record]
+  );
 
   const openFullRecord = async (id: number, options: { keepResult?: boolean } = {}) => {
     if (!token) return;
@@ -1179,6 +1012,10 @@ export default function FinanceCollectionsPage() {
       // several old months in a row. Opening another loan starts unticked.
       if (!options.keepResult) {
         setCollectionIsPastData(false);
+        setEarlySettle(false);
+        setSettleQuote(null);
+        setSettleRebate('');
+        setSettleError('');
       }
       if (!options.keepResult || !collectionIsPastData) {
         setCollectionDate(businessTodayText());
@@ -1195,6 +1032,45 @@ export default function FinanceCollectionsPage() {
 
     if (!collectionBlock.allowed) {
       setCollectionError(collectionBlock.reason);
+      return;
+    }
+
+    if (earlySettle) {
+      if (!settleQuote) {
+        setCollectionError(settleError || 'Settlement amount is not loaded yet. Wait a moment or pick the date again.');
+        return;
+      }
+      const rebate = roundCurrency(Number(settleRebate || 0));
+      if (!Number.isFinite(rebate) || rebate < 0) {
+        setCollectionError('Interest deduction must be 0 or more.');
+        return;
+      }
+      if (rebate > settleQuote.max_rebate + 0.005) {
+        setCollectionError(`Interest deduction cannot be more than ${formatAmount(settleQuote.max_rebate)} (interest still owed).`);
+        return;
+      }
+      if (rebate > 0 && !settleCanDiscount) {
+        setCollectionError('Only top management can give an interest deduction. Set it to 0 or ask top management.');
+        return;
+      }
+      const pay = roundCurrency(settleQuote.payoff_amount - rebate);
+      if (pay <= 0) {
+        setCollectionError('Settlement payment must be more than 0.');
+        return;
+      }
+      if (collectionPayType === 'cheque' && (!chequeNo.trim() || !chequeDate || !chequeBank.trim())) {
+        setCollectionError('Cheque No, Cheque Date, and Cheque Bank are required for cheque payments.');
+        return;
+      }
+      setCollectionError('');
+      setUiConfirm({
+        open: true,
+        title: 'Settle this loan early?',
+        message: `Settlement amount ${formatAmount(settleQuote.payoff_amount)} − interest deduction ${formatAmount(rebate)} = customer pays ${formatAmount(pay)} on ${formatDate(collectionDate)}. Capital ${formatAmount(settleQuote.capital_outstanding)} is paid in full and the loan is closed as settled. Continue?`,
+        confirmLabel: 'Settle Loan',
+        cancelLabel: 'Cancel',
+        onConfirm: () => postCollection(pay, { earlySettlement: true, rebate }),
+      });
       return;
     }
 
@@ -1266,7 +1142,7 @@ export default function FinanceCollectionsPage() {
     await postCollection(amount);
   };
 
-  const postCollection = async (amount: number) => {
+  const postCollection = async (amount: number, settle: { earlySettlement: boolean; rebate: number } = { earlySettlement: false, rebate: 0 }) => {
     if (!token || !selectedRecord) return;
 
     try {
@@ -1283,7 +1159,9 @@ export default function FinanceCollectionsPage() {
         body: JSON.stringify({
           payment_date: collectionDate,
           payment_amount: amount,
-          is_past_data: collectionIsPastData,
+          is_past_data: settle.earlySettlement ? false : collectionIsPastData,
+          early_settlement: settle.earlySettlement,
+          interest_rebate: settle.earlySettlement ? settle.rebate : 0,
           pay_type: collectionPayType,
           reference_no: collectionReference.trim() || null,
           cheque_no: collectionPayType === 'cheque' ? chequeNo.trim() : null,
@@ -1332,6 +1210,11 @@ export default function FinanceCollectionsPage() {
       await openFullRecord(selectedRecord.id, { keepResult: true });
       await fetchFinanceRows(token);
       setCollectionAmount('');
+      if (settle.earlySettlement) {
+        setEarlySettle(false);
+        setSettleQuote(null);
+        setSettleRebate('');
+      }
       setCollectionReference('');
       setChequeNo('');
       setChequeDate('');
@@ -2124,6 +2007,7 @@ export default function FinanceCollectionsPage() {
                           const next = e.target.checked;
                           setCollectionIsPastData(next);
                           setCollectionError('');
+                          if (next && earlySettle) toggleEarlySettle(false);
                           if (!next) setCollectionDate(businessTodayText());
                         }}
                         className="mt-0.5 h-4 w-4 accent-amber-600"
@@ -2137,6 +2021,102 @@ export default function FinanceCollectionsPage() {
                         </span>
                       </span>
                     </label>
+                    <label className={`mb-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer ${earlySettle ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200 bg-slate-50'}`}>
+                      <input
+                        type="checkbox"
+                        checked={earlySettle}
+                        onChange={(e) => toggleEarlySettle(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-indigo-600"
+                      />
+                      <span>
+                        <span className="font-semibold text-slate-900">Early settlement</span>
+                        <span className="block text-xs text-slate-600">
+                          Customer pays off the whole loan now. Interest not yet earned can be deducted (top management only). Capital is always paid in full.
+                        </span>
+                      </span>
+                    </label>
+                    {earlySettle && (
+                      <div className="mb-3 rounded-lg border border-indigo-200 bg-white p-3 text-sm">
+                        {settleLoading ? (
+                          <p className="text-xs font-semibold text-slate-500">Loading settlement amount...</p>
+                        ) : settleError ? (
+                          <p className="text-xs font-semibold text-rose-700">{settleError}</p>
+                        ) : settleQuote ? (
+                          <>
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                              <div>
+                                <p className="text-slate-500">Settlement amount (no deduction)</p>
+                                <p className="font-bold text-slate-900">{formatAmount(settleQuote.payoff_amount)}</p>
+                              </div>
+                              <div>
+                                <p className="text-slate-500">Capital to pay (in full)</p>
+                                <p className="font-bold text-slate-900">{formatAmount(settleQuote.capital_outstanding)}</p>
+                              </div>
+                              <div>
+                                <p className="text-slate-500">Interest still owed (maximum deduction)</p>
+                                <p className="font-bold text-slate-900">{formatAmount(settleQuote.max_rebate)}</p>
+                              </div>
+                              <div>
+                                <p className="text-slate-500">Suggested deduction</p>
+                                <p className="font-bold text-indigo-700">{formatAmount(settleQuote.suggested_rebate)}</p>
+                              </div>
+                            </div>
+                            <p className="mt-2 text-[11px] text-slate-500">
+                              {settleQuote.model === 'speed_draft'
+                                ? 'Speed Draft: settlement = draft value + this month\'s interest not charged yet. Suggested deduction = that interest.'
+                                : settleQuote.model === 'fixed_rate'
+                                  ? `Suggested = interest of the ${settleQuote.future_installments} installment(s) not due yet × ${formatAmount(settleQuote.interest_per_installment)}. Interest of installments already due is not deducted.`
+                                  : 'Suggested = interest still owed less the current period\'s interest.'}
+                              {settleQuote.extra_charges > 0 ? ` Extra charges ${formatAmount(settleQuote.extra_charges)} are not interest and cannot be deducted.` : ''}
+                            </p>
+                            <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1">Interest deduction (you can change it)</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={settleQuote.max_rebate}
+                                  step="0.01"
+                                  value={settleRebate}
+                                  disabled={!settleCanDiscount}
+                                  onChange={(e) => changeSettleRebate(e.target.value)}
+                                  className="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
+                                />
+                                {!settleCanDiscount && (
+                                  <p className="mt-1 text-[11px] font-semibold text-amber-700">Only top management can give a deduction.</p>
+                                )}
+                                {Number(settleRebate || 0) > settleQuote.max_rebate + 0.005 && (
+                                  <p className="mt-1 text-[11px] font-semibold text-rose-700">More than the maximum {formatAmount(settleQuote.max_rebate)}.</p>
+                                )}
+                              </div>
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  disabled={!settleCanDiscount}
+                                  onClick={() => changeSettleRebate(roundCurrency(settleQuote.suggested_rebate).toFixed(2))}
+                                  className="rounded-lg border border-indigo-200 px-2.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                                >
+                                  Use suggested
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => changeSettleRebate('0.00')}
+                                  className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                                >
+                                  No deduction
+                                </button>
+                              </div>
+                              <div className="rounded-lg bg-indigo-50 px-3 py-2">
+                                <p className="text-[11px] text-slate-600">Customer pays</p>
+                                <p className="text-base font-extrabold text-indigo-800">
+                                  {formatAmount(Math.max(settleQuote.payoff_amount - Math.max(Number(settleRebate || 0), 0), 0))}
+                                </p>
+                              </div>
+                            </div>
+                          </>
+                        ) : null}
+                      </div>
+                    )}
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Date</label>
@@ -2144,7 +2124,10 @@ export default function FinanceCollectionsPage() {
                           type="date"
                           value={collectionDate}
                           max={businessTodayText()}
-                          onChange={(e) => setCollectionDate(e.target.value)}
+                          onChange={(e) => {
+                            setCollectionDate(e.target.value);
+                            if (earlySettle && e.target.value) void loadSettlementQuote(e.target.value);
+                          }}
                           className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-900"
                         />
                       </div>
@@ -2155,6 +2138,7 @@ export default function FinanceCollectionsPage() {
                           min={collectionIsPastData ? '0' : '0.01'}
                           step="0.01"
                           value={collectionAmount}
+                          readOnly={earlySettle}
                           onChange={(e) => setCollectionAmount(e.target.value)}
                           className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-900"
                           placeholder="0.00"
@@ -2238,6 +2222,8 @@ export default function FinanceCollectionsPage() {
                         >
                           {collecting
                             ? 'Posting...'
+                            : earlySettle
+                              ? 'Settle Loan'
                             : collectionIsPastData && collectionAmount.trim() !== '' && Number(collectionAmount) === 0
                               ? 'Record Not Paid'
                               : collectionIsPastData
@@ -2319,7 +2305,14 @@ export default function FinanceCollectionsPage() {
                                   {isArrearsRow ? (
                                     <span className="font-semibold text-amber-800" title="Interest moved into the draft value">+{formatAmount(item.interest_charged)} added</span>
                                   ) : (
-                                    formatAmount(item.interest_paid)
+                                    <>
+                                      {formatAmount(item.interest_paid)}
+                                      {toNumber(item.interest_rebate) > 0.009 && (
+                                        <span className="block text-[10px] font-semibold text-indigo-700" title="Early settlement interest deduction">
+                                          Settled early: {formatAmount(item.interest_rebate)} deducted
+                                        </span>
+                                      )}
+                                    </>
                                   )}
                                 </td>
                                 <td className="px-2 py-2">{isArrearsRow ? '—' : formatAmount(item.principal_paid)}</td>
@@ -2519,94 +2512,7 @@ export default function FinanceCollectionsPage() {
                   </button>
                 </div>
               ) : paymentHistoryView ? (
-                <>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 px-3 py-2">
-                      <p className="text-[11px] font-semibold text-slate-500">{paymentHistoryView.isDraft ? 'Opening draft value' : 'Contract total (opening)'}</p>
-                      <p className="text-sm font-bold text-slate-900">{formatAmount(paymentHistoryView.opening)}</p>
-                    </div>
-                    <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 px-3 py-2">
-                      <p className="text-[11px] font-semibold text-slate-500">Total paid</p>
-                      <p className="text-sm font-bold text-emerald-700">{formatAmount(paymentHistoryView.totalPaid)}</p>
-                    </div>
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <p className="text-[11px] font-semibold text-slate-500">{paymentHistoryView.isDraft ? 'Draft balance now' : 'Loan balance now'}</p>
-                      <p className="text-sm font-bold text-slate-900">{formatAmount(paymentHistoryView.currentBalance)}</p>
-                    </div>
-                    <div className="rounded-lg border border-rose-100 bg-rose-50/40 px-3 py-2">
-                      <p className="text-[11px] font-semibold text-slate-500">Arrears now</p>
-                      <p className={`text-sm font-bold ${(paymentHistoryView.currentArrears ?? 0) > 0.009 ? 'text-rose-700' : 'text-slate-900'}`}>
-                        {formatAmount(paymentHistoryView.currentArrears ?? 0)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {paymentHistoryView.lines.length === 0 ? (
-                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/35 p-6 text-center text-sm text-slate-600">
-                      No payments recorded for this loan yet.
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto rounded-lg border border-cyan-100">
-                      <table className="min-w-full text-sm text-left text-slate-700 bg-white">
-                        <thead className="bg-cyan-50/70 text-slate-700">
-                          <tr>
-                            <th className="px-3 py-2 font-semibold">#</th>
-                            <th className="px-3 py-2 font-semibold">Date</th>
-                            <th className="px-3 py-2 font-semibold">Details</th>
-                            <th className="px-3 py-2 font-semibold text-right">Paid Amount</th>
-                            <th className="px-3 py-2 font-semibold text-right" title="Installment or interest that fell due and was not paid">Arrears Amount</th>
-                            <th className="px-3 py-2 font-semibold text-right" title="Total arrears still unpaid after this line">Arrears Balance</th>
-                            <th className="px-3 py-2 font-semibold text-right">{paymentHistoryView.isDraft ? 'Draft Balance' : 'Loan Balance'}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {paymentHistoryView.lines.map((line, index) => {
-                            const isPayment = line.kind === 'payment';
-                            const rowTone = (line.kind === 'due' && line.arrearsAdded !== null) || line.kind === 'contract_end'
-                              ? 'bg-rose-50/60'
-                              : line.kind === 'draft_arrears'
-                                ? 'bg-amber-50/70'
-                                : '';
-                            return (
-                              <tr key={line.key} className={`border-b border-cyan-100 last:border-b-0 ${rowTone}`}>
-                                <td className="px-3 py-2 text-slate-500">{index + 1}</td>
-                                <td className="px-3 py-2 whitespace-nowrap">{formatDate(line.date)}</td>
-                                <td className="px-3 py-2 text-xs">
-                                  {isPayment && <span className="font-semibold text-emerald-800">Payment received</span>}
-                                  {line.kind === 'draft_arrears' && <span className="font-semibold text-amber-800">Interest not paid – added as arrears</span>}
-                                  {line.kind === 'due' && (line.arrearsAdded !== null
-                                    ? <span className="font-semibold text-rose-800">Installment due – not paid</span>
-                                    : <span className="font-semibold text-slate-600">Installment due – covered by earlier payment</span>)}
-                                  {line.kind === 'contract_end' && <span className="font-semibold text-rose-800">Contract ended – whole balance is due</span>}
-                                  {line.lateDays !== null && line.lateDays > 0 && (
-                                    <span className="block text-[11px] text-slate-500">{line.lateDays} day{line.lateDays === 1 ? '' : 's'} late</span>
-                                  )}
-                                  {line.refund > 0.009 && (
-                                    <span className="block text-[11px] text-slate-500">Refunded {formatAmount(line.refund)}</span>
-                                  )}
-                                </td>
-                                <td className="px-3 py-2 text-right whitespace-nowrap">
-                                  {line.paid !== null ? <span className="font-semibold text-emerald-700">{formatAmount(line.paid)}</span> : <span className="text-slate-400">—</span>}
-                                </td>
-                                <td className="px-3 py-2 text-right whitespace-nowrap">
-                                  {line.arrearsAdded !== null ? (
-                                    <span className={`font-semibold ${line.kind === 'draft_arrears' ? 'text-amber-800' : 'text-rose-700'}`}>+{formatAmount(line.arrearsAdded)}</span>
-                                  ) : (
-                                    <span className="text-slate-400">—</span>
-                                  )}
-                                </td>
-                                <td className={`px-3 py-2 text-right whitespace-nowrap ${line.arrearsBalance > 0.009 ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>
-                                  {formatAmount(line.arrearsBalance)}
-                                </td>
-                                <td className="px-3 py-2 text-right font-semibold text-slate-900 whitespace-nowrap">{formatAmount(line.balance)}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </>
+                <FinancePaymentHistoryView history={paymentHistoryView} />
               ) : null}
             </div>
           </div>

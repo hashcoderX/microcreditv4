@@ -733,6 +733,7 @@ export default function MortgageReportsPage() {
                   { label: 'Collection Report', href: '/dashboard/mortgages/reports/collection' },
                   { label: 'Profit Report', href: '/dashboard/mortgages/reports/profit' },
                   { label: 'Portfolio Report', href: '/dashboard/mortgages/reports/portfolio' },
+                  { label: 'PAR Report', href: '/dashboard/mortgages/reports/par' },
                 ].map((link) => (
                   <button
                     key={link.href}

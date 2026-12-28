@@ -1031,6 +1031,1172 @@ class FinanceController extends Controller
         ]);
     }
 
+    /**
+     * Finance / Leasing charges report (date range, default this month to today).
+     * - Contract charges: document, insurance, stamp, processing and other charges on each finance, dated by its
+     *   start date (same rule as "Charges taken" on the Finance page). Status "issued" (default) = active + settled;
+     *   rejected / pending contracts were never given out.
+     * - Extra charges: charges added to a finance later (accounting_loan_extra_charges, product_type finance), dated by charge date.
+     */
+    public function chargesReport(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'status' => ['nullable', 'string', 'max:50'],
+        ]);
+        $today = $this->businessToday()->toDateString();
+        $from = (string) ($validated['from'] ?? $this->businessToday()->startOfMonth()->toDateString());
+        $to = (string) ($validated['to'] ?? $today);
+        if ($from > $to) {
+            return response()->json(['message' => 'The "From" date must be on or before the "To" date.'], 422);
+        }
+        $status = strtolower(trim((string) ($validated['status'] ?? 'issued'))) ?: 'issued';
+
+        $query = Finance::query()
+            ->leftJoin('customers', 'customers.id', '=', 'finances.customer_id')
+            ->leftJoin('companies as branch', 'branch.id', '=', 'finances.branch_id')
+            ->whereBetween('finances.start_date', [$from, $to]);
+        $this->applyFinanceBranchScope($query, $request, 'finances.branch_id');
+        if ($status === 'issued') {
+            $query->whereIn('finances.status', ['active', 'settled']);
+        } elseif ($status !== 'all') {
+            $query->where('finances.status', $status);
+        }
+
+        $rows = $query->orderBy('finances.start_date')->orderBy('finances.id')->get([
+            'finances.id',
+            'finances.start_date',
+            'finances.status',
+            'finances.product_type',
+            'finances.finance_type',
+            'finances.asset_reference',
+            'finances.vehicle_details',
+            'finances.financed_amount',
+            'finances.document_charges',
+            'finances.insurance_charges',
+            'finances.stamp_charges',
+            'finances.processing_fee',
+            'finances.other_charges',
+            'branch.name as branch_name',
+            'customers.customer_code',
+            'customers.first_name',
+            'customers.last_name',
+            'customers.phone',
+        ])->map(function ($row) {
+            $vehicle = is_array($row->vehicle_details) ? $row->vehicle_details : (json_decode((string) ($row->vehicle_details ?? ''), true) ?: []);
+            $document = round((float) ($row->document_charges ?? 0), 2);
+            $insurance = round((float) ($row->insurance_charges ?? 0), 2);
+            $stamp = round((float) ($row->stamp_charges ?? 0), 2);
+            $processing = round((float) ($row->processing_fee ?? 0), 2);
+            $other = round((float) ($row->other_charges ?? 0), 2);
+
+            return [
+                'id' => (int) $row->id,
+                'start_date' => substr((string) $row->start_date, 0, 10),
+                'status' => (string) ($row->status ?? ''),
+                'type' => self::isDraftLoanProductType((string) ($row->product_type ?? '')) ? 'speed_draft' : 'leasing',
+                'product' => (string) ($row->product_type ?: $row->finance_type ?: ''),
+                'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $row->asset_reference ?? ''),
+                'customer_code' => (string) ($row->customer_code ?? ''),
+                'customer_name' => trim(((string) ($row->first_name ?? '')) . ' ' . ((string) ($row->last_name ?? ''))),
+                'phone' => (string) ($row->phone ?? ''),
+                'branch' => (string) ($row->branch_name ?? ''),
+                'financed_amount' => round((float) ($row->financed_amount ?? 0), 2),
+                'document' => $document,
+                'insurance' => $insurance,
+                'stamp' => $stamp,
+                'processing' => $processing,
+                'other' => $other,
+                'total' => round($document + $insurance + $stamp + $processing + $other, 2),
+            ];
+        })->values();
+
+        // Charges added to a finance after it was issued.
+        $extraQuery = DB::table('accounting_loan_extra_charges as extra')
+            ->join('finances', 'finances.id', '=', 'extra.source_loan_id')
+            ->leftJoin('customers', 'customers.id', '=', 'finances.customer_id')
+            ->where('extra.product_type', 'finance')
+            ->whereNull('finances.deleted_at')
+            ->whereBetween('extra.charge_date', [$from, $to]);
+        $this->applyFinanceBranchScope($extraQuery, $request, 'finances.branch_id');
+        $extraRows = $extraQuery->orderBy('extra.charge_date')->orderBy('extra.id')->get([
+            'extra.id',
+            'extra.source_loan_id',
+            'extra.charge_date',
+            'extra.charge_type',
+            'extra.title',
+            'extra.amount',
+            'extra.apply_to_loan_balance',
+            'extra.reference_no',
+            'finances.product_type',
+            'customers.customer_code',
+            'customers.first_name',
+            'customers.last_name',
+        ])->map(fn ($row) => [
+            'id' => (int) $row->id,
+            'finance_id' => (int) $row->source_loan_id,
+            'charge_date' => substr((string) $row->charge_date, 0, 10),
+            'charge_type' => (string) ($row->charge_type ?? ''),
+            'title' => (string) ($row->title ?? ''),
+            'amount' => round((float) ($row->amount ?? 0), 2),
+            'added_to_balance' => (bool) $row->apply_to_loan_balance,
+            'reference' => (string) ($row->reference_no ?? ''),
+            'type' => self::isDraftLoanProductType((string) ($row->product_type ?? '')) ? 'speed_draft' : 'leasing',
+            'customer_code' => (string) ($row->customer_code ?? ''),
+            'customer_name' => trim(((string) ($row->first_name ?? '')) . ' ' . ((string) ($row->last_name ?? ''))),
+        ])->values();
+
+        $sum = fn (string $key): float => round((float) $rows->sum($key), 2);
+
+        return response()->json([
+            'from' => $from,
+            'to' => $to,
+            'today' => $today,
+            'status' => $status,
+            'summary' => [
+                'finances' => $rows->count(),
+                'document' => $sum('document'),
+                'insurance' => $sum('insurance'),
+                'stamp' => $sum('stamp'),
+                'processing' => $sum('processing'),
+                'other' => $sum('other'),
+                'contract_total' => $sum('total'),
+                'extra_count' => $extraRows->count(),
+                'extra_total' => round((float) $extraRows->sum('amount'), 2),
+            ],
+            'rows' => $rows,
+            'extra_rows' => $extraRows,
+        ]);
+    }
+
+    /**
+     * Finance / Leasing collection report: every payment taken in a date range (default: this month to today).
+     * - Payments only (payment_amount > 0). Interest-charge rows made by the system ("system", amount 0) are left out.
+     * - Cash = payment_amount - refund_amount (same as the Summary snapshot). Interest = interest_paid, capital = principal_paid.
+     * - Early settlement deduction (interest_rebate) is shown separately; it is not cash.
+     * - Branch: the loan's branch (same rule as the other finance screens). Deleted payments are not counted.
+     */
+    public function collectionReport(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'type' => ['nullable', 'string', 'in:all,leasing,speed_draft'],
+        ]);
+        $today = $this->businessToday()->toDateString();
+        $from = (string) ($validated['from'] ?? $this->businessToday()->startOfMonth()->toDateString());
+        $to = (string) ($validated['to'] ?? $today);
+        if ($from > $to) {
+            return response()->json(['message' => 'The "From" date must be on or before the "To" date.'], 422);
+        }
+        $type = (string) ($validated['type'] ?? 'all');
+
+        $query = FinanceCollection::query()
+            ->join('finances', 'finances.id', '=', 'finance_collections.finance_id')
+            ->leftJoin('customers', 'customers.id', '=', 'finances.customer_id')
+            ->leftJoin('users as collector', 'collector.id', '=', DB::raw('COALESCE(finance_collections.collector_id, finance_collections.created_by)'))
+            ->leftJoin('companies as branch', 'branch.id', '=', 'finances.branch_id')
+            ->whereNull('finances.deleted_at')
+            ->where('finance_collections.payment_amount', '>', 0)
+            ->whereBetween('finance_collections.payment_date', [$from, $to]);
+        $this->applyFinanceBranchScope($query, $request, 'finances.branch_id');
+
+        $rows = $query
+            ->orderBy('finance_collections.payment_date')
+            ->orderBy('finance_collections.id')
+            ->get([
+                'finance_collections.id',
+                'finance_collections.finance_id',
+                'finance_collections.payment_date',
+                'finance_collections.payment_amount',
+                'finance_collections.refund_amount',
+                'finance_collections.pay_type',
+                'finance_collections.reference_no',
+                'finance_collections.cheque_no',
+                'finance_collections.interest_paid',
+                'finance_collections.principal_paid',
+                'finance_collections.interest_rebate',
+                'finance_collections.arrears',
+                'finance_collections.remaining_capital',
+                'finance_collections.meta',
+                'finances.product_type',
+                'finances.finance_type',
+                'finances.asset_reference',
+                'finances.vehicle_details',
+                'finances.status as finance_status',
+                'finances.balance_amount',
+                'finances.branch_id',
+                'branch.name as branch_name',
+                'customers.customer_code',
+                'customers.first_name',
+                'customers.last_name',
+                'customers.phone',
+                'collector.name as collector_name',
+            ])
+            ->map(function ($row) {
+                $isDraft = self::isDraftLoanProductType((string) ($row->product_type ?? ''));
+                $vehicle = is_array($row->vehicle_details) ? $row->vehicle_details : (json_decode((string) ($row->vehicle_details ?? ''), true) ?: []);
+                $meta = is_array($row->meta) ? $row->meta : (json_decode((string) ($row->meta ?? ''), true) ?: []);
+                $cash = round(max((float) $row->payment_amount - (float) ($row->refund_amount ?? 0), 0), 2);
+
+                return [
+                    'id' => (int) $row->id,
+                    'bill_no' => 'BILL-FIN-' . (int) $row->finance_id . '-' . (int) $row->id,
+                    'finance_id' => (int) $row->finance_id,
+                    'payment_date' => substr((string) $row->payment_date, 0, 10),
+                    'type' => $isDraft ? 'speed_draft' : 'leasing',
+                    'product' => (string) ($row->product_type ?: $row->finance_type ?: ''),
+                    'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $row->asset_reference ?? ''),
+                    'customer_code' => (string) ($row->customer_code ?? ''),
+                    'customer_name' => trim(((string) ($row->first_name ?? '')) . ' ' . ((string) ($row->last_name ?? ''))),
+                    'phone' => (string) ($row->phone ?? ''),
+                    'branch' => (string) ($row->branch_name ?? ''),
+                    'pay_type' => (string) ($row->pay_type ?? ''),
+                    'reference' => (string) ($row->reference_no ?: $row->cheque_no ?: ''),
+                    'collector' => (string) ($row->collector_name ?? ''),
+                    'amount' => $cash,
+                    'interest' => round((float) ($row->interest_paid ?? 0), 2),
+                    'capital' => round((float) ($row->principal_paid ?? 0), 2),
+                    'rebate' => round((float) ($row->interest_rebate ?? 0), 2),
+                    'early_settlement' => !empty($meta['early_settlement']),
+                    'arrears_after' => round((float) ($row->arrears ?? 0), 2),
+                    'capital_after' => round((float) ($row->remaining_capital ?? 0), 2),
+                    'finance_status' => (string) ($row->finance_status ?? ''),
+                ];
+            })
+            ->filter(fn (array $row) => $type === 'all' || $row['type'] === $type)
+            ->values();
+
+        $sum = fn (string $key, ?string $only = null): float => round((float) $rows
+            ->filter(fn ($row) => $only === null || $row['type'] === $only)
+            ->sum($key), 2);
+
+        return response()->json([
+            'from' => $from,
+            'to' => $to,
+            'today' => $today,
+            'type' => $type,
+            'summary' => [
+                'payments' => $rows->count(),
+                'loans' => $rows->pluck('finance_id')->unique()->count(),
+                'amount' => $sum('amount'),
+                'interest' => $sum('interest'),
+                'capital' => $sum('capital'),
+                'rebate' => $sum('rebate'),
+                'leasing_amount' => $sum('amount', 'leasing'),
+                'speed_draft_amount' => $sum('amount', 'speed_draft'),
+            ],
+            'rows' => $rows,
+        ]);
+    }
+
+    /**
+     * Portfolio at Risk (PAR) for finance / leasing (same rules as the microfinance PAR report):
+     * - Active finances only (settled = paid off, owes nothing).
+     * - A finance is late when its stored arrears are more than 0 (the arrears staff see on every finance screen).
+     * - Days late = days since the OLDEST unpaid installment: walk back over the contract schedule dates already
+     *   passed, newest first, taking one installment of the arrears each, until the arrears are used up.
+     *   When the schedule cannot explain the arrears, days are estimated from the number of late installments.
+     * - Capital owed = capital still out (financeCapitalOwed, same as the Summary "Asset value").
+     *   PAR % = capital owed on late finances / all capital owed. Still owed (customer) = balance_amount.
+     */
+    public function parReport(Request $request): JsonResponse
+    {
+        $asOf = $this->businessToday();
+
+        $query = Finance::query()
+            ->with(['customer:id,customer_code,first_name,last_name,phone'])
+            ->where('status', 'active')
+            ->orderBy('id');
+        $this->applyFinanceBranchScope($query, $request);
+        $finances = $query->get();
+        $branchNames = Company::query()->whereIn('id', $finances->pluck('branch_id')->filter()->unique())->pluck('name', 'id');
+
+        $latestCapital = [];
+        $lastPaid = [];
+        if ($finances->isNotEmpty()) {
+            FinanceCollection::query()
+                ->whereIn('finance_id', $finances->pluck('id'))
+                ->orderBy('finance_id')
+                ->orderBy('payment_date')
+                ->orderBy('id')
+                ->get(['finance_id', 'remaining_capital', 'payment_date', 'payment_amount'])
+                ->each(function ($row) use (&$latestCapital, &$lastPaid): void {
+                    $latestCapital[(int) $row->finance_id] = (float) $row->remaining_capital;
+                    if ((float) $row->payment_amount > 0) {
+                        $lastPaid[(int) $row->finance_id] = substr((string) $row->payment_date, 0, 10);
+                    }
+                });
+        }
+
+        $rows = [];
+        foreach ($finances as $finance) {
+            $arrears = round((float) ($finance->arrears ?? 0), 2);
+            $installment = round(max((float) ($finance->installment_amount ?? 0), 0), 2);
+            $late = $arrears > 0.01;
+
+            ['days_late' => $daysLate, 'oldest_unpaid' => $oldestUnpaid, 'estimated' => $estimated, 'late_count' => $lateCount]
+                = $this->financeDaysLate($finance, $arrears, $asOf);
+
+            $customer = $finance->customer;
+            $vehicle = is_array($finance->vehicle_details) ? $finance->vehicle_details : [];
+            $rows[] = [
+                'id' => (int) $finance->id,
+                'customer_code' => (string) ($customer?->customer_code ?? ''),
+                'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                'phone' => (string) ($customer?->phone ?? ''),
+                'branch' => (string) ($branchNames[(int) $finance->branch_id] ?? ''),
+                'type' => self::isDraftLoanProductType((string) ($finance->product_type ?? '')) ? 'speed_draft' : 'leasing',
+                'product' => (string) ($finance->product_type ?: $finance->finance_type ?: ''),
+                'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $finance->asset_reference ?? ''),
+                'frequency' => (string) ($finance->installment_frequency ?? ''),
+                'financed_amount' => round((float) ($finance->financed_amount ?? 0), 2),
+                'installment' => $installment,
+                'paid' => round((float) ($finance->total_paid_amount ?? 0), 2),
+                'still_owed' => round(max((float) ($finance->balance_amount ?? 0), 0), 2),
+                'capital_owed' => $this->financeCapitalOwed($finance, $latestCapital[(int) $finance->id] ?? null),
+                'arrears' => max($arrears, 0),
+                'installments_late' => $lateCount,
+                'oldest_unpaid_date' => $oldestUnpaid,
+                'days_late' => $daysLate,
+                'days_estimated' => $estimated,
+                'bucket' => \App\Services\Microfinance\ParReport::bucketFor($daysLate, $late),
+                'due_date' => $finance->due_date ? substr((string) $finance->due_date, 0, 10) : null,
+                'last_paid' => $lastPaid[(int) $finance->id] ?? null,
+            ];
+        }
+
+        return response()->json(['as_of' => $asOf->toDateString(), 'rows' => $rows]);
+    }
+
+    /**
+     * Active Member report for finance / leasing.
+     * - A member = a customer with at least one ACTIVE finance (settled = paid off, rejected = never issued).
+     * - One row per active finance; the page groups them by customer.
+     * - Contract = refund_amount (total contract payable). Paid = total_paid_amount.
+     *   Still owed = balance_amount (already net of payments, includes extra charges added to the balance).
+     * - Arrears = stored finances.arrears (same figure as every finance screen and the PAR report).
+     */
+    public function activeMembersReport(Request $request): JsonResponse
+    {
+        $asOf = $this->businessToday();
+
+        $query = Finance::query()
+            ->with(['customer:id,customer_code,first_name,last_name,phone,nic_passport'])
+            ->where('status', 'active')
+            ->orderBy('customer_id')
+            ->orderBy('id');
+        $this->applyFinanceBranchScope($query, $request);
+        $finances = $query->get();
+
+        $branchNames = Company::query()->whereIn('id', $finances->pluck('branch_id')->filter()->unique())->pluck('name', 'id');
+        $officerNames = Employee::query()
+            ->whereIn('id', $finances->pluck('responsible_officer_employee_id')->filter()->unique())
+            ->get(['id', 'first_name', 'last_name'])
+            ->mapWithKeys(fn ($employee) => [(int) $employee->id => trim(((string) $employee->first_name) . ' ' . ((string) $employee->last_name))]);
+
+        $lastPaid = [];
+        if ($finances->isNotEmpty()) {
+            FinanceCollection::query()
+                ->whereIn('finance_id', $finances->pluck('id'))
+                ->where('payment_amount', '>', 0)
+                ->groupBy('finance_id')
+                ->selectRaw('finance_id, MAX(payment_date) as last_paid')
+                ->get()
+                ->each(function ($row) use (&$lastPaid): void {
+                    $lastPaid[(int) $row->finance_id] = substr((string) $row->last_paid, 0, 10);
+                });
+        }
+
+        $rows = $finances->map(function (Finance $finance) use ($branchNames, $officerNames, $lastPaid) {
+            $customer = $finance->customer;
+            $vehicle = is_array($finance->vehicle_details) ? $finance->vehicle_details : [];
+            $nextDue = $finance->next_collection_date ?: $finance->due_date;
+
+            return [
+                'id' => (int) $finance->id,
+                'customer_id' => (int) $finance->customer_id,
+                'customer_code' => (string) ($customer?->customer_code ?? ''),
+                'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                'nic' => (string) ($customer?->nic_passport ?? ''),
+                'phone' => (string) ($customer?->phone ?? ''),
+                'branch' => (string) ($branchNames[(int) $finance->branch_id] ?? ''),
+                'officer' => (string) ($officerNames[(int) $finance->responsible_officer_employee_id] ?? ''),
+                'type' => self::isDraftLoanProductType((string) ($finance->product_type ?? '')) ? 'speed_draft' : 'leasing',
+                'product' => (string) ($finance->product_type ?: $finance->finance_type ?: ''),
+                'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $finance->asset_reference ?? ''),
+                'frequency' => (string) ($finance->installment_frequency ?? ''),
+                'start_date' => $finance->start_date ? substr((string) $finance->start_date, 0, 10) : null,
+                'end_date' => $finance->finance_end_date ? substr((string) $finance->finance_end_date, 0, 10) : null,
+                'financed_amount' => round((float) ($finance->financed_amount ?? 0), 2),
+                'installment' => round(max((float) ($finance->installment_amount ?? 0), 0), 2),
+                'contract' => round((float) ($finance->refund_amount ?? 0), 2),
+                'paid' => round((float) ($finance->total_paid_amount ?? 0), 2),
+                'still_owed' => round(max((float) ($finance->balance_amount ?? 0), 0), 2),
+                'arrears' => round(max((float) ($finance->arrears ?? 0), 0), 2),
+                'next_due' => $nextDue ? substr((string) $nextDue, 0, 10) : null,
+                'last_paid' => $lastPaid[(int) $finance->id] ?? null,
+            ];
+        })->values();
+
+        return response()->json(['as_of' => $asOf->toDateString(), 'rows' => $rows]);
+    }
+
+    /**
+     * Not Paid report for finance / leasing (follow-up list).
+     * - Period: one day (date) or a range (date_from + date_to). Default: today (business date). No future dates.
+     * - Rows: ACTIVE finances started on or before the period end with NO payment (payment_amount > 0) in the period.
+     * - "Due" = the finance has arrears, or its next installment date is on or before the period end.
+     *   To collect = the larger of arrears and (installment when the next date has come) - arrears already include
+     *   passed installments, so they are never added twice.
+     * - Still owed = balance_amount; arrears = stored finances.arrears (same as the PAR / Active Member reports).
+     */
+    public function notPaidReport(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $today = $this->businessToday()->toDateString();
+        $periodFrom = $validated['date_from'] ?? $validated['date'] ?? $today;
+        $periodTo = $validated['date_to'] ?? $validated['date'] ?? ($validated['date_from'] ?? null ? $today : $periodFrom);
+        if ($periodFrom > $periodTo) {
+            return response()->json(['message' => 'The "From" date must be on or before the "To" date.'], 422);
+        }
+        if ($periodTo > $today) {
+            return response()->json(['message' => 'The date cannot be after today (' . $today . ').'], 422);
+        }
+
+        $query = Finance::query()
+            ->with(['customer:id,customer_code,first_name,last_name,phone,nic_passport'])
+            ->where('status', 'active')
+            ->where(fn ($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $periodTo))
+            ->orderBy('id');
+        $this->applyFinanceBranchScope($query, $request);
+        $finances = $query->get();
+
+        $paidInPeriod = [];
+        $lastPaid = [];
+        if ($finances->isNotEmpty()) {
+            $ids = $finances->pluck('id');
+            $paidInPeriod = FinanceCollection::query()
+                ->whereIn('finance_id', $ids)
+                ->where('payment_amount', '>', 0)
+                ->whereDate('payment_date', '>=', $periodFrom)
+                ->whereDate('payment_date', '<=', $periodTo)
+                ->distinct()
+                ->pluck('finance_id')
+                ->map(fn ($id) => (int) $id)
+                ->flip()
+                ->all();
+            // Last payment on or before the period end (what staff knew on that day).
+            FinanceCollection::query()
+                ->whereIn('finance_id', $ids)
+                ->where('payment_amount', '>', 0)
+                ->whereDate('payment_date', '<=', $periodTo)
+                ->groupBy('finance_id')
+                ->selectRaw('finance_id, MAX(payment_date) as last_paid')
+                ->get()
+                ->each(function ($row) use (&$lastPaid): void {
+                    $lastPaid[(int) $row->finance_id] = substr((string) $row->last_paid, 0, 10);
+                });
+        }
+
+        $unpaid = $finances->reject(fn (Finance $finance) => isset($paidInPeriod[(int) $finance->id]));
+        $branchNames = Company::query()->whereIn('id', $unpaid->pluck('branch_id')->filter()->unique())->pluck('name', 'id');
+        $officerNames = Employee::query()
+            ->whereIn('id', $unpaid->pluck('responsible_officer_employee_id')->filter()->unique())
+            ->get(['id', 'first_name', 'last_name'])
+            ->mapWithKeys(fn ($employee) => [(int) $employee->id => trim(((string) $employee->first_name) . ' ' . ((string) $employee->last_name))]);
+
+        $periodEnd = Carbon::parse($periodTo)->startOfDay();
+        $rows = $unpaid->map(function (Finance $finance) use ($branchNames, $officerNames, $lastPaid, $periodTo, $periodEnd) {
+            $customer = $finance->customer;
+            $vehicle = is_array($finance->vehicle_details) ? $finance->vehicle_details : [];
+            $nextDueRaw = $finance->next_collection_date ?: $finance->due_date;
+            $nextDue = $nextDueRaw ? substr((string) $nextDueRaw, 0, 10) : null;
+            $arrears = round(max((float) ($finance->arrears ?? 0), 0), 2);
+            $installment = round(max((float) ($finance->installment_amount ?? 0), 0), 2);
+            $stillOwed = round(max((float) ($finance->balance_amount ?? 0), 0), 2);
+            $installmentDue = $nextDue !== null && $nextDue <= $periodTo;
+            $due = $arrears > 0.01 || $installmentDue;
+            $toCollect = $due ? min(max($arrears, $installmentDue ? $installment : 0), $stillOwed) : 0.0;
+            $last = $lastPaid[(int) $finance->id] ?? null;
+            $sinceFrom = $last ?? ($finance->start_date ? substr((string) $finance->start_date, 0, 10) : null);
+
+            return [
+                'id' => (int) $finance->id,
+                'customer_id' => (int) $finance->customer_id,
+                'customer_code' => (string) ($customer?->customer_code ?? ''),
+                'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                'nic' => (string) ($customer?->nic_passport ?? ''),
+                'phone' => (string) ($customer?->phone ?? ''),
+                'branch' => (string) ($branchNames[(int) $finance->branch_id] ?? ''),
+                'officer' => (string) ($officerNames[(int) $finance->responsible_officer_employee_id] ?? ''),
+                'type' => self::isDraftLoanProductType((string) ($finance->product_type ?? '')) ? 'speed_draft' : 'leasing',
+                'product' => (string) ($finance->product_type ?: $finance->finance_type ?: ''),
+                'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $finance->asset_reference ?? ''),
+                'frequency' => (string) ($finance->installment_frequency ?? ''),
+                'installment' => $installment,
+                'still_owed' => $stillOwed,
+                'arrears' => $arrears,
+                'next_due' => $nextDue,
+                'due' => $due,
+                'to_collect' => round($toCollect, 2),
+                'last_paid' => $last,
+                'days_since_paid' => $sinceFrom ? (int) Carbon::parse($sinceFrom)->startOfDay()->diffInDays($periodEnd) : null,
+                'never_paid' => $last === null,
+            ];
+        })->sortByDesc('to_collect')->values();
+
+        return response()->json([
+            'from' => $periodFrom,
+            'to' => $periodTo,
+            'today' => $today,
+            'active_count' => $finances->count(),
+            'paid_count' => count($paidInPeriod),
+            'rows' => $rows,
+        ]);
+    }
+
+    /**
+     * Disbursement report for finance / leasing.
+     * - Finances started (start_date) in the period. Status "issued" (default) = active + settled, same as the
+     *   Charges report; rejected finances were never paid out.
+     * - Disbursed = financed_amount (same figure the accounting expense summary uses for finance disbursement).
+     *   Charges are shown on their own: the system does not record whether they were taken from the payout.
+     * - Contract = refund_amount, paid = total_paid_amount, still owed = balance_amount (0 when settled),
+     *   arrears = stored arrears (active only).
+     */
+    public function disbursementReport(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'status' => ['nullable', 'string', 'in:issued,all,active,settled,rejected'],
+        ]);
+        $today = $this->businessToday()->toDateString();
+        $from = (string) ($validated['from'] ?? $this->businessToday()->startOfMonth()->toDateString());
+        $to = (string) ($validated['to'] ?? $today);
+        if ($from > $to) {
+            return response()->json(['message' => 'The "From" date must be on or before the "To" date.'], 422);
+        }
+        $status = strtolower(trim((string) ($validated['status'] ?? 'issued'))) ?: 'issued';
+
+        $query = Finance::query()
+            ->with(['customer:id,customer_code,first_name,last_name,phone,nic_passport'])
+            ->whereDate('start_date', '>=', $from)
+            ->whereDate('start_date', '<=', $to)
+            ->orderBy('start_date')
+            ->orderBy('id');
+        $this->applyFinanceBranchScope($query, $request);
+        if ($status === 'issued') {
+            $query->whereIn('status', ['active', 'settled']);
+        } elseif ($status !== 'all') {
+            $query->where('status', $status);
+        }
+        $finances = $query->get();
+
+        $branchNames = Company::query()->whereIn('id', $finances->pluck('branch_id')->filter()->unique())->pluck('name', 'id');
+        $officerNames = Employee::query()
+            ->whereIn('id', $finances->pluck('responsible_officer_employee_id')->filter()->unique())
+            ->get(['id', 'first_name', 'last_name'])
+            ->mapWithKeys(fn ($employee) => [(int) $employee->id => trim(((string) $employee->first_name) . ' ' . ((string) $employee->last_name))]);
+
+        $rows = $finances->map(function (Finance $finance) use ($branchNames, $officerNames) {
+            $customer = $finance->customer;
+            $vehicle = is_array($finance->vehicle_details) ? $finance->vehicle_details : [];
+            $state = strtolower((string) $finance->status);
+            $charges = round(
+                (float) ($finance->document_charges ?? 0) + (float) ($finance->insurance_charges ?? 0) + (float) ($finance->stamp_charges ?? 0)
+                + (float) ($finance->processing_fee ?? 0) + (float) ($finance->other_charges ?? 0),
+                2
+            );
+
+            return [
+                'id' => (int) $finance->id,
+                'start_date' => substr((string) $finance->start_date, 0, 10),
+                'end_date' => $finance->finance_end_date ? substr((string) $finance->finance_end_date, 0, 10) : null,
+                'status' => $state,
+                'customer_id' => (int) $finance->customer_id,
+                'customer_code' => (string) ($customer?->customer_code ?? ''),
+                'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                'nic' => (string) ($customer?->nic_passport ?? ''),
+                'phone' => (string) ($customer?->phone ?? ''),
+                'branch' => (string) ($branchNames[(int) $finance->branch_id] ?? ''),
+                'officer' => (string) ($officerNames[(int) $finance->responsible_officer_employee_id] ?? ''),
+                'type' => self::isDraftLoanProductType((string) ($finance->product_type ?? '')) ? 'speed_draft' : 'leasing',
+                'product' => (string) ($finance->product_type ?: $finance->finance_type ?: ''),
+                'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $finance->asset_reference ?? ''),
+                'asset_value' => round((float) ($finance->amount ?? 0), 2),
+                'down_payment' => round((float) ($finance->down_payment ?? 0), 2),
+                'disbursed' => round((float) ($finance->financed_amount ?? 0), 2),
+                'charges' => $charges,
+                'interest_rate' => round((float) ($finance->interest_rate ?? 0), 4),
+                'tenure_months' => (int) ($finance->tenure_months ?? 0),
+                'frequency' => (string) ($finance->installment_frequency ?? ''),
+                'installment' => round(max((float) ($finance->installment_amount ?? 0), 0), 2),
+                'contract' => round((float) ($finance->refund_amount ?? 0), 2),
+                'paid' => round((float) ($finance->total_paid_amount ?? 0), 2),
+                'still_owed' => $state === 'active' ? round(max((float) ($finance->balance_amount ?? 0), 0), 2) : 0.0,
+                'arrears' => $state === 'active' ? round(max((float) ($finance->arrears ?? 0), 0), 2) : 0.0,
+            ];
+        })->values();
+
+        return response()->json(['from' => $from, 'to' => $to, 'today' => $today, 'status' => $status, 'rows' => $rows]);
+    }
+
+    /**
+     * Days late for a finance with arrears (PAR and Repayment reports share this):
+     * walk back over the contract dates already passed (before $asOf), newest first, taking one installment
+     * of the arrears each, until the arrears are used up; the oldest one reached is the oldest unpaid date.
+     * When the schedule cannot explain the arrears, days are estimated from the number of late installments.
+     *
+     * @return array{days_late: int, oldest_unpaid: ?string, estimated: bool, late_count: int}
+     */
+    private function financeDaysLate(Finance $finance, float $arrears, Carbon $asOf): array
+    {
+        if ($arrears <= 0.01) {
+            return ['days_late' => 0, 'oldest_unpaid' => null, 'estimated' => false, 'late_count' => 0];
+        }
+
+        $due = array_values(array_filter(
+            $this->financeContractSchedule($finance),
+            static fn (array $row): bool => $row['due_date']->lt($asOf)
+        ));
+        $left = $arrears;
+        $lateCount = 0;
+        $oldest = null;
+        for ($i = count($due) - 1; $i >= 0 && $left > 0.01; $i--) {
+            $left = round($left - max($due[$i]['amount'], 0.01), 2);
+            $lateCount++;
+            $oldest = $due[$i]['due_date'];
+        }
+        if ($oldest !== null && $left <= 0.01) {
+            return ['days_late' => (int) $oldest->diffInDays($asOf), 'oldest_unpaid' => $oldest->toDateString(), 'estimated' => false, 'late_count' => $lateCount];
+        }
+
+        // Estimate: one period per late installment.
+        $installment = max((float) ($finance->installment_amount ?? 0), 0);
+        $lateCount = $installment > 0 ? max((int) ceil($arrears / $installment - 0.0001), 1) : 1;
+        $unit = match (strtolower((string) $finance->installment_frequency)) {
+            'daily' => 1,
+            'weekly' => 7,
+            'quarterly' => 91,
+            'yearly' => 365,
+            default => 30,
+        };
+
+        return ['days_late' => $lateCount * $unit, 'oldest_unpaid' => null, 'estimated' => true, 'late_count' => $lateCount];
+    }
+
+    /**
+     * Repayment report for finance / leasing (how well each finance is being repaid).
+     * - Finances: active (default), settled, or both ("all"). Rejected finances were never paid out.
+     * - Paid = total_paid_amount. Arrears = stored finances.arrears (same as PAR / Not Paid / Active Member).
+     * - Should have paid by today = paid + arrears (a finance paid ahead has 0 arrears, so it shows 100%).
+     *   On-time % = paid / (paid + arrears). Contract progress % = paid / contract (refund_amount).
+     * - Rating: Excellent = no arrears, Good = on-time 90%+, Watch = 70% - 90%, Critical = under 70%.
+     * - Days late: shared financeDaysLate (same as the PAR report).
+     * - Month columns: payments (payment_amount > 0, not deleted) in the chosen month (YYYY-MM).
+     */
+    public function repaymentReport(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'month' => ['nullable', 'date_format:Y-m'],
+            'status' => ['nullable', 'string', 'in:active,settled,all'],
+        ]);
+        $asOf = $this->businessToday();
+        $month = (string) ($validated['month'] ?? $asOf->format('Y-m'));
+        $monthStart = Carbon::createFromFormat('Y-m-d', $month . '-01')->startOfDay();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+        $status = (string) ($validated['status'] ?? 'active');
+
+        $query = Finance::query()
+            ->with(['customer:id,customer_code,first_name,last_name,phone,nic_passport'])
+            ->whereIn('status', $status === 'all' ? ['active', 'settled'] : [$status])
+            ->orderBy('id');
+        $this->applyFinanceBranchScope($query, $request);
+        $finances = $query->get();
+
+        $branchNames = Company::query()->whereIn('id', $finances->pluck('branch_id')->filter()->unique())->pluck('name', 'id');
+        $officerNames = Employee::query()
+            ->whereIn('id', $finances->pluck('responsible_officer_employee_id')->filter()->unique())
+            ->get(['id', 'first_name', 'last_name'])
+            ->mapWithKeys(fn ($employee) => [(int) $employee->id => trim(((string) $employee->first_name) . ' ' . ((string) $employee->last_name))]);
+
+        $lastPaid = [];
+        $monthPaid = [];
+        $monthCount = [];
+        if ($finances->isNotEmpty()) {
+            $ids = $finances->pluck('id');
+            FinanceCollection::query()
+                ->whereIn('finance_id', $ids)
+                ->where('payment_amount', '>', 0)
+                ->groupBy('finance_id')
+                ->selectRaw('finance_id, MAX(payment_date) as last_paid')
+                ->get()
+                ->each(function ($row) use (&$lastPaid): void {
+                    $lastPaid[(int) $row->finance_id] = substr((string) $row->last_paid, 0, 10);
+                });
+            FinanceCollection::query()
+                ->whereIn('finance_id', $ids)
+                ->where('payment_amount', '>', 0)
+                ->whereDate('payment_date', '>=', $monthStart->toDateString())
+                ->whereDate('payment_date', '<=', $monthEnd->toDateString())
+                ->groupBy('finance_id')
+                ->selectRaw('finance_id, ROUND(SUM(payment_amount), 2) as paid, COUNT(*) as payments')
+                ->get()
+                ->each(function ($row) use (&$monthPaid, &$monthCount): void {
+                    $monthPaid[(int) $row->finance_id] = round((float) $row->paid, 2);
+                    $monthCount[(int) $row->finance_id] = (int) $row->payments;
+                });
+        }
+
+        $rows = $finances->map(function (Finance $finance) use ($asOf, $branchNames, $officerNames, $lastPaid, $monthPaid, $monthCount) {
+            $state = strtolower((string) $finance->status);
+            $active = $state === 'active';
+            $paid = round(max((float) ($finance->total_paid_amount ?? 0), 0), 2);
+            $contract = round(max((float) ($finance->refund_amount ?? 0), 0), 2);
+            $arrears = $active ? round(max((float) ($finance->arrears ?? 0), 0), 2) : 0.0;
+            $shouldHavePaid = round($paid + $arrears, 2);
+            $onTime = $shouldHavePaid > 0 ? round($paid / $shouldHavePaid * 100, 2) : 100.0;
+            $rating = $arrears <= 0.01 ? 'excellent' : ($onTime >= 90 ? 'good' : ($onTime >= 70 ? 'watch' : 'critical'));
+            $late = $active ? $this->financeDaysLate($finance, $arrears, $asOf) : ['days_late' => 0, 'oldest_unpaid' => null, 'estimated' => false, 'late_count' => 0];
+            $customer = $finance->customer;
+            $vehicle = is_array($finance->vehicle_details) ? $finance->vehicle_details : [];
+            $nextDue = $finance->next_collection_date ?: $finance->due_date;
+
+            return [
+                'id' => (int) $finance->id,
+                'status' => $state,
+                'customer_id' => (int) $finance->customer_id,
+                'customer_code' => (string) ($customer?->customer_code ?? ''),
+                'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                'nic' => (string) ($customer?->nic_passport ?? ''),
+                'phone' => (string) ($customer?->phone ?? ''),
+                'branch' => (string) ($branchNames[(int) $finance->branch_id] ?? ''),
+                'officer' => (string) ($officerNames[(int) $finance->responsible_officer_employee_id] ?? ''),
+                'type' => self::isDraftLoanProductType((string) ($finance->product_type ?? '')) ? 'speed_draft' : 'leasing',
+                'product' => (string) ($finance->product_type ?: $finance->finance_type ?: ''),
+                'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $finance->asset_reference ?? ''),
+                'start_date' => $finance->start_date ? substr((string) $finance->start_date, 0, 10) : null,
+                'end_date' => $finance->finance_end_date ? substr((string) $finance->finance_end_date, 0, 10) : null,
+                'financed_amount' => round((float) ($finance->financed_amount ?? 0), 2),
+                'installment' => round(max((float) ($finance->installment_amount ?? 0), 0), 2),
+                'frequency' => (string) ($finance->installment_frequency ?? ''),
+                'contract' => $contract,
+                'paid' => $paid,
+                'still_owed' => $active ? round(max((float) ($finance->balance_amount ?? 0), 0), 2) : 0.0,
+                'arrears' => $arrears,
+                'should_have_paid' => $shouldHavePaid,
+                'on_time_pct' => $onTime,
+                'progress_pct' => $contract > 0 ? round(min($paid / $contract * 100, 100), 2) : ($state === 'settled' ? 100.0 : 0.0),
+                'rating' => $rating,
+                'days_late' => $late['days_late'],
+                'days_estimated' => $late['estimated'],
+                'oldest_unpaid_date' => $late['oldest_unpaid'],
+                'next_due' => $active && $nextDue ? substr((string) $nextDue, 0, 10) : null,
+                'last_paid' => $lastPaid[(int) $finance->id] ?? null,
+                'month_paid' => $monthPaid[(int) $finance->id] ?? 0.0,
+                'month_payments' => $monthCount[(int) $finance->id] ?? 0,
+            ];
+        })->values();
+
+        return response()->json([
+            'as_of' => $asOf->toDateString(),
+            'month' => $month,
+            'status' => $status,
+            'rows' => $rows,
+        ]);
+    }
+
+    /**
+     * Customer payment history for finance / leasing.
+     * - Without customer_id: every customer who has a finance (rejected ones left out), with totals, for the picker.
+     * - With customer_id: that customer's finances and every payment on them (optional from / to on the payment date).
+     * Payment rules = the Collection report: payment_amount > 0, not deleted, cash = payment_amount - refund_amount,
+     * interest = interest_paid, capital = principal_paid, early settlement deduction = interest_rebate (not cash).
+     * Still owed = balance_amount (0 when settled); arrears = stored arrears (active only).
+     */
+    public function customerHistoryReport(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'customer_id' => ['nullable', 'integer', 'min:1'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $customerId = (int) ($validated['customer_id'] ?? 0);
+        $from = $validated['from'] ?? null;
+        $to = $validated['to'] ?? null;
+        if ($from && $to && $from > $to) {
+            return response()->json(['message' => 'The "From" date must be on or before the "To" date.'], 422);
+        }
+
+        $query = Finance::query()
+            ->with(['customer:id,customer_code,first_name,last_name,phone,nic_passport'])
+            ->where('status', '!=', 'rejected')
+            ->when($customerId > 0, fn ($q) => $q->where('customer_id', $customerId))
+            ->orderBy('id');
+        $this->applyFinanceBranchScope($query, $request);
+        $finances = $query->get();
+
+        $paidStats = [];
+        if ($finances->isNotEmpty()) {
+            FinanceCollection::query()
+                ->whereIn('finance_id', $finances->pluck('id'))
+                ->where('payment_amount', '>', 0)
+                ->groupBy('finance_id')
+                ->selectRaw('finance_id, COUNT(*) as payments, MAX(payment_date) as last_paid, MIN(payment_date) as first_paid')
+                ->get()
+                ->each(function ($row) use (&$paidStats): void {
+                    $paidStats[(int) $row->finance_id] = [
+                        'payments' => (int) $row->payments,
+                        'last_paid' => substr((string) $row->last_paid, 0, 10),
+                        'first_paid' => substr((string) $row->first_paid, 0, 10),
+                    ];
+                });
+        }
+
+        $financeRows = $finances->map(function (Finance $finance) use ($paidStats) {
+            $state = strtolower((string) $finance->status);
+            $active = $state === 'active';
+            $vehicle = is_array($finance->vehicle_details) ? $finance->vehicle_details : [];
+            $stats = $paidStats[(int) $finance->id] ?? null;
+
+            return [
+                'id' => (int) $finance->id,
+                'customer_id' => (int) $finance->customer_id,
+                'status' => $state,
+                'type' => self::isDraftLoanProductType((string) ($finance->product_type ?? '')) ? 'speed_draft' : 'leasing',
+                'product' => (string) ($finance->product_type ?: $finance->finance_type ?: ''),
+                'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $finance->asset_reference ?? ''),
+                'start_date' => $finance->start_date ? substr((string) $finance->start_date, 0, 10) : null,
+                'end_date' => $finance->finance_end_date ? substr((string) $finance->finance_end_date, 0, 10) : null,
+                'financed_amount' => round((float) ($finance->financed_amount ?? 0), 2),
+                'installment' => round(max((float) ($finance->installment_amount ?? 0), 0), 2),
+                'frequency' => (string) ($finance->installment_frequency ?? ''),
+                'contract' => round((float) ($finance->refund_amount ?? 0), 2),
+                'paid' => round((float) ($finance->total_paid_amount ?? 0), 2),
+                'still_owed' => $active ? round(max((float) ($finance->balance_amount ?? 0), 0), 2) : 0.0,
+                'arrears' => $active ? round(max((float) ($finance->arrears ?? 0), 0), 2) : 0.0,
+                'payments' => $stats['payments'] ?? 0,
+                'first_paid' => $stats['first_paid'] ?? null,
+                'last_paid' => $stats['last_paid'] ?? null,
+            ];
+        })->values();
+
+        $customerOf = function (Finance $finance): array {
+            $customer = $finance->customer;
+
+            return [
+                'customer_id' => (int) $finance->customer_id,
+                'customer_code' => (string) ($customer?->customer_code ?? ''),
+                'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                'nic' => (string) ($customer?->nic_passport ?? ''),
+                'phone' => (string) ($customer?->phone ?? ''),
+            ];
+        };
+
+        if ($customerId <= 0) {
+            // Picker: one line per customer.
+            $customers = $finances->groupBy('customer_id')->map(function ($list) use ($customerOf, $financeRows) {
+                $rows = $financeRows->whereIn('id', $list->pluck('id')->all());
+                $vehicles = $rows->pluck('vehicle_no')->filter()->unique()->values()->all();
+
+                return $customerOf($list->first()) + [
+                    'finances' => $rows->count(),
+                    'active' => $rows->where('status', 'active')->count(),
+                    'vehicles' => $vehicles,
+                    'paid' => round((float) $rows->sum('paid'), 2),
+                    'still_owed' => round((float) $rows->sum('still_owed'), 2),
+                    'arrears' => round((float) $rows->sum('arrears'), 2),
+                    'payments' => (int) $rows->sum('payments'),
+                    'last_paid' => $rows->pluck('last_paid')->filter()->max(),
+                ];
+            })->values();
+
+            return response()->json(['customers' => $customers]);
+        }
+
+        if ($finances->isEmpty()) {
+            return response()->json(['message' => 'No finances found for this customer.'], 404);
+        }
+
+        $payments = FinanceCollection::query()
+            ->leftJoin('users as collector', 'collector.id', '=', DB::raw('COALESCE(finance_collections.collector_id, finance_collections.created_by)'))
+            ->whereIn('finance_collections.finance_id', $finances->pluck('id'))
+            ->where('finance_collections.payment_amount', '>', 0)
+            ->when($from, fn ($q) => $q->whereDate('finance_collections.payment_date', '>=', $from))
+            ->when($to, fn ($q) => $q->whereDate('finance_collections.payment_date', '<=', $to))
+            ->orderBy('finance_collections.payment_date')
+            ->orderBy('finance_collections.id')
+            ->get([
+                'finance_collections.id',
+                'finance_collections.finance_id',
+                'finance_collections.payment_date',
+                'finance_collections.payment_amount',
+                'finance_collections.refund_amount',
+                'finance_collections.pay_type',
+                'finance_collections.reference_no',
+                'finance_collections.cheque_no',
+                'finance_collections.interest_paid',
+                'finance_collections.principal_paid',
+                'finance_collections.interest_rebate',
+                'finance_collections.arrears',
+                'finance_collections.meta',
+                'collector.name as collector_name',
+            ])
+            ->map(function ($row) {
+                $meta = is_array($row->meta) ? $row->meta : (json_decode((string) ($row->meta ?? ''), true) ?: []);
+
+                return [
+                    'id' => (int) $row->id,
+                    'bill_no' => 'BILL-FIN-' . (int) $row->finance_id . '-' . (int) $row->id,
+                    'finance_id' => (int) $row->finance_id,
+                    'payment_date' => substr((string) $row->payment_date, 0, 10),
+                    'pay_type' => (string) ($row->pay_type ?? ''),
+                    'reference' => (string) ($row->reference_no ?: $row->cheque_no ?: ''),
+                    'collector' => (string) ($row->collector_name ?? ''),
+                    'amount' => round(max((float) $row->payment_amount - (float) ($row->refund_amount ?? 0), 0), 2),
+                    'refund' => round(max((float) ($row->refund_amount ?? 0), 0), 2),
+                    'interest' => round((float) ($row->interest_paid ?? 0), 2),
+                    'capital' => round((float) ($row->principal_paid ?? 0), 2),
+                    'rebate' => round(max((float) ($row->interest_rebate ?? 0), 0), 2),
+                    'arrears_after' => round(max((float) ($row->arrears ?? 0), 0), 2),
+                    'early_settlement' => (bool) ($meta['early_settlement'] ?? false),
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'customer' => $customerOf($finances->first()),
+            'from' => $from,
+            'to' => $to,
+            'finances' => $financeRows,
+            'payments' => $payments,
+        ]);
+    }
+
+    /**
+     * Outstanding customers for finance / leasing: every ACTIVE finance that still owes (balance_amount > 0).
+     * - Still owed = balance_amount. Capital owed = financeCapitalOwed (same as Summary "Asset value" / PAR).
+     * - Arrears = stored arrears; days late = financeDaysLate (same as PAR).
+     * - Paid in period: payments (payment_amount > 0, not deleted) in the chosen day / range (default today; no future dates).
+     */
+    public function outstandingReport(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $asOf = $this->businessToday();
+        $today = $asOf->toDateString();
+        $periodFrom = (string) ($validated['date_from'] ?? $today);
+        $periodTo = (string) ($validated['date_to'] ?? (isset($validated['date_from']) ? $today : $periodFrom));
+        if ($periodFrom > $periodTo) {
+            return response()->json(['message' => 'The "From" date must be on or before the "To" date.'], 422);
+        }
+        if ($periodTo > $today) {
+            return response()->json(['message' => 'The date cannot be after today (' . $today . ').'], 422);
+        }
+
+        $query = Finance::query()
+            ->with(['customer:id,customer_code,first_name,last_name,phone,nic_passport'])
+            ->where('status', 'active')
+            ->where('balance_amount', '>', 0.009)
+            ->orderBy('id');
+        $this->applyFinanceBranchScope($query, $request);
+        $finances = $query->get();
+
+        $branchNames = Company::query()->whereIn('id', $finances->pluck('branch_id')->filter()->unique())->pluck('name', 'id');
+        $officerNames = Employee::query()
+            ->whereIn('id', $finances->pluck('responsible_officer_employee_id')->filter()->unique())
+            ->get(['id', 'first_name', 'last_name'])
+            ->mapWithKeys(fn ($employee) => [(int) $employee->id => trim(((string) $employee->first_name) . ' ' . ((string) $employee->last_name))]);
+
+        $latestCapital = [];
+        $lastPaid = [];
+        $periodPaid = [];
+        $periodCount = [];
+        if ($finances->isNotEmpty()) {
+            FinanceCollection::query()
+                ->whereIn('finance_id', $finances->pluck('id'))
+                ->orderBy('finance_id')
+                ->orderBy('payment_date')
+                ->orderBy('id')
+                ->get(['finance_id', 'remaining_capital', 'payment_date', 'payment_amount', 'refund_amount'])
+                ->each(function ($row) use (&$latestCapital, &$lastPaid, &$periodPaid, &$periodCount, $periodFrom, $periodTo): void {
+                    $id = (int) $row->finance_id;
+                    // Same as the PAR report: latest remaining capital on any collection row.
+                    $latestCapital[$id] = (float) $row->remaining_capital;
+                    if ((float) $row->payment_amount <= 0) {
+                        return;
+                    }
+                    $date = substr((string) $row->payment_date, 0, 10);
+                    $lastPaid[$id] = $date;
+                    if ($date >= $periodFrom && $date <= $periodTo) {
+                        $periodPaid[$id] = round(($periodPaid[$id] ?? 0) + max((float) $row->payment_amount - (float) ($row->refund_amount ?? 0), 0), 2);
+                        $periodCount[$id] = ($periodCount[$id] ?? 0) + 1;
+                    }
+                });
+        }
+
+        $rows = $finances->map(function (Finance $finance) use ($asOf, $today, $branchNames, $officerNames, $latestCapital, $lastPaid, $periodPaid, $periodCount) {
+            $id = (int) $finance->id;
+            $arrears = round(max((float) ($finance->arrears ?? 0), 0), 2);
+            $late = $this->financeDaysLate($finance, $arrears, $asOf);
+            $customer = $finance->customer;
+            $vehicle = is_array($finance->vehicle_details) ? $finance->vehicle_details : [];
+            $nextDue = $finance->next_collection_date ?: $finance->due_date;
+            $endDate = $finance->finance_end_date ? substr((string) $finance->finance_end_date, 0, 10) : null;
+
+            return [
+                'id' => $id,
+                'customer_id' => (int) $finance->customer_id,
+                'customer_code' => (string) ($customer?->customer_code ?? ''),
+                'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                'nic' => (string) ($customer?->nic_passport ?? ''),
+                'phone' => (string) ($customer?->phone ?? ''),
+                'branch' => (string) ($branchNames[(int) $finance->branch_id] ?? ''),
+                'officer' => (string) ($officerNames[(int) $finance->responsible_officer_employee_id] ?? ''),
+                'type' => self::isDraftLoanProductType((string) ($finance->product_type ?? '')) ? 'speed_draft' : 'leasing',
+                'product' => (string) ($finance->product_type ?: $finance->finance_type ?: ''),
+                'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $finance->asset_reference ?? ''),
+                'start_date' => $finance->start_date ? substr((string) $finance->start_date, 0, 10) : null,
+                'end_date' => $endDate,
+                'contract_ended' => $endDate !== null && $endDate < $today,
+                'installment' => round(max((float) ($finance->installment_amount ?? 0), 0), 2),
+                'frequency' => (string) ($finance->installment_frequency ?? ''),
+                'contract' => round((float) ($finance->refund_amount ?? 0), 2),
+                'paid' => round((float) ($finance->total_paid_amount ?? 0), 2),
+                'still_owed' => round(max((float) ($finance->balance_amount ?? 0), 0), 2),
+                'capital_owed' => $this->financeCapitalOwed($finance, $latestCapital[$id] ?? null),
+                'arrears' => $arrears,
+                'days_late' => $late['days_late'],
+                'days_estimated' => $late['estimated'],
+                'next_due' => $nextDue ? substr((string) $nextDue, 0, 10) : null,
+                'last_paid' => $lastPaid[$id] ?? null,
+                'period_paid' => $periodPaid[$id] ?? 0.0,
+                'period_payments' => $periodCount[$id] ?? 0,
+            ];
+        })->sortByDesc('still_owed')->values();
+
+        return response()->json(['as_of' => $today, 'from' => $periodFrom, 'to' => $periodTo, 'rows' => $rows]);
+    }
+
+    /**
+     * Capital still out on a finance (Summary "Asset value" and PAR "capital at risk"):
+     * remaining capital after the last payment, or the financed amount when nothing is paid.
+     * Speed Draft: the draft value less the unpaid interest added to it (arrears).
+     */
+    private function financeCapitalOwed(Finance $finance, ?float $latestRemainingCapital): float
+    {
+        // One rule for every screen and report: see PortfolioTotals.
+        return \App\Services\Reports\PortfolioTotals::financeCapitalOwed($finance, $latestRemainingCapital);
+    }
+
+    /**
+     * Live snapshot for the Finance main page (same cards as the Microfinance summary).
+     *
+     * - total_outstanding: what active customers still owe = balance_amount (already net of payments).
+     * - asset_value: capital still out = remaining capital after the last payment (financed amount
+     *   when nothing is paid). Speed Draft: draft value less the unpaid interest added to it (arrears).
+     * - imagine_profit: contract interest of active loans = (balance + total paid) − financed amount.
+     * - today / month collection: cash received (payment − refund), every loan, business date.
+     * - today / month profit: interest paid in those payments.
+     */
+    public function summarySnapshot(Request $request): JsonResponse
+    {
+        $today = $this->businessToday();
+        $todayText = $today->toDateString();
+        $monthStart = $today->copy()->startOfMonth()->toDateString();
+
+        $activeQuery = Finance::query()->where('status', 'active');
+        $this->applyFinanceBranchScope($activeQuery, $request);
+        $active = $activeQuery->get(['id', 'product_type', 'financed_amount', 'balance_amount', 'total_paid_amount', 'arrears']);
+
+        $latestCapital = [];
+        if ($active->isNotEmpty()) {
+            FinanceCollection::query()
+                ->whereIn('finance_id', $active->pluck('id'))
+                ->orderBy('finance_id')
+                ->orderBy('payment_date')
+                ->orderBy('id')
+                ->get(['finance_id', 'remaining_capital'])
+                ->each(function ($row) use (&$latestCapital): void {
+                    $latestCapital[(int) $row->finance_id] = (float) $row->remaining_capital;
+                });
+        }
+
+        $groups = [
+            'leasing' => ['loans' => 0, 'outstanding' => 0.0, 'asset_value' => 0.0, 'imagine_profit' => 0.0],
+            'speed_draft' => ['loans' => 0, 'outstanding' => 0.0, 'asset_value' => 0.0, 'imagine_profit' => 0.0],
+        ];
+        foreach ($active as $finance) {
+            $isDraft = self::isDraftLoanProductType((string) ($finance->product_type ?? ''));
+            $key = $isDraft ? 'speed_draft' : 'leasing';
+            $balance = max((float) $finance->balance_amount, 0);
+            $paid = max((float) $finance->total_paid_amount, 0);
+            $financed = max((float) $finance->financed_amount, 0);
+            $capital = $this->financeCapitalOwed($finance, $latestCapital[(int) $finance->id] ?? null);
+
+            $groups[$key]['loans']++;
+            $groups[$key]['outstanding'] += $balance;
+            $groups[$key]['asset_value'] += $capital;
+            $groups[$key]['imagine_profit'] += max($balance + $paid - $financed, 0);
+        }
+
+        $collectionTotals = function (string $from, string $to) use ($request): array {
+            $query = FinanceCollection::query()
+                ->join('finances', 'finances.id', '=', 'finance_collections.finance_id')
+                ->whereNull('finances.deleted_at')
+                ->whereBetween('finance_collections.payment_date', [$from, $to]);
+            $this->applyFinanceBranchScope($query, $request, 'finances.branch_id');
+
+            $row = $query->selectRaw('
+                COALESCE(SUM(GREATEST(finance_collections.payment_amount - COALESCE(finance_collections.refund_amount, 0), 0)), 0) AS cash,
+                COALESCE(SUM(finance_collections.interest_paid), 0) AS interest,
+                SUM(CASE WHEN finance_collections.payment_amount > 0 THEN 1 ELSE 0 END) AS payments
+            ')->first();
+
+            return [
+                'collection' => round((float) ($row->cash ?? 0), 2),
+                'profit' => round((float) ($row->interest ?? 0), 2),
+                'payments' => (int) ($row->payments ?? 0),
+            ];
+        };
+
+        $todayTotals = $collectionTotals($todayText, $todayText);
+        $monthTotals = $collectionTotals($monthStart, $todayText);
+
+        $sum = fn (string $field): float => round($groups['leasing'][$field] + $groups['speed_draft'][$field], 2);
+        foreach ($groups as $key => $group) {
+            foreach (['outstanding', 'asset_value', 'imagine_profit'] as $field) {
+                $groups[$key][$field] = round($group[$field], 2);
+            }
+        }
+
+        return response()->json([
+            'as_of' => $todayText,
+            'month_start' => $monthStart,
+            'active_loans' => $active->count(),
+            'total_outstanding' => $sum('outstanding'),
+            'asset_value' => $sum('asset_value'),
+            'imagine_profit' => $sum('imagine_profit'),
+            'today_collection' => $todayTotals['collection'],
+            'today_profit' => $todayTotals['profit'],
+            'today_payments' => $todayTotals['payments'],
+            'month_collection' => $monthTotals['collection'],
+            'month_profit' => $monthTotals['profit'],
+            'month_payments' => $monthTotals['payments'],
+            'by_type' => $groups,
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $perPage = (int) ($request->get('per_page', 20));
@@ -1546,7 +2712,8 @@ class FinanceController extends Controller
         $collectionsBase = FinanceCollection::query()
             ->join('finances', 'finances.id', '=', 'finance_collections.finance_id');
 
-        $disbursementsBase = Finance::query();
+        // Only finances that were paid out (rejected / pending were never disbursed).
+        $disbursementsBase = Finance::query()->whereIn('finances.status', \App\Services\Reports\PortfolioTotals::FINANCE_ISSUED);
 
         $requestedCompanyId = (int) ($validated['company_id'] ?? $validated['branch_id'] ?? 0);
         $branchId = $requestedCompanyId > 0 ? $requestedCompanyId : $this->scopedBranchId($request);
@@ -1851,7 +3018,8 @@ class FinanceController extends Controller
         $collectionsBase = FinanceCollection::query()
             ->join('finances', 'finances.id', '=', 'finance_collections.finance_id');
 
-        $disbursementsBase = Finance::query();
+        // Only finances that were paid out (rejected / pending were never disbursed).
+        $disbursementsBase = Finance::query()->whereIn('finances.status', \App\Services\Reports\PortfolioTotals::FINANCE_ISSUED);
 
         if ($branchId !== null) {
             $collectionsBase->where('finances.branch_id', $branchId);
@@ -1885,7 +3053,7 @@ class FinanceController extends Controller
         $inflowRows = (clone $collectionsBase)
             ->selectRaw($this->periodGroupExpression('finance_collections.payment_date', $groupBy) . ' as period')
             ->selectRaw('SUM(finance_collections.payment_amount) as cash_in')
-            ->selectRaw('COUNT(*) as collection_count')
+            ->selectRaw('SUM(CASE WHEN finance_collections.payment_amount > 0 THEN 1 ELSE 0 END) as collection_count')
             ->groupBy('period')
             ->orderBy('period')
             ->get();
@@ -1924,7 +3092,8 @@ class FinanceController extends Controller
 
         $disbursementsBase = MicrofinanceLoanRequest::query()
             ->where('branch_id', $branchId)
-            ->where('status', 'released');
+            // released = paid off; approved = running. Both were paid out.
+            ->whereIn('status', \App\Services\Reports\PortfolioTotals::MICROFINANCE_ISSUED);
 
         if (!empty($validated['from_date'])) {
             $collectionsBase->whereDate('mf_loan_collections.collection_date', '>=', $validated['from_date']);
@@ -1970,7 +3139,7 @@ class FinanceController extends Controller
 
         $disbursementsBase = Mortgage::query()
             ->where('branch_id', $branchId)
-            ->whereIn('status', ['approved', 'active', 'released'])
+            ->whereIn('status', \App\Services\Reports\PortfolioTotals::MORTGAGE_ISSUED)
             ->whereNotNull('approved_at');
 
         if (!empty($validated['from_date'])) {
@@ -2159,7 +3328,8 @@ class FinanceController extends Controller
         $collectionsBase = FinanceCollection::query()
             ->join('finances', 'finances.id', '=', 'finance_collections.finance_id');
 
-        $financesBase = Finance::query();
+        // Only finances that were paid out (rejected / pending were never disbursed).
+        $financesBase = Finance::query()->whereIn('finances.status', \App\Services\Reports\PortfolioTotals::FINANCE_ISSUED);
 
         if ($branchId !== null) {
             $collectionsBase->where('finances.branch_id', $branchId);
@@ -4861,6 +6031,189 @@ class FinanceController extends Controller
         ]);
     }
 
+    /**
+     * Speed Draft interest already paid (or already added as arrears) in the payment's calendar month.
+     * Returns SPEED_DRAFT_INTEREST_ALREADY_CHARGED when this month's interest was added as arrears.
+     */
+    private function speedDraftPaidInterestInPeriod(Finance $finance, Carbon $paymentDate): float
+    {
+        $periodStart = (clone $paymentDate)->startOfMonth()->toDateString();
+        $periodEnd = (clone $paymentDate)->endOfMonth()->toDateString();
+
+        $paid = round((float) FinanceCollection::query()
+            ->where('finance_id', $finance->id)
+            ->whereBetween('payment_date', [$periodStart, $periodEnd])
+            ->sum('interest_paid'), 2);
+
+        // This month's interest was already added to the draft value as arrears, so it is not
+        // charged again: the payment goes fully to the draft value (clearing arrears first).
+        $arrearsAddedThisMonth = FinanceCollection::query()
+            ->where('finance_id', $finance->id)
+            ->whereBetween('payment_date', [$periodStart, $paymentDate->toDateString()])
+            ->where('reference_no', 'like', 'AUTO-ARREARS-%')
+            ->exists();
+
+        return $arrearsAddedThisMonth ? self::SPEED_DRAFT_INTEREST_ALREADY_CHARGED : $paid;
+    }
+
+    /**
+     * Early settlement figures for a finance loan on a date (read-only).
+     *
+     * payoff_amount       = what clears the loan today with no deduction
+     * capital_outstanding = capital still owed (must always be paid in full)
+     * max_rebate          = all interest still owed in the payoff (the most that can be deducted;
+     *                       same rule as microfinance early settlement, owner decision 2026-12-11)
+     * suggested_rebate    = interest of the installments that are not due yet (unearned interest)
+     *
+     * Fixed rate leasing: payoff = balance (includes all future interest).
+     *   interest still owed = balance − capital − extra charges on the balance.
+     *   suggested = installments due after the date × fixed interest per installment (capped at max).
+     * Reducing leasing: payoff = balance; suggested = interest still owed − one period's interest.
+     * Speed Draft: payoff = draft value + this month's interest not charged yet; that interest is
+     *   both the maximum and the suggestion (future months are never charged in advance).
+     *
+     * @return array<string, mixed>
+     */
+    private function financeSettlementQuote(Finance $finance, Carbon $date): array
+    {
+        $date = $date->copy()->startOfDay();
+        $isSpeedDraft = self::isDraftLoanProductType((string) ($finance->product_type ?? ''));
+
+        $latest = FinanceCollection::where('finance_id', $finance->id)
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->first();
+        $capital = round(max($latest ? (float) $latest->remaining_capital : (float) $finance->financed_amount, 0), 2);
+
+        $installmentsPerYear = $isSpeedDraft
+            ? 12
+            : match (strtolower((string) $finance->installment_frequency)) {
+                'daily' => 365,
+                'weekly' => 52,
+                'quarterly' => 4,
+                'yearly' => 1,
+                default => 12,
+            };
+        $periodRatePercent = $installmentsPerYear > 0
+            ? ((float) $finance->interest_rate) / $installmentsPerYear
+            : (float) $finance->interest_rate;
+
+        $futureInstallments = 0;
+        $interestPerInstallment = 0.0;
+        $extraCharges = 0.0;
+
+        if ($isSpeedDraft) {
+            $paidThisMonth = $this->speedDraftPaidInterestInPeriod($finance, $date);
+            $periodInterest = round($capital * ($periodRatePercent / 100), 2);
+            $interestDue = round(max($periodInterest - $paidThisMonth, 0), 2);
+            $payoff = round($capital + $interestDue, 2);
+            $maxRebate = $interestDue;
+            $suggested = $interestDue;
+            $model = 'speed_draft';
+        } else {
+            $payoff = round(max((float) $finance->balance_amount, 0), 2);
+            $extraCharges = $this->financeExtraChargesOnBalance($finance);
+            $maxRebate = round(max($payoff - $capital - $extraCharges, 0), 2);
+
+            if ($this->isFixedRateFinance($finance)) {
+                $interestPerInstallment = $this->fixedInterestPerInstallment($finance);
+                foreach ($this->financeContractSchedule($finance) as $row) {
+                    if ($row['due_date']->gt($date)) {
+                        $futureInstallments++;
+                    }
+                }
+                $suggested = round(min($futureInstallments * $interestPerInstallment, $maxRebate), 2);
+                $model = 'fixed_rate';
+            } else {
+                $suggested = round(max($maxRebate - round($capital * ($periodRatePercent / 100), 2), 0), 2);
+                $model = 'reducing';
+            }
+        }
+
+        return [
+            'model' => $model,
+            'date' => $date->toDateString(),
+            'payoff_amount' => $payoff,
+            'capital_outstanding' => $capital,
+            'extra_charges' => $extraCharges,
+            'max_rebate' => $maxRebate,
+            'suggested_rebate' => $suggested,
+            'future_installments' => $futureInstallments,
+            'interest_per_installment' => $interestPerInstallment,
+            'arrears' => round(max((float) ($finance->arrears ?? 0), 0), 2),
+            'total_paid_amount' => round((float) ($finance->total_paid_amount ?? 0), 2),
+        ];
+    }
+
+    /**
+     * Early settlement row: the split already saw cash + deduction (so the loan clears). Take the
+     * deduction off the interest paid. Speed Draft: everything that cleared the loan (this month's
+     * interest + the draft value) counts toward the balance, not as an over-payment.
+     *
+     * @return array{0: float, 1: float, 2: array}
+     */
+    private function applyFinanceSettlementSplit(bool $isSpeedDraft, float $payment, float $paidToward, float $overPayment, array $calculation, float $rebate): array
+    {
+        if ($isSpeedDraft) {
+            $paidToward = round((float) $calculation['interest_paid'] + (float) $calculation['principal_paid'], 2);
+            $overPayment = round(max($payment - $paidToward, 0), 2);
+        }
+        $calculation['interest_paid'] = round(max((float) $calculation['interest_paid'] - $rebate, 0), 2);
+
+        return [$paidToward, $overPayment, $calculation];
+    }
+
+    /**
+     * Interest deduction on early settlement gives up company income, so only top management may
+     * do it (same people as microfinance early settlement).
+     */
+    private function canGiveFinanceSettlementDiscount(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+        if ($this->isAdminUser($user)) {
+            return true;
+        }
+        foreach (['owner', 'ceo', 'managing director', 'regional manager', 'business owner', 'director', 'senior management'] as $keyword) {
+            if ($this->userMatchesRoleKeyword($user, $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function settlementQuote(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'date' => ['nullable', 'date'],
+        ]);
+
+        $finance = $this->resolveFinanceOrFail($request, $id);
+        if ((string) ($finance->status ?? '') !== 'active') {
+            return response()->json([
+                'message' => 'Early settlement is only for active finance loans. This loan is ' . ((string) ($finance->status ?? 'unknown')) . '.',
+            ], 422);
+        }
+
+        $businessToday = $this->businessToday();
+        $date = !empty($validated['date']) ? Carbon::parse((string) $validated['date'])->startOfDay() : $businessToday;
+        if ($date->gt($businessToday)) {
+            return response()->json([
+                'message' => 'Settlement date cannot be in the future (today is ' . $businessToday->toDateString() . ').',
+            ], 422);
+        }
+
+        $this->applyAutomaticFinanceArrearsAccrual($finance);
+        $user = $request->user();
+
+        return response()->json([
+            'quote' => $this->financeSettlementQuote($finance, $date),
+            'can_give_discount' => $this->canGiveFinanceSettlementDiscount($user instanceof User ? $user : null),
+        ]);
+    }
+
     public function storeCollection(Request $request, int $id): JsonResponse
     {
         $validated = $request->validate([
@@ -4869,6 +6222,9 @@ class FinanceController extends Controller
             // "Past data": staff entering old payment history. Only then may the amount be 0,
             // which records "customer did not pay" on that date (arrears grow, nothing collected).
             'is_past_data' => ['nullable', 'boolean'],
+            // Early settlement: pay off the whole loan now, optionally with an interest deduction.
+            'early_settlement' => ['nullable', 'boolean'],
+            'interest_rebate' => ['nullable', 'numeric', 'min:0'],
             'pay_type' => ['nullable', 'in:cash,bank_transfer,cheque,card,online'],
             'reference_no' => ['nullable', 'string', 'max:100'],
             'cheque_no' => ['nullable', 'required_if:pay_type,cheque', 'string', 'max:100'],
@@ -4945,27 +6301,47 @@ class FinanceController extends Controller
             ? ((float) $finance->interest_rate) / $installmentsPerYear
             : (float) $finance->interest_rate;
 
-        $paidInterestInPeriod = 0.0;
-        if ($isSpeedDraft) {
-            $periodStart = (clone $paymentDate)->startOfMonth()->toDateString();
-            $periodEnd = (clone $paymentDate)->endOfMonth()->toDateString();
+        $paidInterestInPeriod = $isSpeedDraft ? $this->speedDraftPaidInterestInPeriod($finance, $paymentDate) : 0.0;
 
-            $paidInterestInPeriod = round((float) FinanceCollection::query()
-                ->where('finance_id', $finance->id)
-                ->whereBetween('payment_date', [$periodStart, $periodEnd])
-                ->sum('interest_paid'), 2);
+        // Early settlement: the customer pays the whole loan now. Staff may deduct interest
+        // (interest_rebate). Cash + deduction must clear the full settlement amount.
+        $isEarlySettlement = (bool) ($validated['early_settlement'] ?? false);
+        $interestRebate = $isEarlySettlement ? round(max((float) ($validated['interest_rebate'] ?? 0), 0), 2) : 0.0;
+        $settlementQuote = null;
+        if ($isEarlySettlement) {
+            if ($isPastData || $isNotPaid) {
+                return response()->json([
+                    'message' => 'Early settlement needs a real payment. Untick "Past data" and enter the settlement amount.',
+                ], 422);
+            }
 
-            // This month's interest was already added to the draft value as arrears, so it is not
-            // charged again: the payment goes fully to the draft value (clearing arrears first).
-            $arrearsAddedThisMonth = FinanceCollection::query()
-                ->where('finance_id', $finance->id)
-                ->whereBetween('payment_date', [$periodStart, $paymentDate->toDateString()])
-                ->where('reference_no', 'like', 'AUTO-ARREARS-%')
-                ->exists();
-            if ($arrearsAddedThisMonth) {
-                $paidInterestInPeriod = self::SPEED_DRAFT_INTEREST_ALREADY_CHARGED;
+            $settlementQuote = $this->financeSettlementQuote($finance, $paymentDate);
+            if ($settlementQuote['payoff_amount'] <= 0) {
+                return response()->json(['message' => 'This finance loan has nothing left to settle.'], 422);
+            }
+            if ($interestRebate > $settlementQuote['max_rebate'] + 0.005) {
+                return response()->json([
+                    'message' => 'Interest deduction cannot be more than ' . number_format($settlementQuote['max_rebate'], 2) . ' (interest still owed on this loan).',
+                ], 422);
+            }
+            if ($interestRebate > 0 && !$this->canGiveFinanceSettlementDiscount($user instanceof User ? $user : null)) {
+                return response()->json([
+                    'message' => 'Only top management can give an interest deduction. Settle with deduction 0, or ask top management.',
+                ], 403);
+            }
+
+            $needed = round($settlementQuote['payoff_amount'] - $interestRebate, 2);
+            if (round($paymentAmount, 2) + 0.005 < $needed) {
+                return response()->json([
+                    'message' => 'Early settlement needs ' . number_format($needed, 2) . ' (settlement '
+                        . number_format($settlementQuote['payoff_amount'], 2) . ' − deduction '
+                        . number_format($interestRebate, 2) . ').',
+                ], 422);
             }
         }
+        $cashAmount = round($paymentAmount, 2);
+        // All calculations below see cash + deduction, so the loan clears; only the cash is "paid".
+        $paymentAmount = round($cashAmount + $interestRebate, 2);
 
         $openingOutstanding = (float) $finance->balance_amount;
         if ($openingOutstanding <= 0) {
@@ -4992,8 +6368,19 @@ class FinanceController extends Controller
             $currentArrears,
             $paidInterestInPeriod,
         );
+        if ($isEarlySettlement) {
+            [$paidTowardOutstanding, $txnOverPayment, $calculation] = $this->applyFinanceSettlementSplit(
+                $isSpeedDraft,
+                $paymentAmount,
+                $paidTowardOutstanding,
+                $txnOverPayment,
+                $calculation,
+                $interestRebate,
+            );
+        }
 
-        $newTotalPaid = round((float) $finance->total_paid_amount + $paidTowardOutstanding, 2);
+        // Only cash counts as paid; the interest deduction is not money received.
+        $newTotalPaid = round((float) $finance->total_paid_amount + $paidTowardOutstanding - $interestRebate, 2);
         $newBalance = $isSpeedDraft
             ? round((float) $calculation['new_capital'], 2)
             : round(max($openingOutstanding - $paidTowardOutstanding, 0), 2);
@@ -5134,14 +6521,14 @@ class FinanceController extends Controller
             }
         }
 
-        $collection = DB::transaction(function () use ($finance, $validated, $paymentAmount, $txnOverPayment, $calculation, $currentCapital, $currentArrears, $previousScheduleCredit, $effectivePreviousScheduleCredit, $scheduleCredit, $user, $newTotalPaid, $newBalance, $contractRefundTotal, $nextDueDate, $nextDueInterest, $dueCapitalAmount, $periodRatePercent, $planState, $planRows, $updatedInstallmentIndex, $nextPlanRow, $currentPlanRow, $currentDueAmount, $currentPlanDueDate, $standardDueDateAfterCoverage, $fallbackNextDueDateFromPayment, $finalArrears, $isSpeedDraft, $paidInterestInPeriod, $arrearsBeforePayment, $isPastData, $isNotPaid) {
+        $collection = DB::transaction(function () use ($finance, $validated, $paymentAmount, $cashAmount, $interestRebate, $isEarlySettlement, $settlementQuote, $txnOverPayment, $calculation, $currentCapital, $currentArrears, $previousScheduleCredit, $effectivePreviousScheduleCredit, $scheduleCredit, $user, $newTotalPaid, $newBalance, $contractRefundTotal, $nextDueDate, $nextDueInterest, $dueCapitalAmount, $periodRatePercent, $planState, $planRows, $updatedInstallmentIndex, $nextPlanRow, $currentPlanRow, $currentDueAmount, $currentPlanDueDate, $standardDueDateAfterCoverage, $fallbackNextDueDateFromPayment, $finalArrears, $isSpeedDraft, $paidInterestInPeriod, $arrearsBeforePayment, $isPastData, $isNotPaid) {
             /** @var \App\Models\FinanceCollection $created */
             $created = FinanceCollection::create([
                 'finance_id' => $finance->id,
                 'branch_id' => $finance->branch_id ?? $user?->branch_id,
                 'collector_id' => $user?->id,
                 'payment_date' => $validated['payment_date'],
-                'payment_amount' => round($paymentAmount, 2),
+                'payment_amount' => $cashAmount,
                 'refund_amount' => $txnOverPayment,
                 'pay_type' => (string) ($validated['pay_type'] ?? 'cash'),
                 'reference_no' => $validated['reference_no'] ?? null,
@@ -5150,6 +6537,7 @@ class FinanceController extends Controller
                 'cheque_bank' => $validated['cheque_bank'] ?? null,
                 'interest_charged' => $calculation['interest'],
                 'interest_paid' => $calculation['interest_paid'],
+                'interest_rebate' => $interestRebate,
                 'principal_paid' => $calculation['principal_paid'],
                 'arrears' => $finalArrears,
                 'remaining_capital' => $calculation['new_capital'],
@@ -5165,6 +6553,14 @@ class FinanceController extends Controller
                     'due_amount' => $currentDueAmount,
                     'past_data' => $isPastData,
                     'not_paid' => $isNotPaid,
+                    'early_settlement' => $isEarlySettlement,
+                    'settlement' => $settlementQuote ? [
+                        'payoff_amount' => $settlementQuote['payoff_amount'],
+                        'capital_outstanding' => $settlementQuote['capital_outstanding'],
+                        'interest_remaining' => $settlementQuote['max_rebate'],
+                        'suggested_rebate' => $settlementQuote['suggested_rebate'],
+                        'interest_rebate' => $interestRebate,
+                    ] : null,
                 ],
                 'created_by' => $user?->id,
             ]);
@@ -5177,7 +6573,7 @@ class FinanceController extends Controller
             if ($this->isFinancePaidOff($finance, $calculation, $newBalance)) {
                 $finance->forceFill([
                     'status' => 'settled',
-                    'refund_amount' => round($contractRefundTotal, 2),
+                    'refund_amount' => $interestRebate > 0 ? $newTotalPaid : round($contractRefundTotal, 2), // contract after the settlement deduction
                     'total_paid_amount' => $newTotalPaid,
                     'balance_amount' => 0.00,
                     'installment_amount' => $isSpeedDraft ? 0.00 : $finance->installment_amount,
@@ -5271,7 +6667,7 @@ class FinanceController extends Controller
             ) ?: 'Customer';
             $messageContext = [
                 'customer_name' => $customerName,
-                'amount' => number_format((float) $paymentAmount, 2, '.', ''),
+                'amount' => number_format((float) $cashAmount, 2, '.', ''),
                 'date' => (string) $validated['payment_date'],
                 'reference' => (string) ($finance->id ?? 'FIN'),
                 'module' => 'Finance',
@@ -5303,6 +6699,8 @@ class FinanceController extends Controller
                 'new_capital' => $calculation['new_capital'],
                 'arrears_before' => $arrearsBeforePayment,
                 'new_arrears' => $finalArrears,
+                'interest_rebate' => $interestRebate,
+                'early_settlement' => $isEarlySettlement,
                 'refund_amount' => $txnOverPayment,
                 'total_paid_amount' => $newTotalPaid,
                 'balance_amount' => $newBalance,
@@ -5419,11 +6817,16 @@ class FinanceController extends Controller
         $runningCapital = (float) $finance->financed_amount;
         $previousPaymentDate = null;
         $runningScheduleCredit = 0.0;
+        $runningRebate = 0.0;
 
         $speedDraftInterestPaidByPeriod = [];
 
         foreach ($collections as $entry) {
-            $paymentAmount = round((float) $entry->payment_amount, 2);
+            // Early settlement row: cash + interest deduction cleared the loan (same as storeCollection).
+            $entryMeta = is_array($entry->meta) ? $entry->meta : [];
+            $entryRebate = round(max((float) ($entry->interest_rebate ?? 0), 0), 2);
+            $entryIsSettlement = $entryRebate > 0 || (bool) ($entryMeta['early_settlement'] ?? false);
+            $paymentAmount = round((float) $entry->payment_amount + $entryRebate, 2);
             $paymentDate = Carbon::parse((string) $entry->payment_date);
             $paidInterestInPeriod = 0.0;
 
@@ -5486,7 +6889,19 @@ class FinanceController extends Controller
                 $runningArrears,
                 $paidInterestInPeriod,
             );
-            $newTotalPaid = round($runningTotalPaid + $paidTowardOutstanding, 2);
+            if ($entryIsSettlement) {
+                [$paidTowardOutstanding, $txnOverPayment, $calculation] = $this->applyFinanceSettlementSplit(
+                    $isSpeedDraft,
+                    $paymentAmount,
+                    $paidTowardOutstanding,
+                    $txnOverPayment,
+                    $calculation,
+                    $entryRebate,
+                );
+                $runningRebate = round($runningRebate + $entryRebate, 2);
+            }
+            // Only cash counts as paid; an interest deduction is not money received.
+            $newTotalPaid = round($runningTotalPaid + $paidTowardOutstanding - $entryRebate, 2);
             $newBalance = $isSpeedDraft
                 ? round((float) $calculation['new_capital'], 2)
                 : round(max($openingOutstanding - $paidTowardOutstanding, 0), 2);
@@ -5617,14 +7032,14 @@ class FinanceController extends Controller
                     'interest_rate_period' => round($periodRatePercent, 4),
                     'interest_paid_in_period_before' => $paidInterestInPeriod >= self::SPEED_DRAFT_INTEREST_ALREADY_CHARGED ? 'interest already added as arrears this month' : round($paidInterestInPeriod, 2),
                     'due_amount' => $currentDueAmount,
-                ],
+                ] + array_intersect_key($entryMeta, array_flip(['early_settlement', 'settlement'])),
             ]);
             $entry->save();
 
             if ($this->isFinancePaidOff($finance, $calculation, $newBalance)) {
                 $finance->forceFill([
                     'status' => 'settled',
-                    'refund_amount' => round($contractRefundTotal, 2),
+                    'refund_amount' => $runningRebate > 0 ? $newTotalPaid : round($contractRefundTotal, 2), // contract after the settlement deduction
                     'total_paid_amount' => $newTotalPaid,
                     'balance_amount' => 0.00,
                     'installment_amount' => $isSpeedDraft ? 0.00 : $finance->installment_amount,

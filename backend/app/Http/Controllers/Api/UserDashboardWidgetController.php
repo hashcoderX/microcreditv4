@@ -32,6 +32,34 @@ class UserDashboardWidgetController extends Controller
         return false;
     }
 
+    /**
+     * Widget keys are plain names like "module_hrm" or "company_settings_widget_tab_sms".
+     */
+    private const WIDGET_KEY_PATTERN = '/^[A-Za-z0-9_.:-]{1,120}$/';
+
+    /**
+     * Clean a page path saved with a hidden widget. Only "/dashboard..." paths are kept.
+     * Query strings, "#" parts, "..", double slashes and odd characters are refused, so a
+     * saved path can only ever block a real dashboard page.
+     */
+    private function normalizeHiddenRoutePath(?string $path): string
+    {
+        $path = trim((string) $path);
+        if ($path === '') {
+            return '';
+        }
+
+        $path = preg_split('/[?#]/', $path)[0] ?? '';
+        $path = preg_replace('#/{2,}#', '/', $path) ?? '';
+        $path = rtrim($path, '/');
+
+        if (!preg_match('#^/dashboard(/[A-Za-z0-9_\-\[\]]+)*$#', $path)) {
+            return '';
+        }
+
+        return $path;
+    }
+
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -57,15 +85,31 @@ class UserDashboardWidgetController extends Controller
         }
 
         $validated = $request->validate([
-            'widget_key' => ['required', 'string', 'max:120'],
+            'widget_key' => ['required', 'string', 'max:120', 'regex:' . self::WIDGET_KEY_PATTERN],
             'is_visible' => ['required', 'boolean'],
             'hidden_route_path' => ['nullable', 'string', 'max:255'],
         ]);
 
         $isVisible = (bool) $validated['is_visible'];
-        $hiddenRoutePath = trim((string) ($validated['hidden_route_path'] ?? ''));
-        if ($hiddenRoutePath !== '' && !str_starts_with($hiddenRoutePath, '/dashboard')) {
-            $hiddenRoutePath = '';
+        $widgetKey = trim((string) $validated['widget_key']);
+        $hiddenRoutePath = $this->normalizeHiddenRoutePath($validated['hidden_route_path'] ?? null);
+
+        // Security: a hidden widget can block a page. Users may hide widgets themselves,
+        // but showing a hidden widget again needs an admin ("Restore hidden widgets"
+        // asks for admin email + password). Without this check anyone could send
+        // is_visible=true from the browser and open a blocked page again.
+        if ($isVisible && !$this->isAdminUser($user)) {
+            $isHiddenNow = UserDashboardWidget::query()
+                ->where('user_id', (int) $user->id)
+                ->where('widget_key', $widgetKey)
+                ->where('is_visible', false)
+                ->exists();
+
+            if ($isHiddenNow) {
+                return response()->json([
+                    'message' => 'Only an admin can show a hidden widget again. Use "Restore hidden widgets" with admin approval.',
+                ], 403);
+            }
         }
 
         $updatePayload = [
@@ -82,7 +126,7 @@ class UserDashboardWidgetController extends Controller
         $row = UserDashboardWidget::query()->updateOrCreate(
             [
                 'user_id' => (int) $user->id,
-                'widget_key' => trim((string) $validated['widget_key']),
+                'widget_key' => $widgetKey,
             ],
             $updatePayload
         );
@@ -188,6 +232,11 @@ class UserDashboardWidgetController extends Controller
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
+        // Another person's hidden widgets are visible to admins only.
+        if (!$this->isAdminUser($user)) {
+            return response()->json(['message' => 'Only admin or super admin can view employee widgets.'], 403);
+        }
+
         $validated = $request->validate([
             'employee_id' => ['required', 'integer', 'exists:employees,id'],
         ]);
@@ -235,7 +284,7 @@ class UserDashboardWidgetController extends Controller
 
         $validated = $request->validate([
             'employee_id' => ['required', 'integer', 'exists:employees,id'],
-            'widget_key' => ['required', 'string', 'max:120'],
+            'widget_key' => ['required', 'string', 'max:120', 'regex:' . self::WIDGET_KEY_PATTERN],
         ]);
 
         $employeeId = (int) $validated['employee_id'];

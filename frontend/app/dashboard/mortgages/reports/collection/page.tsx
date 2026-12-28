@@ -16,8 +16,6 @@ import {
   FileSpreadsheet,
   Filter,
   HandCoins,
-  LayoutGrid,
-  List,
   ReceiptText,
   RefreshCw,
   Search,
@@ -28,7 +26,6 @@ import {
 const inputClass =
   'w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/70';
 
-type ViewMode = 'table' | 'cards';
 
 type CollectionRow = {
   id: number;
@@ -131,12 +128,6 @@ function statusVariant(status: string | null | undefined): 'success' | 'warning'
   return 'default';
 }
 
-function capitalizeMethod(method: unknown): string {
-  const value = String(method || '—');
-  if (value === '—') return value;
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
 function MortgageCollectionReportContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -144,7 +135,6 @@ function MortgageCollectionReportContent() {
 
   const [token, setToken] = useState('');
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [filtersOpen, setFiltersOpen] = useState(true);
 
   const [search, setSearch] = useState('');
@@ -671,28 +661,6 @@ function MortgageCollectionReportContent() {
                   {pagination.total} record{pagination.total === 1 ? '' : 's'} • Page {pagination.current_page} of {pagination.last_page}
                 </p>
               </div>
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('cards')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
- viewMode === 'cards' ? 'bg-white text-cyan-800 shadow-sm' : 'text-slate-600'
- }`}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  Cards
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
- viewMode === 'table' ? 'bg-white text-cyan-800 shadow-sm' : 'text-slate-600'
- }`}
-                >
-                  <List className="h-3.5 w-3.5" />
-                  Table
-                </button>
-              </div>
             </div>
 
             <div className="p-5">
@@ -708,56 +676,6 @@ function MortgageCollectionReportContent() {
                   </div>
                   <h3 className="mt-4 text-lg font-bold text-slate-900">No collections found</h3>
                   <p className="mt-1 max-w-md text-sm text-slate-500">Adjust filters or widen the date range to see payment records.</p>
-                </div>
-              ) : viewMode === 'cards' ? (
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                  {rows.map((row) => {
-                    const customerName = `${row.mortgage?.customer?.first_name || ''} ${row.mortgage?.customer?.last_name || ''}`.trim();
-                    return (
-                      <article
-                        key={row.id}
-                        className="relative overflow-hidden rounded-lg border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-200"
-                      >
-                        <div className="absolute inset-x-0 top-0 h-1 bg-cyan-500" />
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Payment #{row.id}</p>
-                            <p className="mt-1 text-2xl font-black text-cyan-800">{formatAmount(row.amount)}</p>
-                            <p className="mt-1 text-sm text-black">{formatDate(row.paid_date)}</p>
-                          </div>
-                          <Badge label={capitalizeMethod(row.payment_method)} variant="info" />
-                        </div>
-                        <div className="mt-3 rounded-lg border border-slate-100 bg-white p-3">
-                          <p className="font-semibold text-black">{customerName || '—'}</p>
-                          <p className="text-xs text-slate-600">
-                            Mortgage #{row.mortgage_id} • {row.mortgage?.mortgage_type || '—'} • {row.mortgage?.customer?.customer_code || '—'}
-                          </p>
-                          <div className="mt-2">
-                            <Badge label={String(row.mortgage?.status || '—')} variant={statusVariant(row.mortgage?.status)} />
-                          </div>
-                        </div>
-                        <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-                          <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-2">
-                            <p className="text-[10px] font-bold uppercase text-indigo-800">Principal</p>
-                            <p className="font-bold text-indigo-700">{formatAmount(row.principal_amount)}</p>
-                          </div>
-                          <div className="rounded-lg border border-amber-100 bg-amber-50/50 p-2">
-                            <p className="text-[10px] font-bold uppercase text-amber-800">Interest</p>
-                            <p className="font-bold text-amber-700">{formatAmount(row.interest_amount)}</p>
-                          </div>
-                          <div className="rounded-lg border border-violet-100 bg-violet-50/50 p-2">
-                            <p className="text-[10px] font-bold uppercase text-violet-800">Profit</p>
-                            <p className="font-bold text-violet-700">{formatAmount(row.profit_amount)}</p>
-                          </div>
-                        </div>
-                        {row.remarks && (
-                          <p className="mt-3 truncate text-xs text-slate-600" title={row.remarks}>
-                            Note: {row.remarks}
-                          </p>
-                        )}
-                      </article>
-                    );
-                  })}
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-lg border border-cyan-100">

@@ -13,6 +13,10 @@ type ArrearsRow = {
   mortgage_type?: string | null;
   status?: string | null;
   due_date?: string | null;
+  next_due_date?: string | null;
+  oldest_unpaid_date?: string | null;
+  installments_late?: number;
+  contract_balance?: number | string | null;
   due_amount?: number | string | null;
   due_interest_amount?: number | string | null;
   arrears_amount?: number | string | null;
@@ -275,8 +279,10 @@ function MortgageArrearsReportContent() {
       'Customer Code',
       'Mortgage Type',
       'Status',
-      'Due Date',
+      'Oldest Unpaid',
+      'Next Due',
       'Days Overdue',
+      'Late Installments',
       'Arrears Amount',
       'Due Principal',
       'Due Interest',
@@ -292,8 +298,10 @@ function MortgageArrearsReportContent() {
         String(row.customer?.customer_code || '-'),
         String(row.mortgage_type || '-'),
         String(row.status || '-'),
-        formatDate(row.due_date),
+        formatDate(row.oldest_unpaid_date),
+        formatDate(row.next_due_date ?? row.due_date),
         String(row.days_overdue || 0),
+        String(row.installments_late ?? 0),
         formatAmount(row.arrears_amount),
         formatAmount(row.due_amount),
         formatAmount(row.due_interest_amount),
@@ -340,8 +348,18 @@ function MortgageArrearsReportContent() {
     },
     { key: 'type', label: 'Type', render: (row: ArrearsRow) => <span className="capitalize">{row.mortgage_type || '-'}</span> },
     { key: 'status', label: 'Status', render: (row: ArrearsRow) => <span className="capitalize">{row.status || '-'}</span> },
-    { key: 'due_date', label: 'Due Date', render: (row: ArrearsRow) => <span className="whitespace-nowrap">{formatDate(row.due_date)}</span> },
-    { key: 'days_overdue', label: 'Days Overdue', render: (row: ArrearsRow) => <span className="font-semibold text-amber-700">{row.days_overdue || 0} days</span> },
+    { key: 'oldest_unpaid', label: 'Oldest Unpaid', render: (row: ArrearsRow) => <span className="whitespace-nowrap">{formatDate(row.oldest_unpaid_date)}</span> },
+    { key: 'next_due', label: 'Next Due', render: (row: ArrearsRow) => <span className="whitespace-nowrap">{formatDate(row.next_due_date ?? row.due_date)}</span> },
+    {
+      key: 'days_overdue',
+      label: 'Days Overdue',
+      render: (row: ArrearsRow) => (
+        <div>
+          <p className="font-semibold text-amber-700">{row.days_overdue || 0} days</p>
+          <p className="text-xs text-gray-500">{row.installments_late ?? 0} installments late</p>
+        </div>
+      ),
+    },
     {
       key: 'arrears',
       label: 'Arrears',

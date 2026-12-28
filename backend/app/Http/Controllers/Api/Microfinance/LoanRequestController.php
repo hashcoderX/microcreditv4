@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\System\NightJobSettings;
 use App\Services\Microfinance\LoanScheduleCalendar;
+use App\Services\Microfinance\PenaltyRuleResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -83,76 +84,18 @@ class LoanRequestController extends Controller
      */
     private function resolveActiveMicrofinancePenaltyRule(?string $scheme): ?array
     {
-        $rawScheme = trim((string) $scheme);
-        $normalizedScheme = strtolower($rawScheme);
-
-        if (preg_match('/^rule_(\d+)$/i', $rawScheme, $matches) === 1) {
-            $ruleId = (int) ($matches[1] ?? 0);
-            if ($ruleId > 0) {
-                $rule = LoanPenaltyRule::query()
-                    ->where('id', $ruleId)
-                    ->where('applicable_for', 'microfinance')
-                    ->where('is_active', true)
-                    ->first();
-
-                if ($rule) {
-                    $type = strtolower(trim((string) ($rule->penalty_type ?? 'daily_percentage')));
-                    if (!in_array($type, $this->supportedPenaltySchemeTypes(), true)) {
-                        $type = 'daily_percentage';
-                    }
-
-                    $defaultMode = in_array($type, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
-                        ? 'percentage'
-                        : 'amount';
-                    $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultMode)));
-                    if (!in_array($valueMode, ['amount', 'percentage'], true)) {
-                        $valueMode = $defaultMode;
-                    }
-
-                    return [
-                        'scheme' => $type,
-                        'value_mode' => $valueMode,
-                        'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
-                        'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
-                            ? (string) $rule->penalty_base
-                            : 'installment_amount',
-                    ];
-                }
-            }
-        }
-
-        if (!in_array($normalizedScheme, $this->supportedPenaltySchemeTypes(), true)) {
-            $normalizedScheme = 'daily_percentage';
-        }
-
-        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
-            ? 'percentage'
-            : 'amount';
-
-        $rule = LoanPenaltyRule::query()
-            ->where('applicable_for', 'microfinance')
-            ->where('penalty_type', $normalizedScheme)
-            ->where('is_active', true)
-            ->orderBy('display_order')
-            ->orderBy('id')
-            ->first();
-
-        if (!$rule) {
+        // Same lookup as the loan list and saving a payment. A missing or switched-off rule uses the
+        // microfinance rule from Penalty settings; null only when no active microfinance rule exists.
+        $rule = (new PenaltyRuleResolver())->resolve($scheme);
+        if ($rule['source'] === 'none') {
             return null;
         }
 
-        $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultValueMode)));
-        if (!in_array($valueMode, ['amount', 'percentage'], true)) {
-            $valueMode = $defaultValueMode;
-        }
-
         return [
-            'scheme' => $normalizedScheme,
-            'value_mode' => $valueMode,
-            'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
-            'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
-                ? (string) $rule->penalty_base
-                : 'installment_amount',
+            'scheme' => $rule['scheme'],
+            'value_mode' => $rule['value_mode'],
+            'amount_or_rate' => $rule['amount_or_rate'],
+            'penalty_base' => $rule['penalty_base'],
         ];
     }
 
@@ -3070,86 +3013,25 @@ class LoanRequestController extends Controller
             // Fallback daily accrual to keep direct-loan arrears current even if scheduler is delayed.
             $this->applyAutomaticArrearsAccrual($loans);
 
-            $penaltyRuleByType = [];
-            $penaltyRuleById = [];
-            $activePenaltyRules = LoanPenaltyRule::query()
-                ->where('applicable_for', 'microfinance')
-                ->where('is_active', true)
-                ->orderBy('display_order')
-                ->orderBy('id')
-                ->get(['id', 'penalty_type', 'value_mode', 'amount_or_rate', 'penalty_base']);
+            // Same rule lookup as saving a payment (LoanCollectionController), so preview = amount charged.
+            // No matching active rule = no penalty; the loan's own penalty_rate is not used.
+            $penaltyRules = new PenaltyRuleResolver();
 
-            foreach ($activePenaltyRules as $rule) {
-                $type = strtolower(trim((string) ($rule->penalty_type ?? '')));
-                $ruleId = (int) ($rule->id ?? 0);
-                if ($type === '' || $ruleId <= 0) {
-                    continue;
-                }
-
-                $valueModeRaw = strtolower(trim((string) ($rule->value_mode ?? '')));
-                $defaultMode = in_array($type, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true) ? 'percentage' : 'amount';
-                $valueMode = in_array($valueModeRaw, ['amount', 'percentage'], true) ? $valueModeRaw : $defaultMode;
-                $normalizedRule = [
-                    'value_mode' => $valueMode,
-                    'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
-                    'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
-                        ? (string) $rule->penalty_base
-                        : 'installment_amount',
-                    'penalty_type' => $type,
-                    'scheme_key' => 'rule_' . $ruleId,
-                ];
-
-                $penaltyRuleById[$ruleId] = $normalizedRule;
-
-                if (isset($penaltyRuleByType[$type])) {
-                    continue;
-                }
-
-                $penaltyRuleByType[$type] = $normalizedRule;
-            }
-
-            $loans->each(function ($loan) use ($penaltyRuleByType, $penaltyRuleById): void {
+            $loans->each(function ($loan) use ($penaltyRules): void {
                 $rawScheme = trim((string) ($loan->penalty_scheme ?? ''));
-                $scheme = strtolower($rawScheme);
-                $rule = null;
-
-                if (preg_match('/^rule_(\d+)$/i', $rawScheme, $matches) === 1) {
-                    $ruleId = (int) ($matches[1] ?? 0);
-                    if ($ruleId > 0) {
-                        $rule = $penaltyRuleById[$ruleId] ?? null;
-                        if (is_array($rule) && !empty($rule['penalty_type'])) {
-                            $scheme = (string) $rule['penalty_type'];
-                        }
-                    }
-                }
-
-                if (!$rule) {
-                    if (!in_array($scheme, ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'], true)) {
-                        $scheme = 'daily_percentage';
-                    }
-                    $rule = $penaltyRuleByType[$scheme] ?? null;
-                }
-
-                $defaultMode = in_array($scheme, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
-                    ? 'percentage'
-                    : 'amount';
-                $valueMode = strtolower(trim((string) ($rule['value_mode'] ?? $defaultMode)));
-                if (!in_array($valueMode, ['amount', 'percentage'], true)) {
-                    $valueMode = $defaultMode;
-                }
-
-                $amountOrRate = isset($rule['amount_or_rate'])
-                    ? max((float) $rule['amount_or_rate'], 0)
-                    : max((float) ($loan->penalty_rate ?? 0), 0);
+                $rule = $penaltyRules->resolve($rawScheme);
+                $scheme = (string) $rule['scheme'];
+                $valueMode = (string) $rule['value_mode'];
+                $amountOrRate = (float) $rule['amount_or_rate'];
+                $penaltyBase = (string) $rule['penalty_base'];
 
                 $loan->penalty_scheme = $rawScheme !== '' ? $rawScheme : $scheme;
                 $loan->penalty_scheme_type = $scheme;
                 $loan->penalty_value_mode = $valueMode;
                 $loan->penalty_amount_or_rate = $amountOrRate;
-                $penaltyBase = (string) ($rule['penalty_base'] ?? 'installment_amount');
-                if (!in_array($penaltyBase, ['installment_amount', 'arrears_amount', 'loan_amount'], true)) {
-                    $penaltyBase = 'installment_amount';
-                }
+                $loan->penalty_rule_found = (bool) $rule['rule_found'];
+                $loan->penalty_rule_source = (string) $rule['source'];
+                $loan->penalty_rule_name = (string) $rule['rule_name'];
                 $loan->penalty_base = $penaltyBase;
 
                 $penaltyLapseDays = 0;
@@ -3165,7 +3047,7 @@ class LoanRequestController extends Controller
                     default => $installmentAmount,
                 };
 
-                if ($dueDateRaw !== '' && $amountOrRate > 0) {
+                if ($dueDateRaw !== '') { // late days always shown; amount is 0 when the rate is 0
                     try {
                         // Same method as the penalty actually charged when a payment is saved
                         // (LoanCollectionController::calculatePenaltyByScheme): late days counted
@@ -3338,6 +3220,163 @@ class LoanRequestController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Read-only timeline of one loan: installments falling due and payments, with the running
+     * arrears balance and loan balance (like the Finance / Mortgage Payment History pop-ups).
+     *
+     * Same rule as the night job and the Arrears checker (App\Services\Arrears\ArrearsChecker):
+     * - Schedule = LoanScheduleCalendar::loanDueDates (holidays skipped, center meeting day).
+     * - An installment counts once its date + grace days has passed, or a payment was made on/after its date.
+     * - Arrears = installments counted - collected (negative = paid ahead), never more than still owed;
+     *   once all installments count, the whole amount still owed is arrears.
+     * - Loan balance = refundable - collected (penalties included) - early settlement discount.
+     * Nothing is saved. The stored arrears_balance is returned too (staff may have adjusted it).
+     */
+    public function paymentTimeline(Request $request, MicrofinanceLoanRequest $loanRequest)
+    {
+        $scopedBranchId = $this->scopedBranchId($request);
+        if ($scopedBranchId !== null && (int) ($loanRequest->branch_id ?? 0) !== (int) $scopedBranchId) {
+            return response()->json(['message' => 'Loan request not found for current branch scope.'], 404);
+        }
+
+        $loanRequest->loadMissing('center:id,meeting_day');
+        $tz = (string) config('app.business_timezone', 'Asia/Colombo');
+        $today = new \DateTimeImmutable(now($tz)->toDateString());
+
+        $refundable = round((float) ($loanRequest->refundable_amount ?? 0), 2);
+        $installment = round((float) ($loanRequest->installment_amount ?? 0), 2);
+        $terms = max((int) ($loanRequest->terms_count ?? 1), 1);
+        $refundOption = (string) ($loanRequest->refund_option ?: 'month');
+        $grace = max((int) ($loanRequest->penalty_grace_days ?? 2), 0);
+        $endDate = $loanRequest->loan_end_date ? substr((string) $loanRequest->loan_end_date, 0, 10) : null;
+        $schedule = (new LoanScheduleCalendar())->loanDueDates($endDate, $refundOption, $terms, $loanRequest->center?->meeting_day) ?? [];
+        $isReleased = (string) $loanRequest->status === 'released';
+
+        $collections = \App\Models\MicrofinanceLoanCollection::query()
+            ->where('mf_loan_request_id', $loanRequest->id)
+            ->orderBy('collection_date')
+            ->orderBy('id')
+            ->get(['id', 'collection_date', 'collected_amount', 'capital_amount', 'interest_amount', 'penalty_amount', 'settlement_discount_amount', 'payment_type', 'payment_reference']);
+
+        // Payment posting counts every installment due on or before the payment date (up to the end date).
+        $paidCap = null;
+        foreach ($collections as $collection) {
+            if ((float) $collection->collected_amount > 0) {
+                $paidCap = new \DateTimeImmutable(substr((string) $collection->collection_date, 0, 10));
+            }
+        }
+        if ($paidCap && $endDate && new \DateTimeImmutable($endDate) < $paidCap) {
+            $paidCap = new \DateTimeImmutable($endDate);
+        }
+
+        $events = [];
+        $nextDue = null;
+        foreach ($schedule as $index => $date) {
+            if ($date->modify('+' . $grace . ' days') <= $today || ($paidCap && $date <= $paidCap)) {
+                $events[] = ['kind' => 'due', 'date' => $date->format('Y-m-d'), 'order' => 0, 'id' => $index + 1];
+            } else {
+                $nextDue = $nextDue ?? ['installment_no' => $index + 1, 'date' => $date->format('Y-m-d'), 'amount' => $installment];
+            }
+        }
+        foreach ($collections as $collection) {
+            $events[] = ['kind' => 'payment', 'date' => substr((string) $collection->collection_date, 0, 10), 'order' => 1, 'id' => (int) $collection->id, 'row' => $collection];
+        }
+        // Same day: the installment falls due first, then the payment of that day pays it.
+        usort($events, static fn ($a, $b) => [$a['date'], $a['order'], $a['id']] <=> [$b['date'], $b['order'], $b['id']]);
+
+        $dueCount = 0;
+        $paid = 0.0;
+        $discount = 0.0;
+        $arrears = 0.0;
+        $lines = [];
+        foreach ($events as $event) {
+            $previous = $arrears;
+            if ($event['kind'] === 'due') {
+                $dueCount++;
+            } else {
+                $paid = round($paid + (float) $event['row']->collected_amount, 2);
+                $discount = round($discount + (float) ($event['row']->settlement_discount_amount ?? 0), 2);
+            }
+            $balance = round(max($refundable - $paid - $discount, 0), 2);
+            $arrears = $dueCount >= $terms
+                ? $balance
+                : round(min($dueCount * $installment - $paid, $balance), 2);
+
+            $line = [
+                'key' => $event['kind'] . '-' . $event['id'],
+                'kind' => $event['kind'],
+                'date' => $event['date'],
+                'installment_no' => $event['kind'] === 'due' ? $event['id'] : null,
+                'installment_amount' => $event['kind'] === 'due' ? $installment : null,
+                // Only the part that becomes arrears: money paid ahead covers a new installment first.
+                'arrears_added' => $event['kind'] === 'due' ? round(max(max($arrears, 0) - max($previous, 0), 0), 2) : null,
+                'arrears_balance' => $arrears,
+                'balance' => $balance,
+                'status' => null,
+                'late_days' => null,
+            ];
+            if ($event['kind'] === 'payment') {
+                $row = $event['row'];
+                $line['collection_id'] = (int) $row->id;
+                $line['paid'] = round((float) $row->collected_amount, 2);
+                $line['capital'] = round((float) ($row->capital_amount ?? 0), 2);
+                $line['interest'] = round((float) ($row->interest_amount ?? 0), 2);
+                $line['penalty'] = round((float) ($row->penalty_amount ?? 0), 2);
+                $line['discount'] = round((float) ($row->settlement_discount_amount ?? 0), 2);
+                $line['payment_type'] = $row->payment_type;
+                $line['reference'] = $row->payment_reference;
+            }
+            $lines[] = $line;
+        }
+
+        // Which installments are still unpaid today: the arrears now belong to the latest due installments.
+        $stillUnpaid = $isReleased ? 0.0 : max($arrears, 0);
+        for ($i = count($lines) - 1; $i >= 0; $i--) {
+            if ($lines[$i]['kind'] !== 'due') {
+                continue;
+            }
+            $unpaidPart = round(min($installment, $stillUnpaid), 2);
+            if ($unpaidPart > 0.009) {
+                $lines[$i]['status'] = 'not_paid';
+                $lines[$i]['unpaid_amount'] = $unpaidPart;
+                $lines[$i]['late_days'] = (int) (new \DateTimeImmutable($lines[$i]['date']))->diff($today)->days;
+                $stillUnpaid = round($stillUnpaid - $unpaidPart, 2);
+            } elseif ($lines[$i]['arrears_added'] <= 0.009) {
+                $lines[$i]['status'] = 'covered';
+            } else {
+                $lines[$i]['status'] = 'paid_later';
+            }
+        }
+
+        return response()->json([
+            'data' => [
+                'loan' => [
+                    'id' => (int) $loanRequest->id,
+                    'loan_code' => $loanRequest->loan_code,
+                    'status' => $loanRequest->status,
+                    'refund_option' => $refundOption,
+                    'installment_amount' => $installment,
+                    'terms_count' => $terms,
+                    'loan_end_date' => $endDate,
+                ],
+                'as_of' => $today->format('Y-m-d'),
+                'grace_days' => $grace,
+                'schedule_found' => $schedule !== [],
+                'refundable' => $refundable,
+                'total_paid' => $paid,
+                'settlement_discount' => $discount,
+                'installments_due' => $dueCount,
+                'installments_total' => $terms,
+                'balance_now' => $isReleased ? 0.0 : round(max($refundable - $paid - $discount, 0), 2),
+                'arrears_now' => $isReleased ? 0.0 : $arrears,
+                'stored_arrears' => round((float) ($loanRequest->arrears_balance ?? 0), 2),
+                'next_due' => $isReleased ? null : $nextDue,
+                'schedule_end_date' => $schedule !== [] ? end($schedule)->format('Y-m-d') : null,
+                'lines' => $lines,
+            ],
+        ]);
     }
 
     public function customerProfile(Request $request, MicrofinanceLoanRequest $loanRequest)
@@ -4903,6 +4942,15 @@ class LoanRequestController extends Controller
         $loanRequest->setAttribute('due_date', $dueDate);
         $loanRequest->loan_end_date = $loanEndDate;
         $loanRequest->arrears_balance = 0;
+        // Capital still owed starts at the loan amount (minus any capital already collected).
+        // Reports and the asset value read loan_balance, so it must never stay empty on a running loan.
+        if ($loanRequest->loan_balance === null) {
+            $capitalCollected = (float) \App\Models\MicrofinanceLoanCollection::query()
+                ->where('mf_loan_request_id', (int) $loanRequest->id)
+                ->whereNull('deleted_at')
+                ->sum('capital_amount');
+            $loanRequest->loan_balance = round(max((float) ($loanRequest->loan_amount ?? 0) - $capitalCollected, 0), 2);
+        }
         $loanRequest->penalty_rate = (float) ($penaltyRule['amount_or_rate'] ?? 0);
         $loanRequest->penalty_grace_days = $graceDays;
         $loanRequest->penalty_starts_on = $penaltyStartsOn;
@@ -4965,6 +5013,15 @@ class LoanRequestController extends Controller
         $loanRequest->setAttribute('due_date', $dueDate);
         $loanRequest->loan_end_date = $loanEndDate;
         $loanRequest->arrears_balance = 0;
+        // Capital still owed starts at the loan amount (minus any capital already collected).
+        // Reports and the asset value read loan_balance, so it must never stay empty on a running loan.
+        if ($loanRequest->loan_balance === null) {
+            $capitalCollected = (float) \App\Models\MicrofinanceLoanCollection::query()
+                ->where('mf_loan_request_id', (int) $loanRequest->id)
+                ->whereNull('deleted_at')
+                ->sum('capital_amount');
+            $loanRequest->loan_balance = round(max((float) ($loanRequest->loan_amount ?? 0) - $capitalCollected, 0), 2);
+        }
         $loanRequest->penalty_rate = (float) ($penaltyRule['amount_or_rate'] ?? 0);
         $loanRequest->penalty_grace_days = $graceDays;
         $loanRequest->penalty_starts_on = $penaltyStartsOn;

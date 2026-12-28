@@ -21,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use App\Services\Reports\PortfolioTotals;
 
 class BranchPerformanceReportController extends Controller
 {
@@ -103,20 +104,14 @@ class BranchPerformanceReportController extends Controller
      */
     private function computeOverallCreditSections(array $branchIds, string $fromDate, string $toDate): array
     {
-        $mfLoanBase = MicrofinanceLoanRequest::query()
-            ->whereIn('branch_id', $branchIds)
-            ->whereIn('status', ['approved', 'released']);
-        $mfTotalDue = (float) ((clone $mfLoanBase)->sum('refundable_amount') ?: 0);
-        $mfLifetimeReceived = (float) (MicrofinanceLoanCollection::query()
-            ->join('mf_loan_requests', 'mf_loan_requests.id', '=', 'mf_loan_collections.mf_loan_request_id')
-            ->whereIn('mf_loan_requests.branch_id', $branchIds)
-            ->whereIn('mf_loan_requests.status', ['approved', 'released'])
-            ->whereNull('mf_loan_collections.deleted_at')
-            ->sum('mf_loan_collections.collected_amount') ?: 0);
+        // Total due / outstanding: running loans only (approved; released = paid off). See PortfolioTotals.
+        $mfTotals = PortfolioTotals::microfinanceByBranch($branchIds);
+        $mfTotalDue = array_sum(array_column($mfTotals, 'refundable'));
+        $mfOutstanding = array_sum(array_column($mfTotals, 'outstanding'));
+        // Received / profit in the period: every collection in the period, whatever the loan's status now.
         $mfPeriodReceived = (float) (MicrofinanceLoanCollection::query()
             ->join('mf_loan_requests', 'mf_loan_requests.id', '=', 'mf_loan_collections.mf_loan_request_id')
             ->whereIn('mf_loan_requests.branch_id', $branchIds)
-            ->whereIn('mf_loan_requests.status', ['approved', 'released'])
             ->whereNull('mf_loan_collections.deleted_at')
             ->whereDate('mf_loan_collections.collection_date', '>=', $fromDate)
             ->whereDate('mf_loan_collections.collection_date', '<=', $toDate)
@@ -124,18 +119,17 @@ class BranchPerformanceReportController extends Controller
         $mfPeriodProfit = (float) (MicrofinanceLoanCollection::query()
             ->join('mf_loan_requests', 'mf_loan_requests.id', '=', 'mf_loan_collections.mf_loan_request_id')
             ->whereIn('mf_loan_requests.branch_id', $branchIds)
-            ->whereIn('mf_loan_requests.status', ['approved', 'released'])
             ->whereNull('mf_loan_collections.deleted_at')
             ->whereDate('mf_loan_collections.collection_date', '>=', $fromDate)
             ->whereDate('mf_loan_collections.collection_date', '<=', $toDate)
             ->selectRaw('COALESCE(SUM(mf_loan_collections.interest_amount + mf_loan_collections.penalty_amount), 0) as profit')
             ->value('profit') ?: 0);
-        $mfOutstanding = max($mfTotalDue - $mfLifetimeReceived, 0);
 
         $financeBase = Finance::query()
             ->whereIn('branch_id', $branchIds)
             ->where('status', 'active');
-        $financeTotalDue = (float) ((clone $financeBase)->sum('refund_amount') ?: 0);
+        // Contract = still owed + paid (balance_amount is net of payments and includes extra charges added later).
+        $financeTotalDue = (float) ((clone $financeBase)->sum(DB::raw('balance_amount + total_paid_amount')) ?: 0);
         $financeOutstanding = (float) ((clone $financeBase)->sum('balance_amount') ?: 0);
         $financeBranchExpr = 'COALESCE(finance_collections.branch_id, finances.branch_id, customers.branch_id)';
         $financePeriodReceived = (float) (FinanceCollection::query()
@@ -153,16 +147,16 @@ class BranchPerformanceReportController extends Controller
             ->whereDate('finance_collections.payment_date', '<=', $toDate)
             ->sum('finance_collections.interest_paid') ?: 0);
 
-        $mortgageBase = Mortgage::query()
-            ->whereIn('branch_id', $branchIds)
-            ->whereIn('status', ['approved', 'active', 'arrears', 'released']);
-        $mortgageTotalDue = (float) ((clone $mortgageBase)->sum('approved_amount') ?: 0);
         $mortgageBranchExpr = 'COALESCE(mortgage_payments.branch_id, mortgages.branch_id)';
-        $mortgageLifetimePrincipalPaid = (float) (MortgagePayment::query()
-            ->leftJoin('mortgages', 'mortgages.id', '=', 'mortgage_payments.mortgage_id')
-            ->whereIn(DB::raw($mortgageBranchExpr), $branchIds)
-            ->sum('mortgage_payments.principal_amount') ?: 0);
-        $mortgageOutstanding = max($mortgageTotalDue - $mortgageLifetimePrincipalPaid, 0);
+        // Same figure as the Mortgages Summary "outstanding" (capital owed + interest due now).
+        $mortgageOutstanding = array_sum(array_column(PortfolioTotals::mortgageByBranch($branchIds), 'outstanding'));
+        // Total due = paid so far on running mortgages + still outstanding (same as the Branch Repayment report).
+        $mortgagePaidRunning = (float) (MortgagePayment::query()
+            ->join('mortgages', 'mortgages.id', '=', 'mortgage_payments.mortgage_id')
+            ->whereIn('mortgages.branch_id', $branchIds)
+            ->whereIn('mortgages.status', PortfolioTotals::MORTGAGE_RUNNING)
+            ->sum('mortgage_payments.amount') ?: 0);
+        $mortgageTotalDue = $mortgagePaidRunning + $mortgageOutstanding;
         $mortgagePeriodReceived = (float) (MortgagePayment::query()
             ->leftJoin('mortgages', 'mortgages.id', '=', 'mortgage_payments.mortgage_id')
             ->whereIn(DB::raw($mortgageBranchExpr), $branchIds)
@@ -267,9 +261,10 @@ class BranchPerformanceReportController extends Controller
         $financePortfolio = $this->financePortfolioByBranch($branchIds);
         $mortgagePortfolio = $this->mortgagePortfolioByBranch($branchIds);
         $instantPortfolio = $this->instantLoanPortfolioByBranch($branchIds);
-        $mfCharges = $this->mfChargesByBranch($branchIds);
-        $financeCharges = $this->financeChargesByBranch($branchIds);
-        $mortgageCharges = $this->mortgageChargesByBranch($branchIds);
+        // Charges of loans issued in the period (same issue dates as the Loan Disbursement report).
+        $mfCharges = $this->mfChargesByBranch($branchIds, $fromDate, $toDate);
+        $financeCharges = $this->financeChargesByBranch($branchIds, $fromDate, $toDate);
+        $mortgageCharges = $this->mortgageChargesByBranch($branchIds, $fromDate, $toDate);
         $savingsDeposits = $this->savingsDepositsByBranch($branchIds, $fromDate, $toDate);
         $savingsCounts = $this->savingsCountByBranch($branchIds);
         $employeeCounts = $this->employeeCountByBranch($branchIds);
@@ -350,6 +345,7 @@ class BranchPerformanceReportController extends Controller
                 'finance_other_charges' => (float) ($finCharge['other_charges'] ?? 0),
                 'mortgage_active' => (int) ($mortPort['active_accounts'] ?? 0),
                 'mortgage_arrears' => (float) ($mortPort['arrears'] ?? 0),
+                'mortgage_outstanding' => (float) ($mortPort['outstanding'] ?? 0),
                 'mortgage_collected' => (float) ($mortCol['collected'] ?? 0),
                 'mortgage_profit' => (float) ($mortCol['profit'] ?? 0),
                 'mortgage_transactions' => (int) ($mortCol['transactions'] ?? 0),
@@ -374,6 +370,7 @@ class BranchPerformanceReportController extends Controller
                 'total_outstanding' => round(
                     (float) ($mfPort['outstanding'] ?? 0)
                     + (float) ($finPort['outstanding'] ?? 0)
+                    + (float) ($mortPort['outstanding'] ?? 0)
                     + (float) ($instPort['outstanding'] ?? 0),
                     2
                 ),
@@ -539,6 +536,7 @@ class BranchPerformanceReportController extends Controller
                 'total_outstanding' => round(
                     (float) ($mfPort['outstanding'] ?? 0)
                     + (float) ($finPort['outstanding'] ?? 0)
+                    + (float) ($mortPort['outstanding'] ?? 0)
                     + (float) ($instPort['outstanding'] ?? 0),
                     2
                 ),
@@ -612,7 +610,7 @@ class BranchPerformanceReportController extends Controller
      * @param  array<int, int>  $branchIds
      * @return array<int, array<string, float|int>>
      */
-    private function mfChargesByBranch(array $branchIds): array
+    private function mfChargesByBranch(array $branchIds, string $fromDate, string $toDate): array
     {
         if (!DB::getSchemaBuilder()->hasTable('mf_loan_requests')) {
             return [];
@@ -626,6 +624,8 @@ class BranchPerformanceReportController extends Controller
         $rows = MicrofinanceLoanRequest::query()
             ->whereIn('branch_id', $branchIds)
             ->whereIn('status', ['approved', 'released'])
+            ->whereDate('loan_request_date', '>=', $fromDate)
+            ->whereDate('loan_request_date', '<=', $toDate)
             ->groupBy('branch_id')
             ->selectRaw('branch_id')
             ->selectRaw($hasDocumentCharges ? 'COALESCE(SUM(document_charges), 0) as document_charges' : '0 as document_charges')
@@ -641,7 +641,7 @@ class BranchPerformanceReportController extends Controller
      * @param  array<int, int>  $branchIds
      * @return array<int, array<string, float|int>>
      */
-    private function financeChargesByBranch(array $branchIds): array
+    private function financeChargesByBranch(array $branchIds, string $fromDate, string $toDate): array
     {
         if (!DB::getSchemaBuilder()->hasTable('finances')) {
             return [];
@@ -654,7 +654,9 @@ class BranchPerformanceReportController extends Controller
 
         $rows = Finance::query()
             ->whereIn('branch_id', $branchIds)
-            ->where('status', 'active')
+            ->whereIn('status', ['active', 'settled'])
+            ->whereDate('start_date', '>=', $fromDate)
+            ->whereDate('start_date', '<=', $toDate)
             ->groupBy('branch_id')
             ->selectRaw('branch_id')
             ->selectRaw($hasDocumentCharges ? 'COALESCE(SUM(document_charges), 0) as document_charges' : '0 as document_charges')
@@ -670,7 +672,7 @@ class BranchPerformanceReportController extends Controller
      * @param  array<int, int>  $branchIds
      * @return array<int, array<string, float|int>>
      */
-    private function mortgageChargesByBranch(array $branchIds): array
+    private function mortgageChargesByBranch(array $branchIds, string $fromDate, string $toDate): array
     {
         if (!DB::getSchemaBuilder()->hasTable('mortgages')) {
             return [];
@@ -683,7 +685,9 @@ class BranchPerformanceReportController extends Controller
 
         $rows = Mortgage::query()
             ->whereIn('branch_id', $branchIds)
-            ->whereIn('status', ['approved', 'active', 'arrears', 'released'])
+            ->whereIn('status', ['approved', 'active', 'arrears', 'released', 'settled'])
+            ->whereDate('approved_at', '>=', $fromDate)
+            ->whereDate('approved_at', '<=', $toDate)
             ->groupBy('branch_id')
             ->selectRaw('branch_id')
             ->selectRaw($hasDocumentCharges ? 'COALESCE(SUM(document_charges), 0) as document_charges' : '0 as document_charges')
@@ -713,7 +717,7 @@ class BranchPerformanceReportController extends Controller
             ->selectRaw($branchExpr . ' as branch_id')
             ->selectRaw('COALESCE(SUM(finance_collections.payment_amount), 0) as collected')
             ->selectRaw('COALESCE(SUM(finance_collections.interest_paid), 0) as interest_paid')
-            ->selectRaw('COUNT(*) as transactions')
+            ->selectRaw('SUM(CASE WHEN finance_collections.payment_amount > 0 THEN 1 ELSE 0 END) as transactions')
             ->get();
 
         return $this->mapByBranchId($rows);
@@ -768,40 +772,14 @@ class BranchPerformanceReportController extends Controller
      */
     private function mfPortfolioByBranch(array $branchIds): array
     {
-        $stats = MicrofinanceLoanRequest::query()
-            ->whereIn('branch_id', $branchIds)
-            ->whereIn('status', ['approved', 'released'])
-            ->groupBy('branch_id')
-            ->selectRaw('branch_id')
-            ->selectRaw('COUNT(*) as active_loans')
-            ->selectRaw('COALESCE(SUM(arrears_balance), 0) as arrears')
-            ->selectRaw('COALESCE(SUM(refundable_amount), 0) as refundable_total')
-            ->get()
-            ->keyBy('branch_id');
-
-        $collectedTotals = MicrofinanceLoanCollection::query()
-            ->join('mf_loan_requests', 'mf_loan_requests.id', '=', 'mf_loan_collections.mf_loan_request_id')
-            ->whereNull('mf_loan_collections.deleted_at')
-            ->whereIn('mf_loan_requests.branch_id', $branchIds)
-            ->whereIn('mf_loan_requests.status', ['approved', 'released'])
-            ->groupBy('mf_loan_requests.branch_id')
-            ->selectRaw('mf_loan_requests.branch_id as branch_id')
-            ->selectRaw('COALESCE(SUM(mf_loan_collections.collected_amount), 0) as collected_total')
-            ->get()
-            ->keyBy('branch_id');
-
+        // Running loans only (approved). Shared with the other branch reports: see PortfolioTotals.
         $mapped = [];
-        foreach ($branchIds as $branchId) {
-            $stat = $stats->get($branchId);
-            $collected = $collectedTotals->get($branchId);
-            $refundable = (float) ($stat->refundable_total ?? 0);
-            $paid = (float) ($collected->collected_total ?? 0);
-
+        foreach (PortfolioTotals::microfinanceByBranch($branchIds) as $branchId => $totals) {
             $mapped[$branchId] = [
                 'branch_id' => $branchId,
-                'active_loans' => (int) ($stat->active_loans ?? 0),
-                'arrears' => (float) ($stat->arrears ?? 0),
-                'outstanding' => max($refundable - $paid, 0),
+                'active_loans' => $totals['loans'],
+                'arrears' => $totals['arrears'],
+                'outstanding' => $totals['outstanding'],
             ];
         }
 
@@ -833,16 +811,18 @@ class BranchPerformanceReportController extends Controller
      */
     private function mortgagePortfolioByBranch(array $branchIds): array
     {
-        $rows = Mortgage::query()
-            ->whereIn('branch_id', $branchIds)
-            ->whereIn('status', ['approved', 'active', 'arrears', 'released'])
-            ->groupBy('branch_id')
-            ->selectRaw('branch_id')
-            ->selectRaw('COUNT(*) as active_accounts')
-            ->selectRaw('COALESCE(SUM(arrears_amount), 0) as arrears')
-            ->get();
+        // Same figures as the Mortgages Summary: see PortfolioTotals.
+        $mapped = [];
+        foreach (PortfolioTotals::mortgageByBranch($branchIds) as $branchId => $totals) {
+            $mapped[$branchId] = [
+                'branch_id' => $branchId,
+                'active_accounts' => $totals['accounts'],
+                'arrears' => $totals['arrears'],
+                'outstanding' => $totals['outstanding'],
+            ];
+        }
 
-        return $this->mapByBranchId($rows);
+        return $mapped;
     }
 
     /**

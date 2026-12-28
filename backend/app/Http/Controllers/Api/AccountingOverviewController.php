@@ -92,6 +92,7 @@ class AccountingOverviewController extends Controller
 
         $mfCollections = DB::table('mf_loan_collections')
             ->join('mf_loan_requests', 'mf_loan_requests.id', '=', 'mf_loan_collections.mf_loan_request_id')
+            ->whereNull('mf_loan_collections.deleted_at') // deleted payments are not income
             ->where('mf_loan_requests.branch_id', $branchId);
 
         if ($fromDate) {
@@ -114,8 +115,8 @@ class AccountingOverviewController extends Controller
             $mortgagePayments->whereDate('paid_date', '<=', $toDate);
         }
 
+        // profit_amount is the same money as interest_amount (it is not extra income): count it once.
         $mortgageInterest = (float) (clone $mortgagePayments)->sum('interest_amount');
-        $mortgageProfit = (float) (clone $mortgagePayments)->sum('profit_amount');
 
         $instantCollections = LoanRequestCollection::query()
             ->join('loan_requests', 'loan_requests.id', '=', 'loan_request_collections.loan_request_id')
@@ -164,7 +165,7 @@ class AccountingOverviewController extends Controller
             'COALESCE(SUM(COALESCE(processing_fee, 0) + COALESCE(insurance_fee, 0)), 0) as total'
         )->value('total');
 
-        $interestIncome = $financeInterest + $mfInterest + $mortgageInterest + $instantInterest + $mortgageProfit;
+        $interestIncome = $financeInterest + $mfInterest + $mortgageInterest + $instantInterest;
         $processingFees = $mfProcessingTotal + $mortgageProcessingTotal;
         $penaltyIncome = $mfPenalty;
         $otherIncome = max(0, $financeOther);
@@ -307,15 +308,11 @@ class AccountingOverviewController extends Controller
 
         $cashInHand = (float) ($cashAccount?->current_balance ?? 0);
 
-        $financeReceivable = (float) Finance::query()
-            ->where('branch_id', $branchId)
-            ->where('status', 'active')
-            ->sum('balance_amount');
+        // Loan receivable = capital still owed on running loans (future interest is not yet earned, so it is
+        // not an asset). Same figures as the Finance / Mortgage Summary "asset value" (see PortfolioTotals).
+        $financeReceivable = (float) (\App\Services\Reports\PortfolioTotals::financeByBranch([$branchId])[$branchId]['capital'] ?? 0);
 
-        $mfReceivable = (float) MicrofinanceLoanRequest::query()
-            ->where('branch_id', $branchId)
-            ->whereIn('status', ['released', 'approved'])
-            ->sum('loan_balance');
+        $mfReceivable = (float) (\App\Services\Reports\PortfolioTotals::microfinanceByBranch([$branchId])[$branchId]['capital'] ?? 0);
 
         $instantReceivable = (float) LoanRequest::query()
             ->where('branch_id', $branchId)
@@ -323,17 +320,7 @@ class AccountingOverviewController extends Controller
             ->selectRaw('COALESCE(SUM(GREATEST(principal - COALESCE(total_collected, 0), 0)), 0) as total')
             ->value('total');
 
-        $mortgageReceivable = (float) DB::table('mortgages as m')
-            ->leftJoin(
-                DB::raw('(SELECT mortgage_id, COALESCE(SUM(principal_amount), 0) as paid FROM mortgage_payments GROUP BY mortgage_id) mp'),
-                'mp.mortgage_id',
-                '=',
-                'm.id'
-            )
-            ->where('m.branch_id', $branchId)
-            ->whereIn('m.status', ['approved', 'active', 'released'])
-            ->selectRaw('COALESCE(SUM(GREATEST(COALESCE(m.approved_amount, 0) - COALESCE(mp.paid, 0), 0)), 0) as total')
-            ->value('total');
+        $mortgageReceivable = (float) (\App\Services\Reports\PortfolioTotals::mortgageByBranch([$branchId])[$branchId]['capital_owed'] ?? 0);
 
         $loanReceivable = $financeReceivable + $mfReceivable + $instantReceivable + $mortgageReceivable;
         $totalAssets = $cashInHand + $bankBalance + $loanReceivable;
@@ -433,5 +420,235 @@ class AccountingOverviewController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * Branch overall snapshot: Microfinance, Finance / Leasing, Mortgage, Savings & Deposits,
+     * plus branch income and expenses, for today and this month (Sri Lanka business date).
+     * Every figure comes from the code the product pages and reports already use:
+     * PortfolioTotals (outstanding / capital / arrears), the Finance and Mortgage summary snapshots,
+     * and sumIncomeForRange / sumManualExpensesForRange (Accounting Overview). Nothing is counted twice.
+     */
+    public function branchSnapshot(Request $request, Company $company): JsonResponse
+    {
+        if ($denied = $this->ensureCompanyAccess($request, $company)) {
+            return $denied;
+        }
+
+        return response()->json($this->buildBranchSnapshot($request, $company));
+    }
+
+    /**
+     * Whole business snapshot: every branch the user may see (admins: all branches, others: their own),
+     * added together, plus one summary row per branch. Each branch uses buildBranchSnapshot(), so the
+     * totals are exactly the sum of the branch snapshots.
+     */
+    public function businessSnapshot(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $branchesQuery = Company::query()->orderBy('name');
+        if (!$this->isAdminUser($user)) {
+            $branchesQuery->where('id', (int) ($user?->branch_id ?? 0));
+        }
+        $branches = $branchesQuery->get(['id', 'name']);
+
+        $totals = null;
+        $rows = [];
+        foreach ($branches as $branch) {
+            $snapshot = $this->buildBranchSnapshot($request, $branch);
+            $totals = $totals === null ? $snapshot : $this->addSnapshots($totals, $snapshot);
+
+            $mf = $snapshot['microfinance'];
+            $fin = $snapshot['finance'];
+            $mort = $snapshot['mortgage'];
+            $rows[] = [
+                'branch_id' => (int) $branch->id,
+                'branch_name' => (string) $branch->name,
+                'total_outstanding' => $this->roundMoney((float) $mf['total_outstanding'] + (float) ($fin['total_outstanding'] ?? 0) + (float) ($mort['total_outstanding'] ?? 0)),
+                'asset_value' => $this->roundMoney((float) $mf['asset_value'] + (float) ($fin['asset_value'] ?? 0) + (float) ($mort['asset_value'] ?? 0)),
+                'total_arrears' => $this->roundMoney((float) $mf['total_arrears'] + (float) ($fin['total_arrears'] ?? 0) + (float) ($mort['total_arrears'] ?? 0)),
+                'month_collection' => $this->roundMoney((float) $mf['month_collection'] + (float) ($fin['month_collection'] ?? 0) + (float) ($mort['month_collection'] ?? 0)),
+                'running_loans' => (int) $mf['active_loans'] + (int) ($fin['active_loans'] ?? 0) + (int) ($mort['active_mortgages'] ?? 0),
+                'month_income' => (float) $snapshot['month']['income']['total_income'],
+                'month_expenses' => (float) $snapshot['month']['expenses']['total_expenses'],
+                'month_net_profit' => (float) $snapshot['month']['net_profit'],
+                'savings_balance' => (float) $snapshot['savings']['total_balance'],
+            ];
+        }
+
+        if ($totals === null) {
+            return response()->json(['message' => 'No branch found for your account.'], 404);
+        }
+
+        unset($totals['branch']);
+        $totals['branch_count'] = count($rows);
+        $totals['branches'] = $rows;
+
+        return response()->json($totals);
+    }
+
+    /**
+     * Adds two snapshots: numbers are summed (money rounded to 2 places), text (dates) is kept from the first.
+     *
+     * @param array<string, mixed> $a
+     * @param array<string, mixed> $b
+     * @return array<string, mixed>
+     */
+    private function addSnapshots(array $a, array $b): array
+    {
+        foreach ($b as $key => $value) {
+            if (!array_key_exists($key, $a)) {
+                $a[$key] = $value;
+            } elseif (is_array($value) && is_array($a[$key])) {
+                $a[$key] = $this->addSnapshots($a[$key], $value);
+            } elseif (is_int($value) && is_int($a[$key])) {
+                $a[$key] = $a[$key] + $value;
+            } elseif (is_numeric($value) && is_numeric($a[$key]) && !is_string($value)) {
+                $a[$key] = $this->roundMoney((float) $a[$key] + (float) $value);
+            }
+        }
+
+        return $a;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildBranchSnapshot(Request $request, Company $company): array
+    {
+        $branchId = (int) $company->id;
+        $now = Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'));
+        $today = $now->toDateString();
+        $monthStart = $now->copy()->startOfMonth()->toDateString();
+
+        // Microfinance: running (approved) loans only. Paid-off (released) loans owe nothing.
+        $mfPortfolio = \App\Services\Reports\PortfolioTotals::microfinanceByBranch([$branchId])[$branchId] ?? [];
+        $mfRunning = MicrofinanceLoanRequest::query()
+            ->where('branch_id', $branchId)
+            ->whereIn('status', \App\Services\Reports\PortfolioTotals::MICROFINANCE_RUNNING);
+        $mfImagineProfit = (float) (clone $mfRunning)
+            ->selectRaw('COALESCE(SUM(GREATEST(COALESCE(refundable_amount, 0) - COALESCE(loan_amount, 0), 0)), 0) as total')
+            ->value('total');
+        $mfInArrears = (int) (clone $mfRunning)->where('arrears_balance', '>', 0)->count();
+        $mfCollections = function (string $from, string $to) use ($branchId): array {
+            $row = DB::table('mf_loan_collections')
+                ->join('mf_loan_requests', 'mf_loan_requests.id', '=', 'mf_loan_collections.mf_loan_request_id')
+                ->whereNull('mf_loan_collections.deleted_at')
+                ->where('mf_loan_requests.branch_id', $branchId)
+                ->whereDate('mf_loan_collections.collection_date', '>=', $from)
+                ->whereDate('mf_loan_collections.collection_date', '<=', $to)
+                ->selectRaw('COALESCE(SUM(mf_loan_collections.collected_amount), 0) as cash')
+                ->selectRaw('COALESCE(SUM(mf_loan_collections.interest_amount + mf_loan_collections.penalty_amount), 0) as profit')
+                ->selectRaw('COUNT(*) as payments')
+                ->first();
+
+            return [
+                'collection' => $this->roundMoney((float) ($row->cash ?? 0)),
+                'profit' => $this->roundMoney((float) ($row->profit ?? 0)),
+                'payments' => (int) ($row->payments ?? 0),
+            ];
+        };
+        $mfToday = $mfCollections($today, $today);
+        $mfMonth = $mfCollections($monthStart, $today);
+
+        $microfinance = [
+            'active_loans' => (int) ($mfPortfolio['loans'] ?? 0),
+            'loans_in_arrears' => $mfInArrears,
+            'total_outstanding' => $this->roundMoney((float) ($mfPortfolio['outstanding'] ?? 0)),
+            'total_arrears' => $this->roundMoney((float) ($mfPortfolio['arrears'] ?? 0)),
+            'asset_value' => $this->roundMoney((float) ($mfPortfolio['capital'] ?? 0)),
+            'imagine_profit' => $this->roundMoney($mfImagineProfit),
+            'today_collection' => $mfToday['collection'],
+            'today_profit' => $mfToday['profit'],
+            'today_payments' => $mfToday['payments'],
+            'month_collection' => $mfMonth['collection'],
+            'month_profit' => $mfMonth['profit'],
+            'month_payments' => $mfMonth['payments'],
+        ];
+
+        // Finance / Leasing and Mortgage: the same summary snapshots their own pages show.
+        $scoped = $request->duplicate(array_merge($request->query(), ['branch_id' => $branchId]));
+        $scoped->setUserResolver(fn () => $request->user());
+        $finance = app(FinanceController::class)->summarySnapshot($scoped)->getData(true);
+        $finance['total_arrears'] = $this->roundMoney((float) (\App\Services\Reports\PortfolioTotals::financeByBranch([$branchId])[$branchId]['arrears'] ?? 0));
+        $mortgage = app(MortgageController::class)->summarySnapshot($scoped)->getData(true);
+
+        // Savings & Deposits: money customers keep with the branch (a liability, not income).
+        $savingsAccounts = SavingsAccount::query()
+            ->where('branch_id', $branchId)
+            ->whereIn('status', ['active', 'dormant'])
+            ->selectRaw('account_type, COUNT(*) as accounts, COALESCE(SUM(balance), 0) as balance')
+            ->groupBy('account_type')
+            ->get();
+        $savingsByType = [];
+        foreach ($savingsAccounts as $row) {
+            $savingsByType[(string) $row->account_type] = [
+                'accounts' => (int) $row->accounts,
+                'balance' => $this->roundMoney((float) $row->balance),
+            ];
+        }
+        $savingsMovement = function (string $from, string $to) use ($branchId): array {
+            $rows = DB::table('savings_account_transactions')
+                ->join('savings_accounts', 'savings_accounts.id', '=', 'savings_account_transactions.savings_account_id')
+                ->where('savings_accounts.branch_id', $branchId)
+                ->whereDate('savings_account_transactions.transaction_date', '>=', $from)
+                ->whereDate('savings_account_transactions.transaction_date', '<=', $to)
+                ->selectRaw('savings_account_transactions.transaction_type as type, COALESCE(SUM(savings_account_transactions.amount), 0) as amount, COUNT(*) as entries')
+                ->groupBy('savings_account_transactions.transaction_type')
+                ->get()
+                ->keyBy('type');
+            $pick = fn (string $type): float => $this->roundMoney((float) ($rows[$type]->amount ?? 0));
+            $deposits = $pick('deposit');
+            $withdrawals = $pick('withdrawal');
+
+            return [
+                'deposits' => $deposits,
+                'withdrawals' => $withdrawals,
+                'net_inflow' => $this->roundMoney($deposits - $withdrawals),
+                'interest_credited' => $pick('interest_credit'),
+                'entries' => (int) $rows->sum('entries'),
+            ];
+        };
+        $savings = [
+            'accounts' => (int) array_sum(array_column($savingsByType, 'accounts')),
+            'total_balance' => $this->roundMoney((float) array_sum(array_column($savingsByType, 'balance'))),
+            'by_type' => $savingsByType,
+            'today' => $savingsMovement($today, $today),
+            'month' => $savingsMovement($monthStart, $today),
+        ];
+
+        // Income and expenses: the same rules as the Accounting Overview (profit & loss).
+        $incomeAndExpense = function (string $from, string $to) use ($branchId): array {
+            $income = $this->sumIncomeForRange($branchId, $from, $to);
+            $manual = $this->sumManualExpensesForRange($branchId, $from, $to);
+            $refunds = (float) ($income['refund_expenses'] ?? 0);
+            unset($income['refund_expenses']);
+            $expenses = [
+                'salaries' => $manual['salaries'],
+                'office_expenses' => $manual['office_expenses'],
+                'fuel_expenses' => $manual['fuel_expenses'],
+                'marketing_expenses' => $manual['marketing_expenses'],
+                'refund_expenses' => $this->roundMoney($refunds),
+                'total_expenses' => $this->roundMoney((float) $manual['manual_total'] + $refunds),
+            ];
+
+            return [
+                'income' => $income,
+                'expenses' => $expenses,
+                'net_profit' => $this->roundMoney((float) $income['total_income'] - (float) $expenses['total_expenses']),
+            ];
+        };
+
+        return [
+            'branch' => ['id' => $branchId, 'name' => (string) $company->name],
+            'as_of' => $today,
+            'month_start' => $monthStart,
+            'microfinance' => $microfinance,
+            'finance' => $finance,
+            'mortgage' => $mortgage,
+            'savings' => $savings,
+            'today' => $incomeAndExpense($today, $today),
+            'month' => $incomeAndExpense($monthStart, $today),
+        ];
     }
 }

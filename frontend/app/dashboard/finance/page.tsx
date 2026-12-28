@@ -8,13 +8,30 @@ import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { logoutUser } from '@/lib/logout';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
-import { Banknote, ClipboardCheck, FileBarChart2, HandCoins, House, UserCog, type LucideIcon } from 'lucide-react';
+import { Banknote, ClipboardCheck, FileBarChart2, HandCoins, House, Receipt, ReceiptText, ShieldAlert, UserCog, UserX, Users, Wallet, TrendingUp, History, Scale, type LucideIcon } from 'lucide-react';
 
 type AuthUser = {
   name?: string;
   email?: string;
   designation?: { name?: string } | null;
   roles?: Array<{ name?: string }>;
+};
+
+/** Response of GET /api/finances/summary-snapshot (FinanceController::summarySnapshot). */
+type SnapshotGroup = { loans: number; outstanding: number; asset_value: number; imagine_profit: number };
+type FinanceSnapshot = {
+  as_of: string;
+  active_loans: number;
+  total_outstanding: number;
+  asset_value: number;
+  imagine_profit: number;
+  today_collection: number;
+  today_profit: number;
+  today_payments: number;
+  month_collection: number;
+  month_profit: number;
+  month_payments: number;
+  by_type: { leasing: SnapshotGroup; speed_draft: SnapshotGroup };
 };
 
 /** Response of GET /api/finances/charge-summary (totals are added up on the server). */
@@ -46,6 +63,73 @@ const operationItems: OperationItem[] = [
   { key: 'customer_handling', title: 'Customers', description: 'Finance customers and their contracts.', path: '/dashboard/finance/customers', icon: UserCog },
   { key: 'finance_reports', title: 'Reports', description: 'Portfolio, arrears and collection reports.', path: '/dashboard/finance/reports', icon: FileBarChart2 },
   { key: 'finance_collection', title: 'Collections', description: 'Take payments and check dues.', path: '/dashboard/finance/collections', icon: HandCoins },
+];
+
+// Reports section (after Charges Taken). Add more reports here.
+const reportItems: OperationItem[] = [
+  {
+    key: 'leasing_collection',
+    title: 'Finance / Leasing Collection Report',
+    description: 'Payments taken in a date range: amount, interest, capital, by day and by collector.',
+    path: '/dashboard/finance/reports/leasing-collection',
+    icon: ReceiptText,
+  },
+  {
+    key: 'leasing_charges',
+    title: 'Finance / Leasing Charges Report',
+    description: 'Document, insurance, stamp and other charges of finances started in a period, plus extra charges.',
+    path: '/dashboard/finance/reports/leasing-charges',
+    icon: Receipt,
+  },
+  {
+    key: 'leasing_par',
+    title: 'Finance / Leasing PAR Report',
+    description: 'Portfolio at Risk: capital owed on late finances, grouped by days late (PAR 1, 30, 90).',
+    path: '/dashboard/finance/reports/leasing-par',
+    icon: ShieldAlert,
+  },
+  {
+    key: 'leasing_active_members',
+    title: 'Finance / Leasing Active Member Report',
+    description: 'Customers with active finances: contract, paid, still owed and arrears per member.',
+    path: '/dashboard/finance/reports/leasing-active-members',
+    icon: Users,
+  },
+  {
+    key: 'leasing_not_paid',
+    title: 'Finance / Leasing Not Paid Report',
+    description: 'Active finances with no payment on a day or in a date range, with what is due to collect.',
+    path: '/dashboard/finance/reports/leasing-not-paid',
+    icon: UserX,
+  },
+  {
+    key: 'leasing_disbursement',
+    title: 'Finance / Leasing Disbursement Report',
+    description: 'Finances paid out in a date range: amount disbursed, charges, contract, by product and officer.',
+    path: '/dashboard/finance/reports/leasing-disbursement',
+    icon: Wallet,
+  },
+  {
+    key: 'leasing_repayment',
+    title: 'Finance / Leasing Repayment Report',
+    description: 'How well each finance is repaid: paid vs should have paid, on-time %, rating and payments in a month.',
+    path: '/dashboard/finance/reports/leasing-repayment',
+    icon: TrendingUp,
+  },
+  {
+    key: 'leasing_customer_history',
+    title: 'Finance / Leasing Customer Payment History',
+    description: 'Pick a customer: all their finances, every payment, and the payment timeline with arrears and balance.',
+    path: '/dashboard/finance/reports/leasing-customer-history',
+    icon: History,
+  },
+  {
+    key: 'leasing_outstanding',
+    title: 'Finance / Leasing Outstanding Customers',
+    description: 'Every active finance that still owes: still owed, capital owed, arrears and what was paid in a period.',
+    path: '/dashboard/finance/reports/leasing-outstanding',
+    icon: Scale,
+  },
 ];
 
 const closeButtonClass =
@@ -104,6 +188,10 @@ export default function FinanceManagementPage() {
   // since the last answer. summary is null when the request failed.
   const [chargeResult, setChargeResult] = useState<{ key: string; summary: ChargeSummary | null; error: string } | null>(null);
   const [lastSummary, setLastSummary] = useState<ChargeSummary | null>(null);
+
+  // Live snapshot (Summary cards). null = loading.
+  const [snapshot, setSnapshot] = useState<{ data: FinanceSnapshot | null; error: string } | null>(null);
+  const [snapshotReload, setSnapshotReload] = useState(0);
 
   useEffect(() => {
     if (!readStorage('token')) router.push('/');
@@ -222,6 +310,21 @@ export default function FinanceManagementPage() {
     return () => controller.abort();
   }, [token, authHeaders, chargeStatusFilter, chargeProductFilter, chargeFromDate, chargeToDate, debouncedSearch, dateRangeInvalid, chargeRequestKey]);
 
+  // Summary figures are added up on the server (all active loans and payments, business date).
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    axios
+      .get(`${getApiBaseUrl()}/finances/summary-snapshot`, { headers: authHeaders(token), signal: controller.signal })
+      .then((response) => setSnapshot({ data: response.data as FinanceSnapshot, error: '' }))
+      .catch((error: unknown) => {
+        if (axios.isCancel(error)) return;
+        // Never show 0.00 when the data did not load.
+        setSnapshot({ data: null, error: 'Could not load the summary. Please try again.' });
+      });
+    return () => controller.abort();
+  }, [token, authHeaders, snapshotReload]);
+
   const handleLogout = () => void logoutUser((path) => router.push(path));
 
   const displayName = String(authUser?.name || authUser?.email || 'User').trim();
@@ -230,13 +333,73 @@ export default function FinanceManagementPage() {
   const showHeaderWidget = !hiddenWidgetKeys.includes(`${widgetPrefix}header`);
   const showOperationsWidget = !hiddenWidgetKeys.includes(`${widgetPrefix}operations`);
   const showChargePreviewWidget = !hiddenWidgetKeys.includes(`${widgetPrefix}charge_preview`);
+  const showSummaryWidget = !hiddenWidgetKeys.includes(`${widgetPrefix}summary`);
   const visibleOperationItems = operationItems.filter(
     (item) => !hiddenWidgetKeys.includes(`${widgetPrefix}operation_${item.key}`)
   );
-  const showAnyWidget = showHeaderWidget || showOperationsWidget || showChargePreviewWidget;
+  const showReportsWidget = !hiddenWidgetKeys.includes(`${widgetPrefix}reports`);
+  const visibleReportItems = reportItems.filter((item) => !hiddenWidgetKeys.includes(`${widgetPrefix}report_${item.key}`));
+  const showAnyWidget = showHeaderWidget || showSummaryWidget || showOperationsWidget || showChargePreviewWidget || showReportsWidget;
 
   const statusOptions = ['issued', 'all', ...(chargeSummary?.status_options ?? []).filter((s) => s !== 'issued' && s !== 'all')];
   const productOptions = chargeSummary?.product_options ?? [];
+
+  const snapshotData = snapshot?.data ?? null;
+  const snapshotLoading = snapshot === null;
+  const lkr = (v: number) => `LKR ${formatAmount(v)}`;
+  const summaryCards = snapshotData
+    ? [
+        {
+          key: 'total_outstanding',
+          label: 'Total Outstanding Amount',
+          value: lkr(snapshotData.total_outstanding),
+          tone: 'bg-amber-500',
+          note: `${snapshotData.active_loans} active · Leasing ${formatAmount(snapshotData.by_type.leasing.outstanding)} · Speed Draft ${formatAmount(snapshotData.by_type.speed_draft.outstanding)}`,
+        },
+        {
+          key: 'today_collection',
+          label: 'Today Collection',
+          value: lkr(snapshotData.today_collection),
+          tone: 'bg-blue-500',
+          note: `${snapshotData.today_payments} payment(s) on ${snapshotData.as_of}`,
+        },
+        {
+          key: 'asset_value',
+          label: 'Asset Value Total',
+          value: lkr(snapshotData.asset_value),
+          tone: 'bg-lime-500',
+          note: `Capital still out · Leasing ${formatAmount(snapshotData.by_type.leasing.asset_value)} · Speed Draft ${formatAmount(snapshotData.by_type.speed_draft.asset_value)}`,
+        },
+        {
+          key: 'month_collection',
+          label: 'Month Collection',
+          value: lkr(snapshotData.month_collection),
+          tone: 'bg-indigo-500',
+          note: `${snapshotData.month_payments} payment(s) this month`,
+        },
+        {
+          key: 'imagine_profit',
+          label: 'Imagine Profit',
+          value: lkr(snapshotData.imagine_profit),
+          tone: 'bg-emerald-500',
+          note: `Contract interest of active loans · Leasing ${formatAmount(snapshotData.by_type.leasing.imagine_profit)} · Speed Draft ${formatAmount(snapshotData.by_type.speed_draft.imagine_profit)}`,
+        },
+        {
+          key: 'today_profit',
+          label: 'Today Profit',
+          value: lkr(snapshotData.today_profit),
+          tone: 'bg-teal-500',
+          note: 'Interest in today\'s payments',
+        },
+        {
+          key: 'month_profit',
+          label: 'Month Profit',
+          value: lkr(snapshotData.month_profit),
+          tone: 'bg-sky-500',
+          note: 'Interest in this month\'s payments',
+        },
+      ].filter((card) => !hiddenWidgetKeys.includes(`${widgetPrefix}summary_${card.key}`))
+    : [];
 
   const chargeTiles = chargeSummary
     ? [
@@ -315,6 +478,65 @@ export default function FinanceManagementPage() {
               </button>
             </div>
           </div>
+        ) : null}
+
+        {showSummaryWidget ? (
+          <section className="relative rounded-lg border border-slate-200 bg-white p-5">
+            <WidgetCloseGate>
+              <button
+                type="button"
+                onClick={() => void hideWidget(`${widgetPrefix}summary`)}
+                className={`absolute right-3 top-3 ${closeButtonClass}`}
+                aria-label="Hide finance summary"
+              >
+                ×
+              </button>
+            </WidgetCloseGate>
+            <div className="mb-4 flex items-center justify-between gap-3 pr-8">
+              <h2 className="text-sm font-semibold text-slate-900">Summary</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSnapshot(null);
+                    setSnapshotReload((n) => n + 1);
+                  }}
+                  className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:border-cyan-300 hover:text-cyan-800"
+                >
+                  Refresh
+                </button>
+                <span className="rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-700">Live Snapshot</span>
+              </div>
+            </div>
+            {snapshotLoading ? (
+              <InlineSkeleton lines={3} />
+            ) : snapshot?.error ? (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{snapshot.error}</div>
+            ) : summaryCards.length === 0 ? (
+              <div className="rounded-lg border border-slate-200 bg-white px-4 py-4 text-sm text-slate-500">All summary cards are hidden.</div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {summaryCards.map((card) => (
+                  <div key={card.key} className="relative rounded-lg border border-cyan-100 bg-white p-4">
+                    <WidgetCloseGate>
+                      <button
+                        type="button"
+                        onClick={() => void hideWidget(`${widgetPrefix}summary_${card.key}`)}
+                        className={`absolute right-3 top-3 z-10 ${closeButtonClass}`}
+                        aria-label={`Hide ${card.label} summary card`}
+                      >
+                        ×
+                      </button>
+                    </WidgetCloseGate>
+                    <div className={`mb-3 h-1.5 w-20 rounded-full ${card.tone}`}></div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{card.label}</p>
+                    <p className="mt-1 text-lg font-extrabold text-slate-900">{card.value}</p>
+                    <p className="mt-1 text-[11px] text-slate-500">{card.note}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         ) : null}
 
         {showOperationsWidget ? (
@@ -450,6 +672,53 @@ export default function FinanceManagementPage() {
                   </div>
                 ))}
               </div>
+            )}
+          </section>
+        ) : null}
+
+        {showReportsWidget ? (
+          <section className="relative">
+            <WidgetCloseGate>
+              <button
+                type="button"
+                onClick={() => void hideWidget(`${widgetPrefix}reports`)}
+                className={`absolute right-0 top-0 ${closeButtonClass}`}
+                aria-label="Hide finance reports"
+              >
+                ×
+              </button>
+            </WidgetCloseGate>
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">Reports</h2>
+
+            {visibleReportItems.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                {visibleReportItems.map((item) => (
+                  <div
+                    key={item.key}
+                    className="dash-fade-in dash-card-bg group relative rounded-lg border border-slate-200 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md motion-reduce:hover:translate-y-0"
+                  >
+                    <button type="button" onClick={() => router.push(item.path)} className="block w-full p-5 pr-10 text-left">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-md bg-cyan-50 text-cyan-700 transition-colors group-hover:bg-cyan-100">
+                        <item.icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="mt-3 block text-sm font-semibold text-slate-900">{item.title}</span>
+                      <span className="mt-1 block text-xs leading-relaxed text-slate-500">{item.description}</span>
+                    </button>
+                    <WidgetCloseGate>
+                      <button
+                        type="button"
+                        onClick={() => void hideWidget(`${widgetPrefix}report_${item.key}`)}
+                        className={`absolute right-2 top-2 ${closeButtonClass}`}
+                        aria-label={`Hide ${item.title}`}
+                      >
+                        ×
+                      </button>
+                    </WidgetCloseGate>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200 bg-white px-4 py-4 text-sm text-slate-500">All finance reports are hidden.</div>
             )}
           </section>
         ) : null}

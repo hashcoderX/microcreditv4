@@ -17,8 +17,10 @@
     "jspdf-autotable": "^5.0.7",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.562.0",
+    "mermaid": "^11.4.1",
     "next": "16.5.1",
     "qrcode": "^1.5.4",
+    "qz-tray": "^2.2.4",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "recharts": "^3.10.1"

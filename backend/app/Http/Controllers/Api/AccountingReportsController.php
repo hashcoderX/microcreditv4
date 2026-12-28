@@ -178,56 +178,46 @@ class AccountingReportsController extends Controller
         $productFilter = strtolower(trim((string) ($validated['product_type'] ?? '')));
         $rows = [];
 
-        if ($productFilter === '' || $productFilter === 'finance') {
-            $financeRows = Finance::query()
-                ->with('customer:id,customer_code,first_name,last_name')
-                ->where('branch_id', $branchId)
-                ->whereIn('status', ['active', 'approved', 'released', 'arrears'])
-                ->where('balance_amount', '>', 0)
-                ->orderByDesc('balance_amount')
-                ->get();
+        // Finance, micro credit and mortgage rows come from the PAR reports, so the receivable, the days late and the
+        // aging here always match PAR: running loans only, outstanding = capital still owed, days late from the
+        // oldest unpaid installment (a loan with arrears is overdue even when its next date is still ahead).
+        $addParRow = function (array &$rows, string $product, string $label, string $reference, array $row, ?string $nextDue): void {
+            $late = (float) ($row['arrears'] ?? 0) > 0.009;
+            $daysOverdue = $late ? max((int) ($row['days_late'] ?? 0), 1) : 0;
+            $name = trim((string) ($row['customer_name'] ?? ''));
+            $code = trim((string) ($row['customer_code'] ?? $row['customer_no'] ?? ''));
+            $rows[] = [
+                'product' => $product,
+                'product_label' => $label,
+                'reference' => $reference,
+                'customer' => $code !== '' ? trim(($name !== '' ? $name : 'Customer') . ' (' . $code . ')') : ($name !== '' ? $name : 'Customer'),
+                'customer_id' => 0,
+                'status' => (string) ($row['status'] ?? ($late ? 'arrears' : 'current')),
+                'due_date' => $late ? ($row['oldest_unpaid_date'] ?? $nextDue) : $nextDue,
+                'days_overdue' => $daysOverdue,
+                'aging_bucket' => $this->agingBucket($daysOverdue),
+                'outstanding' => $this->roundMoney((float) ($row['capital_owed'] ?? 0)),
+            ];
+        };
+        $parRequest = $request->duplicate(['branch_id' => $branchId]);
 
-            foreach ($financeRows as $finance) {
-                $dueDate = $finance->due_date ? (string) $finance->due_date : null;
-                $daysOverdue = $this->daysOverdueFromDate($dueDate);
-                $rows[] = [
-                    'product' => 'finance',
-                    'product_label' => 'Finance',
-                    'reference' => 'FIN-' . $finance->id,
-                    'customer' => $this->customerLabel($finance->customer),
-                    'customer_id' => (int) ($finance->customer_id ?? 0),
-                    'status' => (string) ($finance->status ?? ''),
-                    'due_date' => $dueDate,
-                    'days_overdue' => $daysOverdue,
-                    'aging_bucket' => $this->agingBucket($daysOverdue),
-                    'outstanding' => $this->roundMoney((float) ($finance->balance_amount ?? 0)),
-                ];
+        if ($productFilter === '' || $productFilter === 'finance') {
+            $financePar = app(FinanceController::class)->parReport($parRequest)->getData(true);
+            foreach ($financePar['rows'] ?? [] as $row) {
+                if ((float) ($row['capital_owed'] ?? 0) <= 0) {
+                    continue;
+                }
+                $addParRow($rows, 'finance', 'Finance', 'FIN-' . (int) $row['id'], $row + ['status' => 'active'], $row['due_date'] ?? null);
             }
         }
 
         if ($productFilter === '' || $productFilter === 'microfinance') {
-            $mfRows = MicrofinanceLoanRequest::query()
-                ->where('branch_id', $branchId)
-                ->whereIn('status', ['released', 'approved', 'hold', 'closed'])
-                ->where('loan_balance', '>', 0)
-                ->orderByDesc('loan_balance')
-                ->get();
-
-            foreach ($mfRows as $loan) {
-                $dueDate = $loan->due_date ? (string) $loan->due_date : null;
-                $daysOverdue = $this->daysOverdueFromDate($dueDate);
-                $rows[] = [
-                    'product' => 'microfinance',
-                    'product_label' => 'Micro Credit',
-                    'reference' => (string) ($loan->loan_code ?: ('MF-' . $loan->id)),
-                    'customer' => trim((string) ($loan->customer_name ?: $loan->customer_no ?: 'Customer')),
-                    'customer_id' => 0,
-                    'status' => (string) ($loan->status ?? ''),
-                    'due_date' => $dueDate,
-                    'days_overdue' => $daysOverdue,
-                    'aging_bucket' => $this->agingBucket($daysOverdue),
-                    'outstanding' => $this->roundMoney((float) ($loan->loan_balance ?? 0)),
-                ];
+            $mfPar = app(\App\Services\Microfinance\ParReport::class)->build(Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString()), $branchId);
+            foreach ($mfPar['rows'] ?? [] as $row) {
+                if ((float) ($row['capital_owed'] ?? 0) <= 0) {
+                    continue;
+                }
+                $addParRow($rows, 'microfinance', 'Micro Credit', (string) ($row['loan_code'] ?? ('MF-' . $row['id'])), $row + ['status' => 'approved'], $row['due_date'] ?? null);
             }
         }
 
@@ -259,46 +249,12 @@ class AccountingReportsController extends Controller
         }
 
         if ($productFilter === '' || $productFilter === 'mortgage') {
-            $mortgageRows = DB::table('mortgages as m')
-                ->leftJoin('customers as c', 'c.id', '=', 'm.customer_id')
-                ->leftJoin(
-                    DB::raw('(SELECT mortgage_id, COALESCE(SUM(principal_amount), 0) as paid FROM mortgage_payments GROUP BY mortgage_id) mp'),
-                    'mp.mortgage_id',
-                    '=',
-                    'm.id'
-                )
-                ->where('m.branch_id', $branchId)
-                ->whereIn('m.status', ['approved', 'active', 'arrears', 'released'])
-                ->selectRaw(
-                    'm.id, m.customer_id, m.status, m.due_date, c.customer_code, c.first_name, c.last_name, '
-                    . 'CASE WHEN COALESCE(m.due_amount, 0) > 0 '
-                    . 'THEN GREATEST(COALESCE(m.due_amount, 0), 0) '
-                    . 'ELSE GREATEST(COALESCE(m.approved_amount, 0) - COALESCE(mp.paid, 0), 0) END as outstanding_amount'
-                )
-                ->having('outstanding_amount', '>', 0)
-                ->orderByDesc('outstanding_amount')
-                ->get();
-
-            foreach ($mortgageRows as $loan) {
-                $customer = new Customer([
-                    'id' => (int) ($loan->customer_id ?? 0),
-                    'customer_code' => $loan->customer_code ?? null,
-                    'first_name' => $loan->first_name ?? null,
-                    'last_name' => $loan->last_name ?? null,
-                ]);
-
-                $rows[] = [
-                    'product' => 'mortgage',
-                    'product_label' => 'Mortgage',
-                    'reference' => 'MORT-' . (string) ($loan->id ?? 0),
-                    'customer' => $this->customerLabel($customer),
-                    'customer_id' => (int) ($loan->customer_id ?? 0),
-                    'status' => (string) ($loan->status ?? ''),
-                    'due_date' => !empty($loan->due_date) ? (string) $loan->due_date : null,
-                    'days_overdue' => $this->daysOverdueFromDate(!empty($loan->due_date) ? (string) $loan->due_date : null),
-                    'aging_bucket' => $this->agingBucket($this->daysOverdueFromDate(!empty($loan->due_date) ? (string) $loan->due_date : null)),
-                    'outstanding' => $this->roundMoney((float) ($loan->outstanding_amount ?? 0)),
-                ];
+            $mortgagePar = app(MortgageController::class)->parReport($parRequest)->getData(true);
+            foreach ($mortgagePar['rows'] ?? [] as $row) {
+                if ((float) ($row['capital_owed'] ?? 0) <= 0) {
+                    continue;
+                }
+                $addParRow($rows, 'mortgage', 'Mortgage', 'MORT-' . (int) $row['id'], $row, $row['next_due_date'] ?? null);
             }
         }
 
@@ -402,6 +358,7 @@ class AccountingReportsController extends Controller
         if ($productFilter === '' || $productFilter === 'microfinance') {
             $mfBase = DB::table('mf_loan_collections as collections')
                 ->join('mf_loan_requests as loans', 'loans.id', '=', 'collections.mf_loan_request_id')
+                ->whereNull('collections.deleted_at') // deleted payments are not income
                 ->where('loans.branch_id', $branchId)
                 ->whereDate('collections.collection_date', '>=', $fromDate)
                 ->whereDate('collections.collection_date', '<=', $toDate)
@@ -443,7 +400,6 @@ class AccountingReportsController extends Controller
         }
 
         $mortgageInterest = 0.0;
-        $mortgageProfit = 0.0;
         if ($productFilter === '' || $productFilter === 'mortgage') {
             $mortgageInterest = (float) DB::table('mortgage_payments')
                 ->where('branch_id', $branchId)
@@ -451,11 +407,7 @@ class AccountingReportsController extends Controller
                 ->whereDate('paid_date', '<=', $toDate)
                 ->sum('interest_amount');
 
-            $mortgageProfit = (float) DB::table('mortgage_payments')
-                ->where('branch_id', $branchId)
-                ->whereDate('paid_date', '>=', $fromDate)
-                ->whereDate('paid_date', '<=', $toDate)
-                ->sum('profit_amount');
+            // profit_amount is the same money as interest_amount (not extra income), so it is not added again.
         }
 
         $instantInterest = 0.0;
@@ -481,7 +433,7 @@ class AccountingReportsController extends Controller
             $products[] = ['product' => 'microfinance', 'label' => 'Micro Credit', 'interest_income' => $this->roundMoney($mfInterest), 'penalty_income' => $this->roundMoney($mfPenalty)];
         }
         if ($productFilter === '' || $productFilter === 'mortgage') {
-            $products[] = ['product' => 'mortgage', 'label' => 'Mortgage', 'interest_income' => $this->roundMoney($mortgageInterest + $mortgageProfit), 'penalty_income' => 0.0];
+            $products[] = ['product' => 'mortgage', 'label' => 'Mortgage', 'interest_income' => $this->roundMoney($mortgageInterest), 'penalty_income' => 0.0];
         }
         if ($productFilter === '' || $productFilter === 'instant') {
             $products[] = ['product' => 'instant', 'label' => 'Instant Loan', 'interest_income' => $this->roundMoney($instantInterest), 'penalty_income' => 0.0];
@@ -560,6 +512,8 @@ class AccountingReportsController extends Controller
             $financeRows = Finance::query()
                 ->with('customer:id,customer_code,first_name,last_name')
                 ->where('branch_id', $branchId)
+                // Only finances that were paid out (rejected / pending were never disbursed).
+                ->whereIn('status', \App\Services\Reports\PortfolioTotals::FINANCE_ISSUED)
                 ->whereDate('start_date', '>=', $fromDate)
                 ->whereDate('start_date', '<=', $toDate)
                 ->orderByDesc('start_date')
@@ -590,7 +544,7 @@ class AccountingReportsController extends Controller
                     'center:id,name,mf_route_id',
                 ])
                 ->where('branch_id', $branchId)
-                ->whereIn('status', ['released', 'approved'])
+                ->whereIn('status', \App\Services\Reports\PortfolioTotals::MICROFINANCE_ISSUED)
                 ->whereDate('loan_request_date', '>=', $fromDate)
                 ->whereDate('loan_request_date', '<=', $toDate)
                 ->when($routeIdFilter > 0, fn ($query) => $query->where('mf_route_id', $routeIdFilter))
@@ -647,7 +601,7 @@ class AccountingReportsController extends Controller
             $mortgageRows = Mortgage::query()
                 ->with('customer:id,customer_code,first_name,last_name')
                 ->where('branch_id', $branchId)
-                ->whereIn('status', ['approved', 'active', 'released'])
+                ->whereIn('status', \App\Services\Reports\PortfolioTotals::MORTGAGE_ISSUED)
                 ->whereDate('approved_at', '>=', $fromDate)
                 ->whereDate('approved_at', '<=', $toDate)
                 ->orderByDesc('approved_at')
@@ -2368,8 +2322,8 @@ class AccountingReportsController extends Controller
      */
     private function invokePrivate(object $object, string $method, array $arguments = []): mixed
     {
+        // Private methods are invokable through reflection since PHP 8.1 (setAccessible() is a deprecated no-op).
         $reflection = new \ReflectionMethod($object, $method);
-        $reflection->setAccessible(true);
 
         return $reflection->invoke($object, ...$arguments);
     }

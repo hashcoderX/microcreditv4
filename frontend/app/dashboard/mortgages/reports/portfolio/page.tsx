@@ -18,6 +18,7 @@ type PortfolioRow = {
   due_interest_amount?: number | string | null;
   arrears_amount?: number | string | null;
   due_date?: string | null;
+  next_due_date?: string | null;
   installment_amount?: number | string | null;
   customer?: {
     customer_code?: string | null;
@@ -320,7 +321,7 @@ function MortgagePortfolioReportContent() {
       'Arrears',
       'Due Principal',
       'Due Interest',
-      'Due Date',
+      'Next Due',
       'Installment',
       'Asset Ref',
       'Market Value',
@@ -340,7 +341,7 @@ function MortgagePortfolioReportContent() {
         formatAmount(row.arrears_amount),
         formatAmount(row.due_amount),
         formatAmount(row.due_interest_amount),
-        formatDate(row.due_date),
+        formatDate(row.next_due_date ?? row.due_date),
         formatAmount(row.installment_amount),
         String(row.asset?.deed_number || row.asset?.vehicle_reg_no || '-'),
         formatAmount(row.valuation?.market_value),
@@ -401,7 +402,7 @@ function MortgagePortfolioReportContent() {
     { key: 'arrears', label: 'Arrears', render: (row: PortfolioRow) => <span className="font-semibold text-rose-700">{formatAmount(row.arrears_amount)}</span> },
     { key: 'due_principal', label: 'Due Principal', render: (row: PortfolioRow) => formatAmount(row.due_amount) },
     { key: 'due_interest', label: 'Due Interest', render: (row: PortfolioRow) => formatAmount(row.due_interest_amount) },
-    { key: 'due_date', label: 'Due Date', render: (row: PortfolioRow) => <span className="whitespace-nowrap">{formatDate(row.due_date)}</span> },
+    { key: 'due_date', label: 'Next Due', render: (row: PortfolioRow) => <span className="whitespace-nowrap">{formatDate(row.next_due_date ?? row.due_date)}</span> },
     { key: 'asset_ref', label: 'Asset Ref', render: (row: PortfolioRow) => row.asset?.deed_number || row.asset?.vehicle_reg_no || '-' },
   ];
   const visiblePortfolioColumns = portfolioColumns.filter((column) => !hiddenWidgetKeys.has(`${widgetPrefix}table_col_${column.key}`));

@@ -17,9 +17,13 @@ import {
   ChevronRight,
   FileText,
   Plus,
+  ReceiptText,
   RefreshCw,
+  ShieldAlert,
+  TrendingUp,
   Wallet,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 type MortgageStatusRow = {
   id: number;
@@ -41,6 +45,24 @@ type DashboardStats = {
   released: number;
 };
 
+/** Response of GET /api/mortgages/summary-snapshot (MortgageController::summarySnapshot). */
+type MortgageSnapshot = {
+  as_of: string;
+  month_start: string;
+  active_mortgages: number;
+  mortgages_in_arrears: number;
+  total_outstanding: number;
+  total_arrears: number;
+  asset_value: number;
+  imagine_profit: number;
+  today_collection: number;
+  today_profit: number;
+  today_payments: number;
+  month_collection: number;
+  month_profit: number;
+  month_payments: number;
+};
+
 type HubModule = {
   title: string;
   description: string;
@@ -60,13 +82,6 @@ type AuthUser = {
   roles?: Array<{ id?: number; name?: string }>;
 };
 
-function toNumber(value: number | string | null | undefined): number {
-  if (typeof value === 'number') return value;
-  if (value == null) return NaN;
-  const parsed = Number.parseFloat(String(value));
-  return Number.isFinite(parsed) ? parsed : NaN;
-}
-
 function formatAmount(value: number): string {
   if (!Number.isFinite(value)) return '0.00';
   return value.toLocaleString(undefined, {
@@ -74,6 +89,54 @@ function formatAmount(value: number): string {
     maximumFractionDigits: 2,
   });
 }
+
+// Reports section on the Mortgages page. Add more mortgage reports here.
+type ReportItem = { key: string; title: string; description: string; path: string; icon: LucideIcon };
+
+const reportItems: ReportItem[] = [
+  {
+    key: 'mortgage_arrears',
+    title: 'Mortgage Arrears Report',
+    description: 'Accounts behind on payments: arrears, oldest unpaid date, days overdue and next due.',
+    path: '/dashboard/mortgages/reports/arrears',
+    icon: AlertTriangle,
+  },
+  {
+    key: 'mortgage_par',
+    title: 'Mortgage PAR Report',
+    description: 'Portfolio at Risk: capital owed on late mortgages, grouped by days late (PAR 1, 30, 90).',
+    path: '/dashboard/mortgages/reports/par',
+    icon: ShieldAlert,
+  },
+  {
+    key: 'mortgage_collection',
+    title: 'Mortgage Collection Report',
+    description: 'Payments taken in a date range: amount, principal, interest and payment method.',
+    path: '/dashboard/mortgages/reports/collection',
+    icon: ReceiptText,
+  },
+  {
+    key: 'mortgage_profit',
+    title: 'Mortgage Profit Report',
+    description: 'Interest earned from mortgage payments in a period.',
+    path: '/dashboard/mortgages/reports/profit',
+    icon: TrendingUp,
+  },
+  {
+    key: 'mortgage_portfolio',
+    title: 'Mortgage Portfolio Report',
+    description: 'All running mortgages: approved amount, due principal, arrears and next due.',
+    path: '/dashboard/mortgages/reports/portfolio',
+    icon: BarChart3,
+  },
+  {
+    key: 'mortgage_report_center',
+    title: 'Mortgage Report Center',
+    description: 'Running, rejected and settled mortgages with payment history and exports.',
+    path: '/dashboard/mortgages/reports',
+    icon: FileText,
+  },
+];
 
 export default function MortgagesDashboard() {
   const router = useRouter();
@@ -83,8 +146,6 @@ export default function MortgagesDashboard() {
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<Set<string>>(new Set());
   const [widgetNotice, setWidgetNotice] = useState('');
   const [loading, setLoading] = useState(true);
-  const [chargeRows, setChargeRows] = useState<MortgageStatusRow[]>([]);
-  const [chargeStatusFilter, setChargeStatusFilter] = useState('all');
   const [stats, setStats] = useState<DashboardStats>({
     total: 0,
     draft: 0,
@@ -174,7 +235,6 @@ export default function MortgagesDashboard() {
         settled: count('settled'),
         released: count('released'),
       });
-      setChargeRows(normalized);
     } catch {
       setStats({
         total: 0,
@@ -186,7 +246,6 @@ export default function MortgagesDashboard() {
         settled: 0,
         released: 0,
       });
-      setChargeRows([]);
     } finally {
       setLoading(false);
     }
@@ -241,6 +300,26 @@ export default function MortgagesDashboard() {
     if (!token) return;
     loadStats(token);
   }, [token, loadStats]);
+
+  // Live snapshot (Summary cards). null = loading. Figures are added up on the server (business date).
+  const [snapshot, setSnapshot] = useState<{ data: MortgageSnapshot | null; error: string } | null>(null);
+  const [snapshotReload, setSnapshotReload] = useState(0);
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    axios
+      .get(`${getApiBaseUrl()}/mortgages/summary-snapshot`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: controller.signal,
+      })
+      .then((response) => setSnapshot({ data: response.data as MortgageSnapshot, error: '' }))
+      .catch((error: unknown) => {
+        if (axios.isCancel(error)) return;
+        // Never show 0.00 when the data did not load.
+        setSnapshot({ data: null, error: 'Could not load the summary. Please try again.' });
+      });
+    return () => controller.abort();
+  }, [token, snapshotReload]);
 
   const modules = useMemo<HubModule[]>(
     () => [
@@ -328,59 +407,80 @@ export default function MortgagesDashboard() {
   const visibleQuickActions = quickActions.filter((action) => !hiddenWidgetKeys.has(`${widgetPrefix}${action.key}`));
   const visibleModules = modules.filter((module) => !hiddenWidgetKeys.has(`${widgetPrefix}module_${module.path.replace(/\//g, '_')}`));
   const showWorkspacesWidget = !hiddenWidgetKeys.has(`${widgetPrefix}workspaces`);
-  const showChargePreviewWidget = !hiddenWidgetKeys.has(`${widgetPrefix}charge_preview`);
+  const showReportsWidget = !hiddenWidgetKeys.has(`${widgetPrefix}reports`);
+  const visibleReportItems = reportItems.filter((item) => !hiddenWidgetKeys.has(`${widgetPrefix}report_${item.key}`));
+  const showSummaryWidget = !hiddenWidgetKeys.has(`${widgetPrefix}summary`);
+
+  const snapshotData = snapshot?.data ?? null;
+  const snapshotLoading = snapshot === null;
+  const lkr = (v: number) => `LKR ${formatAmount(v)}`;
+  const summaryCards = snapshotData
+    ? [
+        {
+          key: 'total_outstanding',
+          label: 'Total Outstanding Amount',
+          value: lkr(snapshotData.total_outstanding),
+          tone: 'bg-amber-500',
+          note: `${snapshotData.active_mortgages} running · amount to settle today (capital + interest due)`,
+        },
+        {
+          key: 'today_collection',
+          label: 'Today Collection',
+          value: lkr(snapshotData.today_collection),
+          tone: 'bg-blue-500',
+          note: `${snapshotData.today_payments} payment(s) on ${snapshotData.as_of}`,
+        },
+        {
+          key: 'asset_value',
+          label: 'Asset Value Total',
+          value: lkr(snapshotData.asset_value),
+          tone: 'bg-lime-500',
+          note: 'Capital still out',
+        },
+        {
+          key: 'month_collection',
+          label: 'Month Collection',
+          value: lkr(snapshotData.month_collection),
+          tone: 'bg-indigo-500',
+          note: `${snapshotData.month_payments} payment(s) this month`,
+        },
+        {
+          key: 'arrears',
+          label: 'Arrears',
+          value: lkr(snapshotData.total_arrears),
+          tone: 'bg-rose-500',
+          note: `${snapshotData.mortgages_in_arrears} mortgage(s) in arrears`,
+        },
+        {
+          key: 'imagine_profit',
+          label: 'Imagine Profit',
+          value: lkr(snapshotData.imagine_profit),
+          tone: 'bg-emerald-500',
+          note: 'Interest in the schedules of running mortgages',
+        },
+        {
+          key: 'today_profit',
+          label: 'Today Profit',
+          value: lkr(snapshotData.today_profit),
+          tone: 'bg-teal-500',
+          note: 'Interest in today\'s payments',
+        },
+        {
+          key: 'month_profit',
+          label: 'Month Profit',
+          value: lkr(snapshotData.month_profit),
+          tone: 'bg-sky-500',
+          note: 'Interest in this month\'s payments',
+        },
+      ].filter((card) => !hiddenWidgetKeys.has(`${widgetPrefix}summary_${card.key}`))
+    : [];
+
   const isAnyWidgetVisible =
+    showSummaryWidget ||
     showHeroWidget ||
     visibleQuickActions.length > 0 ||
     showWorkspacesWidget ||
-    showChargePreviewWidget;
-
-  const chargeStatusOptions = useMemo(() => {
-    const base = ['all'];
-    const discovered = Array.from(
-      new Set(
-        chargeRows
-          .map((row) => String(row.status || '').trim().toLowerCase())
-          .filter(Boolean)
-      )
-    ).sort();
-    return [...base, ...discovered];
-  }, [chargeRows]);
-
-  const filteredChargeRows = useMemo(() => {
-    if (chargeStatusFilter === 'all') return chargeRows;
-    return chargeRows.filter(
-      (row) => String(row.status || '').trim().toLowerCase() === chargeStatusFilter
-    );
-  }, [chargeRows, chargeStatusFilter]);
-
-  const chargePreviewTotals = useMemo(() => {
-    const processing = filteredChargeRows.reduce((sum, row) => {
-      const value = toNumber(row.processing_fee);
-      return sum + (Number.isFinite(value) ? value : 0);
-    }, 0);
-    const document = filteredChargeRows.reduce((sum, row) => {
-      const value = toNumber(row.document_charges);
-      return sum + (Number.isFinite(value) ? value : 0);
-    }, 0);
-    const stamp = filteredChargeRows.reduce((sum, row) => {
-      const value = toNumber(row.stamp_charges);
-      return sum + (Number.isFinite(value) ? value : 0);
-    }, 0);
-    const other = filteredChargeRows.reduce((sum, row) => {
-      const value = toNumber(row.additional_charges);
-      return sum + (Number.isFinite(value) ? value : 0);
-    }, 0);
-
-    return {
-      processing,
-      document,
-      stamp,
-      other,
-      total: processing + document + stamp + other,
-      rows: filteredChargeRows.length,
-    };
-  }, [filteredChargeRows]);
+    showReportsWidget;
 
   const pageFallback = (
     <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -544,6 +644,69 @@ export default function MortgagesDashboard() {
           </section>
           ) : null}
 
+          {showSummaryWidget ? (
+          <section className="relative rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <WidgetCloseGate>
+              <button
+                type="button"
+                onClick={() => void hideWidget(`${widgetPrefix}summary`)}
+                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+                aria-label="Hide mortgage summary"
+              >
+                ×
+              </button>
+            </WidgetCloseGate>
+            <div className="mb-4 flex items-center justify-between gap-3 pr-8">
+              <h2 className="text-sm font-semibold text-slate-900">Summary</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSnapshot(null);
+                    setSnapshotReload((n) => n + 1);
+                  }}
+                  className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:border-cyan-300 hover:text-cyan-800"
+                >
+                  Refresh
+                </button>
+                <span className="rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-700">Live Snapshot</span>
+              </div>
+            </div>
+            {snapshotLoading ? (
+              <div className="space-y-2">
+                <div className="h-4 w-2/3 animate-pulse rounded bg-slate-100" />
+                <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
+                <div className="h-4 w-3/4 animate-pulse rounded bg-slate-100" />
+              </div>
+            ) : snapshot?.error ? (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{snapshot.error}</div>
+            ) : summaryCards.length === 0 ? (
+              <div className="rounded-lg border border-slate-200 bg-white px-4 py-4 text-sm text-slate-500">All summary cards are hidden.</div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {summaryCards.map((card) => (
+                  <div key={card.key} className="relative rounded-lg border border-cyan-100 bg-white p-4">
+                    <WidgetCloseGate>
+                      <button
+                        type="button"
+                        onClick={() => void hideWidget(`${widgetPrefix}summary_${card.key}`)}
+                        className="absolute right-3 top-3 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+                        aria-label={`Hide ${card.label} summary card`}
+                      >
+                        ×
+                      </button>
+                    </WidgetCloseGate>
+                    <div className={`mb-3 h-1.5 w-20 rounded-full ${card.tone}`}></div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{card.label}</p>
+                    <p className="mt-1 text-lg font-extrabold text-slate-900">{card.value}</p>
+                    <p className="mt-1 text-[11px] text-slate-500">{card.note}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          ) : null}
+
           {showWorkspacesWidget ? (
           <section className="relative">
             <WidgetCloseGate>
@@ -627,67 +790,50 @@ export default function MortgagesDashboard() {
           </section>
           ) : null}
 
-          {showChargePreviewWidget ? (
-          <section className="relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+          {showReportsWidget ? (
+          <section className="relative">
             <WidgetCloseGate>
               <button
                 type="button"
-                onClick={() => void hideWidget(`${widgetPrefix}charge_preview`)}
-                className="absolute right-3 top-3 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
-                aria-label="Hide charge preview widget"
+                onClick={() => void hideWidget(`${widgetPrefix}reports`)}
+                className="absolute right-0 top-0 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+                aria-label="Hide mortgage reports"
               >
                 ×
               </button>
             </WidgetCloseGate>
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">Reports</h2>
 
-            <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 md:flex-row md:items-end md:justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">Charge Summary</p>
-                <h2 className="mt-1 text-lg font-semibold text-slate-900">Collected Charges Preview</h2>
-                <p className="text-sm text-slate-500">Preview document, stamp, other, and processing charges with a status filter.</p>
+            {visibleReportItems.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                {visibleReportItems.map((item) => (
+                  <div
+                    key={item.key}
+                    className="dash-fade-in dash-card-bg group relative rounded-lg border border-slate-200 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md motion-reduce:hover:translate-y-0"
+                  >
+                    <button type="button" onClick={() => router.push(item.path)} className="block w-full p-5 pr-10 text-left">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-md bg-cyan-50 text-cyan-700 transition-colors group-hover:bg-cyan-100">
+                        <item.icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="mt-3 block text-sm font-semibold text-slate-900">{item.title}</span>
+                      <span className="mt-1 block text-xs leading-relaxed text-slate-500">{item.description}</span>
+                    </button>
+                    <WidgetCloseGate>
+                      <button
+                        type="button"
+                        onClick={() => void hideWidget(`${widgetPrefix}report_${item.key}`)}
+                        className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-xs text-slate-500 hover:border-red-200 hover:text-red-600"
+                        aria-label={`Hide ${item.title}`}
+                      >
+                        ×
+                      </button>
+                    </WidgetCloseGate>
+                  </div>
+                ))}
               </div>
-              <div className="w-full md:w-56">
-                <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Status Filter</label>
-                <select
-                  value={chargeStatusFilter}
-                  onChange={(e) => setChargeStatusFilter(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm"
-                >
-                  {chargeStatusOptions.map((status) => (
-                    <option key={status} value={status}>
-                      {status === 'all' ? 'All Statuses' : status.charAt(0).toUpperCase() + status.slice(1)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-5">
-              <div className="rounded-lg border border-cyan-100 bg-cyan-50/70 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-cyan-700">Document Charges</p>
-                <p className="mt-2 text-xl font-black text-cyan-900">{formatAmount(chargePreviewTotals.document)}</p>
-              </div>
-              <div className="rounded-lg border border-indigo-100 bg-indigo-50/70 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-700">Stamp Charges</p>
-                <p className="mt-2 text-xl font-black text-indigo-900">{formatAmount(chargePreviewTotals.stamp)}</p>
-              </div>
-              <div className="rounded-lg border border-amber-100 bg-amber-50/70 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-700">Other Charges</p>
-                <p className="mt-2 text-xl font-black text-amber-900">{formatAmount(chargePreviewTotals.other)}</p>
-              </div>
-              <div className="rounded-lg border border-blue-100 bg-blue-50/70 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">Processing Charges</p>
-                <p className="mt-2 text-xl font-black text-blue-900">{formatAmount(chargePreviewTotals.processing)}</p>
-              </div>
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50/80 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Total Charges</p>
-                <p className="mt-2 text-xl font-black text-emerald-900">{formatAmount(chargePreviewTotals.total)}</p>
-              </div>
-            </div>
-
-            <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
-              Rows used in preview: <span className="font-bold text-slate-700">{chargePreviewTotals.rows}</span>
-            </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200 bg-white px-4 py-4 text-sm text-slate-500">All mortgage reports are hidden.</div>
+            )}
           </section>
           ) : null}
         </div>

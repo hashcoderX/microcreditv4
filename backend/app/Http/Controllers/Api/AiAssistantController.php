@@ -14,11 +14,61 @@ use Illuminate\Support\Facades\Schema;
 
 class AiAssistantController extends Controller
 {
+    /**
+     * Saara AI modes. The first four are the modes on the screen; the old skill names are
+     * still accepted so older saved chats keep working.
+     */
+    private const MODE_INSTRUCTIONS = [
+        'help' => 'Help mode: answer the question in short, clear steps for microfinance office staff.',
+        'document' => 'Document mode: write a ready-to-use document (SOP, memo, notice or user instructions) in Markdown with a title, short purpose, numbered steps and a checklist.',
+        'graph' => 'Graph mode: return a process flow as one Mermaid code block (```mermaid, flowchart TD) followed by a short explanation of each step. Keep node labels short.',
+        'detail_finder' => 'Detail Finder mode: from the question and system_context, list key details, risks, missing checks and next actions as short bullet lists under those four headings.',
+        'overview' => 'Cross-module high-level system overview.',
+        'hr' => 'Employee and organization related insights.',
+        'finance' => 'Accounting and finance related insights.',
+        'microfinance' => 'Microfinance requests and collections insights.',
+        'operations' => 'Operational status and usage overview.',
+    ];
+
+    /** Keys never sent to the AI provider, wherever they appear (customer privacy rule). */
+    private const PRIVATE_KEYS = ['nic_passport', 'nic', 'customer_name', 'first_name', 'last_name', 'mobile', 'monthly_income', 'credit_score'];
+
+    /**
+     * Hide NIC numbers, phone numbers and email addresses typed in a question before it is
+     * sent to the AI provider. The original question is still used for the local lookup.
+     */
+    private function redactPersonalText(string $text): string
+    {
+        $patterns = [
+            '/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/' => '[hidden email]',
+            '/\b(?:\d{12}|\d{9}[VvXx])\b/' => '[hidden NIC]',
+            '/(?:\+94|0094|\b0)\s?\d{2}[\s\-]?\d{3}[\s\-]?\d{4}\b/' => '[hidden phone]',
+        ];
+
+        return (string) preg_replace(array_keys($patterns), array_values($patterns), $text);
+    }
+
+    /** Safety net: drop private keys anywhere in the context before it leaves the server. */
+    private function scrubPrivateKeys(array $data): array
+    {
+        foreach ($data as $key => $value) {
+            if (is_string($key) && in_array($key, self::PRIVATE_KEYS, true)) {
+                unset($data[$key]);
+                continue;
+            }
+            if (is_array($value)) {
+                $data[$key] = $this->scrubPrivateKeys($value);
+            }
+        }
+
+        return $data;
+    }
+
     public function chat(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'message' => 'required|string|max:2000',
-            'skill' => 'nullable|string|in:overview,hr,finance,microfinance,operations',
+            'skill' => 'nullable|string|in:' . implode(',', array_keys(self::MODE_INSTRUCTIONS)),
         ]);
 
         $apiKey = trim((string) env('OPENAI_API_KEY', ''));
@@ -38,13 +88,12 @@ class AiAssistantController extends Controller
             return response()->json($expenseCreation);
         }
 
-        $systemContext = $this->buildSystemContext($skill, $user ? [
+        // Privacy: the staff user's name and email are not sent, only ids.
+        $systemContext = $this->scrubPrivateKeys($this->buildSystemContext($skill, $user ? [
             'id' => (int) $user->id,
-            'name' => (string) ($user->name ?? ''),
-            'email' => (string) ($user->email ?? ''),
             'designation_id' => $user->designation_id ? (int) $user->designation_id : null,
             'branch_id' => $user->branch_id ? (int) $user->branch_id : null,
-        ] : null, $question);
+        ] : null, $question));
 
         $payload = [
             'model' => $model,
@@ -52,14 +101,14 @@ class AiAssistantController extends Controller
             'messages' => [
                 [
                     'role' => 'system',
-                    'content' => 'You are the internal GlobalCapital AI assistant. Use only provided system_context for factual claims. If data is missing, say so clearly. Never reveal secrets, API keys, tokens, or credentials. Keep responses practical and concise.',
+                    'content' => 'You are Saara AI, the internal assistant of a microfinance company in Sri Lanka. Use only provided system_context for factual claims. If data is missing, say so clearly. Customer and employee names, NIC numbers, phone numbers and emails are removed on purpose for privacy: refer to people by their code (customer_code, employee_code, loan_code) and tell the user to open that record in the system for personal details. Never reveal secrets, API keys, tokens, or credentials. Keep responses practical and concise. ' . (self::MODE_INSTRUCTIONS[$skill] ?? self::MODE_INSTRUCTIONS['help']),
                 ],
                 [
                     'role' => 'user',
                     'content' => json_encode([
-                        'skill' => $skill,
+                        'mode' => $skill,
                         'system_context' => $systemContext,
-                        'question' => $question,
+                        'question' => $this->redactPersonalText($question),
                     ], JSON_UNESCAPED_UNICODE),
                 ],
             ],
@@ -146,20 +195,12 @@ class AiAssistantController extends Controller
         $customers = $this->buildCustomerContext($branchId > 0 ? $branchId : null, $question);
         $hr = $this->buildHrContext($branchId > 0 ? $branchId : null, $question);
 
-        $skillFocus = [
-            'overview' => 'Cross-module high-level system overview.',
-            'hr' => 'Employee and organization related insights.',
-            'finance' => 'Accounting and finance related insights.',
-            'microfinance' => 'Microfinance requests and collections insights.',
-            'operations' => 'Operational status and usage overview.',
-        ];
-
         return [
             'app_name' => (string) config('app.name', 'GlobalCapital'),
-            'generated_at' => now()->toIso8601String(),
-            'timezone' => (string) config('app.timezone', 'UTC'),
+            'generated_at' => now(config('app.business_timezone', 'Asia/Colombo'))->toIso8601String(),
+            'timezone' => (string) config('app.business_timezone', 'Asia/Colombo'),
             'skill' => $skill,
-            'skill_focus' => (string) ($skillFocus[$skill] ?? $skillFocus['overview']),
+            'skill_focus' => (string) (self::MODE_INSTRUCTIONS[$skill] ?? self::MODE_INSTRUCTIONS['help']),
             'auth_user' => $authUser,
             'counts' => $counts,
             'company' => $companyOverview,
@@ -212,11 +253,6 @@ class AiAssistantController extends Controller
         $recentCols = array_values(array_filter([
             'id',
             Schema::hasColumn('customers', 'customer_code') ? 'customer_code' : null,
-            Schema::hasColumn('customers', 'first_name') ? 'first_name' : null,
-            Schema::hasColumn('customers', 'last_name') ? 'last_name' : null,
-            Schema::hasColumn('customers', 'email') ? 'email' : null,
-            Schema::hasColumn('customers', 'phone') ? 'phone' : null,
-            Schema::hasColumn('customers', 'nic_passport') ? 'nic_passport' : null,
             Schema::hasColumn('customers', 'status') ? 'status' : null,
             Schema::hasColumn('customers', 'created_at') ? 'created_at' : null,
         ]));
@@ -230,11 +266,8 @@ class AiAssistantController extends Controller
                 return [
                     'id' => (int) ($row->id ?? 0),
                     'customer_code' => (string) ($row->customer_code ?? ''),
-                    'name' => trim((string) (($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))),
-                    'email' => (string) ($row->email ?? ''),
-                    'phone' => (string) ($row->phone ?? ''),
-                    'nic_passport' => (string) ($row->nic_passport ?? ''),
                     'status' => (string) ($row->status ?? ''),
+                    'created_at' => isset($row->created_at) ? (string) $row->created_at : null,
                 ];
             })
             ->values()
@@ -320,7 +353,7 @@ class AiAssistantController extends Controller
         $customer = $query->select($cols)->orderByDesc('id')->first();
         if (!$customer) {
             return [
-                'search_term' => $searchTerm !== '' ? $searchTerm : null,
+                'search_term' => $searchTerm !== '' ? $this->redactPersonalText($searchTerm) : null,
                 'matched' => false,
             ];
         }
@@ -334,18 +367,12 @@ class AiAssistantController extends Controller
             : null;
 
         return [
-            'search_term' => $searchTerm !== '' ? $searchTerm : null,
+            'search_term' => $searchTerm !== '' ? $this->redactPersonalText($searchTerm) : null,
             'matched' => true,
             'customer' => [
                 'id' => $customerId,
                 'customer_code' => (string) ($customer->customer_code ?? ''),
-                'name' => trim((string) (($customer->first_name ?? '') . ' ' . ($customer->last_name ?? ''))),
-                'email' => (string) ($customer->email ?? ''),
-                'phone' => (string) ($customer->phone ?? ''),
-                'nic_passport' => (string) ($customer->nic_passport ?? ''),
                 'status' => (string) ($customer->status ?? ''),
-                'monthly_income' => isset($customer->monthly_income) ? (float) $customer->monthly_income : null,
-                'credit_score' => isset($customer->credit_score) ? (int) $customer->credit_score : null,
                 'existing_loans' => isset($customer->existing_loans) ? (bool) $customer->existing_loans : null,
                 'branch_id' => isset($customer->branch_id) ? (int) $customer->branch_id : null,
             ],
@@ -392,9 +419,10 @@ class AiAssistantController extends Controller
             $baseQuery->where('company_id', $branchId);
         }
 
-        $today = now()->toDateString();
-        $monthStart = now()->startOfMonth()->toDateString();
-        $monthEnd = now()->endOfMonth()->toDateString();
+        $businessNow = now(config('app.business_timezone', 'Asia/Colombo'));
+        $today = $businessNow->toDateString();
+        $monthStart = $businessNow->copy()->startOfMonth()->toDateString();
+        $monthEnd = $businessNow->copy()->endOfMonth()->toDateString();
 
         $summaryCount = (int) (clone $baseQuery)->count();
         $summaryAmount = round((float) ((clone $baseQuery)->sum('amount') ?? 0), 2);
@@ -623,7 +651,7 @@ class AiAssistantController extends Controller
         $company = $query->select($selectCols)->orderByDesc('id')->first();
         if (!$company) {
             return [
-                'search_term' => $searchTerm !== '' ? $searchTerm : null,
+                'search_term' => $searchTerm !== '' ? $this->redactPersonalText($searchTerm) : null,
                 'matched' => false,
             ];
         }
@@ -658,7 +686,7 @@ class AiAssistantController extends Controller
             : null;
 
         return [
-            'search_term' => $searchTerm !== '' ? $searchTerm : null,
+            'search_term' => $searchTerm !== '' ? $this->redactPersonalText($searchTerm) : null,
             'matched' => true,
             'company' => [
                 'id' => $companyId,
@@ -948,8 +976,6 @@ class AiAssistantController extends Controller
                 return [
                     'id' => (int) ($row->id ?? 0),
                     'employee_code' => (string) ($row->employee_code ?? ''),
-                    'name' => trim((string) (($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))),
-                    'email' => (string) ($row->email ?? ''),
                     'status' => (string) ($row->status ?? ''),
                     'join_date' => $row->join_date ? (string) $row->join_date : null,
                 ];
@@ -1017,7 +1043,7 @@ class AiAssistantController extends Controller
         $employee = $query->select($selectCols)->orderByDesc('id')->first();
         if (!$employee) {
             return [
-                'search_term' => $searchTerm !== '' ? $searchTerm : null,
+                'search_term' => $searchTerm !== '' ? $this->redactPersonalText($searchTerm) : null,
                 'matched' => false,
             ];
         }
@@ -1066,13 +1092,11 @@ class AiAssistantController extends Controller
             : null;
 
         return [
-            'search_term' => $searchTerm !== '' ? $searchTerm : null,
+            'search_term' => $searchTerm !== '' ? $this->redactPersonalText($searchTerm) : null,
             'matched' => true,
             'employee' => [
                 'id' => $employeeId,
                 'employee_code' => (string) ($employee->employee_code ?? ''),
-                'name' => trim((string) (($employee->first_name ?? '') . ' ' . ($employee->last_name ?? ''))),
-                'email' => (string) ($employee->email ?? ''),
                 'status' => (string) ($employee->status ?? ''),
                 'join_date' => $employee->join_date ? (string) $employee->join_date : null,
             ],
@@ -1128,7 +1152,7 @@ class AiAssistantController extends Controller
 
         $todayQuery = clone $baseQuery;
         if ($dateColumn !== null) {
-            $todayQuery->whereDate($dateColumn, now()->toDateString());
+            $todayQuery->whereDate($dateColumn, now(config('app.business_timezone', 'Asia/Colombo'))->toDateString());
         }
 
         $todayEnteredCount = (int) (clone $todayQuery)->count();
@@ -1138,7 +1162,6 @@ class AiAssistantController extends Controller
             ->select([
                 'id',
                 'loan_code',
-                'customer_name',
                 'loan_amount',
                 'status',
                 'loan_request_date',
@@ -1151,7 +1174,6 @@ class AiAssistantController extends Controller
                 return [
                     'id' => (int) ($row->id ?? 0),
                     'loan_code' => (string) ($row->loan_code ?? ''),
-                    'customer_name' => (string) ($row->customer_name ?? ''),
                     'loan_amount' => (float) ($row->loan_amount ?? 0),
                     'status' => (string) ($row->status ?? ''),
                     'loan_request_date' => $row->loan_request_date ? (string) $row->loan_request_date : null,

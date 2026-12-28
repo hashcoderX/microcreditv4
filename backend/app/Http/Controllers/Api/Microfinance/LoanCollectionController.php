@@ -5,13 +5,14 @@ namespace App\Http\Controllers\Api\Microfinance;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\EmployeeWallet;
-use App\Models\LoanPenaltyRule;
 use App\Models\MicrofinanceLoanCollection;
 use App\Models\MicrofinanceLoanRequest;
 use App\Models\User;
 use App\Services\ActivityLog\ActivityLogger;
 use App\Services\Microfinance\LoanScheduleCalendar;
+use App\Services\Microfinance\DueTodayReport;
 use App\Services\Microfinance\ParReport;
+use App\Services\Microfinance\PenaltyRuleResolver;
 use App\Services\Penalty\PenaltyFormula;
 use App\Services\SmsGatewayService;
 use Carbon\Carbon;
@@ -29,87 +30,22 @@ class LoanCollectionController extends Controller
     private const INDEX_CACHE_MAX_LIMIT = 500;
     /** @var array<string, true>|null */
     private ?LoanScheduleCalendar $scheduleCalendar = null;
+    private ?PenaltyRuleResolver $penaltyRuleResolver = null;
 
     /**
      * @return array{scheme:string,value_mode:string,amount_or_rate:float,penalty_base:string}
      */
     private function resolveMicrofinancePenaltyRule(?string $scheme): array
     {
-        $rawScheme = trim((string) $scheme);
-        $normalizedScheme = strtolower($rawScheme);
-
-        if (preg_match('/^rule_(\d+)$/i', $rawScheme, $matches) === 1) {
-            $ruleId = (int) ($matches[1] ?? 0);
-            if ($ruleId > 0) {
-                $rule = LoanPenaltyRule::query()
-                    ->where('id', $ruleId)
-                    ->where('applicable_for', 'microfinance')
-                    ->where('is_active', true)
-                    ->first();
-
-                if ($rule) {
-                    $type = strtolower(trim((string) ($rule->penalty_type ?? 'daily_percentage')));
-                    if (!in_array($type, ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'], true)) {
-                        $type = 'daily_percentage';
-                    }
-
-                    $defaultMode = in_array($type, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
-                        ? 'percentage'
-                        : 'amount';
-                    $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultMode)));
-                    if (!in_array($valueMode, ['amount', 'percentage'], true)) {
-                        $valueMode = $defaultMode;
-                    }
-
-                    return [
-                        'scheme' => $type,
-                        'value_mode' => $valueMode,
-                        'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
-                        'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
-                            ? (string) $rule->penalty_base
-                            : 'installment_amount',
-                    ];
-                }
-            }
-        }
-
-        if (!in_array($normalizedScheme, ['fixed_daily', 'daily_percentage', 'fixed_weekly', 'weekly_percentage', 'one_time', 'monthly_percentage'], true)) {
-            $normalizedScheme = 'daily_percentage';
-        }
-
-        $defaultValueMode = in_array($normalizedScheme, ['daily_percentage', 'weekly_percentage', 'monthly_percentage'], true)
-            ? 'percentage'
-            : 'amount';
-
-        $rule = LoanPenaltyRule::query()
-            ->where('applicable_for', 'microfinance')
-            ->where('penalty_type', $normalizedScheme)
-            ->where('is_active', true)
-            ->orderBy('display_order')
-            ->orderBy('id')
-            ->first();
-
-        if (!$rule) {
-            return [
-                'scheme' => $normalizedScheme,
-                'value_mode' => $defaultValueMode,
-                'amount_or_rate' => 0.0,
-                'penalty_base' => 'installment_amount',
-            ];
-        }
-
-        $valueMode = strtolower(trim((string) ($rule->value_mode ?? $defaultValueMode)));
-        if (!in_array($valueMode, ['amount', 'percentage'], true)) {
-            $valueMode = $defaultValueMode;
-        }
+        // Shared with the loan list penalty preview, so preview = amount charged.
+        $this->penaltyRuleResolver ??= new PenaltyRuleResolver();
+        $rule = $this->penaltyRuleResolver->resolve($scheme);
 
         return [
-            'scheme' => $normalizedScheme,
-            'value_mode' => $valueMode,
-            'amount_or_rate' => max((float) ($rule->amount_or_rate ?? 0), 0),
-            'penalty_base' => in_array((string) ($rule->penalty_base ?? ''), ['installment_amount', 'arrears_amount', 'loan_amount'], true)
-                ? (string) $rule->penalty_base
-                : 'installment_amount',
+            'scheme' => $rule['scheme'],
+            'value_mode' => $rule['value_mode'],
+            'amount_or_rate' => $rule['amount_or_rate'],
+            'penalty_base' => $rule['penalty_base'],
         ];
     }
 
@@ -630,6 +566,22 @@ class LoanCollectionController extends Controller
         $asOf = Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString());
 
         return response()->json($report->build($asOf, $this->scopedBranchId($request)));
+    }
+
+    /** Loans with an installment due on the date (default: today, Sri Lanka) and the amount to collect. */
+    public function dueTodayReport(Request $request, DueTodayReport $report)
+    {
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'include_arrears' => ['nullable', 'boolean'],
+        ]);
+        $today = Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString();
+
+        return response()->json($report->build(
+            (string) ($validated['date'] ?? $today),
+            $this->scopedBranchId($request),
+            filter_var($validated['include_arrears'] ?? false, FILTER_VALIDATE_BOOLEAN)
+        ) + ['today' => $today]);
     }
 
     public function index(Request $request)

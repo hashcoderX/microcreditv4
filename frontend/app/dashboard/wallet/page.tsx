@@ -15,6 +15,10 @@ type WalletSummary = {
   total_handed_over?: number;
   opening_balance?: number;
   status?: string;
+  // Cash in hand minus requests still waiting for approval (from the server).
+  available_cash?: number;
+  pending_deposit_amount?: number;
+  pending_handover_amount?: number;
 };
 
 type WalletBankAccount = {
@@ -30,6 +34,7 @@ type WalletManager = {
   name: string;
   employee_code?: string;
   branch_id?: number;
+  designation?: string;
 };
 
 type HeadOfficeOption = {
@@ -44,6 +49,9 @@ type WalletDepositHistory = {
   amount?: number;
   deposit_date?: string;
   note?: string | null;
+  status?: string;
+  approval_note?: string | null;
+  approved_at?: string | null;
   bank_account?: {
     account_name?: string;
     bank_name?: string;
@@ -59,11 +67,32 @@ type WalletCashHandoverHistory = {
   status?: string;
   approved_at?: string | null;
   branch_cash_transferred_at?: string | null;
+  approval_note?: string | null;
   manager_employee?: {
     first_name?: string;
     last_name?: string;
     employee_code?: string;
   } | null;
+};
+
+type PendingWalletDeposit = {
+  id: number;
+  amount?: number;
+  deposit_date?: string;
+  note?: string | null;
+  employee?: {
+    first_name?: string;
+    last_name?: string;
+    employee_code?: string;
+  } | null;
+  bank_account?: {
+    account_name?: string;
+    bank_name?: string;
+    account_number?: string;
+  } | null;
+  // From the server: false when this user may not approve (own request, or not the accountant).
+  can_approve?: boolean;
+  approval_block_reason?: string | null;
 };
 
 type PendingWalletHandover = {
@@ -126,15 +155,18 @@ export default function WalletPage() {
   const [walletRecentHandovers, setWalletRecentHandovers] = useState<WalletCashHandoverHistory[]>([]);
   const [handoverPage, setHandoverPage] = useState(1);
   const [pendingHandovers, setPendingHandovers] = useState<PendingWalletHandover[]>([]);
+  const [pendingDeposits, setPendingDeposits] = useState<PendingWalletDeposit[]>([]);
   const [pendingLoading, setPendingLoading] = useState(false);
   const [pendingBusyKey, setPendingBusyKey] = useState<string | null>(null);
   const [rejectModal, setRejectModal] = useState<{
     open: boolean;
+    type: 'handover' | 'deposit';
     handoverId: number | null;
     reason: string;
     saving: boolean;
   }>({
     open: false,
+    type: 'handover',
     handoverId: null,
     reason: '',
     saving: false,
@@ -211,6 +243,7 @@ export default function WalletPage() {
 
     return sources.some((value) =>
       value.includes('admin') ||
+      value.includes('accountant') ||
       value.includes('manager') ||
       value.includes('branch manager') ||
       value.includes('bank manager') ||
@@ -258,13 +291,30 @@ export default function WalletPage() {
 
   const getHandoverBadge = (row: WalletCashHandoverHistory) => {
     const status = String(row.status || '').trim().toLowerCase();
-    if (status === 'approved') {
+    if (status === 'approved' && row.branch_cash_transferred_at) {
       return { label: 'Complete', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' };
     }
+    if (status === 'approved') {
+      return { label: 'Received · waiting for accountant', className: 'border-sky-200 bg-sky-50 text-sky-700' };
+    }
     if (status === 'pending') {
-      return { label: 'Pending', className: 'border-amber-200 bg-amber-50 text-amber-700' };
+      return { label: 'Waiting for manager', className: 'border-amber-200 bg-amber-50 text-amber-700' };
+    }
+    if (status === 'rejected') {
+      return { label: 'Rejected', className: 'border-rose-200 bg-rose-50 text-rose-700' };
     }
     return { label: 'Draft', className: 'border-slate-200 bg-slate-50 text-slate-600' };
+  };
+
+  const getDepositBadge = (row: WalletDepositHistory) => {
+    const status = String(row.status || '').trim().toLowerCase();
+    if (status === 'approved') {
+      return { label: 'Added to bank', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' };
+    }
+    if (status === 'rejected') {
+      return { label: 'Rejected', className: 'border-rose-200 bg-rose-50 text-rose-700' };
+    }
+    return { label: 'Waiting for accountant', className: 'border-amber-200 bg-amber-50 text-amber-700' };
   };
 
   const fetchWalletData = async (authToken: string) => {
@@ -274,7 +324,18 @@ export default function WalletPage() {
         headers: { Authorization: `Bearer ${authToken}` },
       });
 
-      setWalletSummary((walletResponse.data?.wallet || null) as WalletSummary | null);
+      const walletData = (walletResponse.data?.wallet || null) as WalletSummary | null;
+      setWalletSummary(
+        walletData
+          ? {
+              ...walletData,
+              available_cash:
+                walletResponse.data?.available_cash !== undefined ? Number(walletResponse.data.available_cash) : undefined,
+              pending_deposit_amount: Number(walletResponse.data?.pending?.deposit_amount || 0),
+              pending_handover_amount: Number(walletResponse.data?.pending?.handover_amount || 0),
+            }
+          : null
+      );
       setWalletMode('employee');
       setWalletBankAccounts(
         Array.isArray(walletResponse.data?.bank_accounts)
@@ -344,6 +405,7 @@ export default function WalletPage() {
           void fetchPendingHandovers(authToken, true);
         } else {
           setPendingHandovers([]);
+          setPendingDeposits([]);
         }
       } catch {
         const message =
@@ -358,6 +420,7 @@ export default function WalletPage() {
         setWalletRecentDeposits([]);
         setWalletRecentHandovers([]);
         setPendingHandovers([]);
+        setPendingDeposits([]);
         setWalletNotice({ open: true, title: 'Wallet', message });
       }
     } finally {
@@ -378,8 +441,12 @@ export default function WalletPage() {
       setPendingHandovers(
         Array.isArray(response.data?.handovers) ? (response.data.handovers as PendingWalletHandover[]) : []
       );
+      setPendingDeposits(
+        Array.isArray(response.data?.deposits) ? (response.data.deposits as PendingWalletDeposit[]) : []
+      );
     } catch {
       setPendingHandovers([]);
+      setPendingDeposits([]);
     } finally {
       setPendingLoading(false);
     }
@@ -391,41 +458,19 @@ export default function WalletPage() {
     const key = `handover-${id}`;
     try {
       setPendingBusyKey(key);
-      const approveResponse = await axios.post(
+      await axios.post(
         `${apiBaseUrl}/hr/wallet/pending-transactions/handover/${id}/approve`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      const approvedId = Number(approveResponse.data?.summary?.id || id);
-      let transferMessage = '';
-      try {
-        const transferResponse = await axios.post(
-          `${apiBaseUrl}/hr/wallet/accepted-handovers/${approvedId}/transfer-cash`,
-          {},
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        transferMessage = String(transferResponse.data?.message || '').trim();
-      } catch (transferError: unknown) {
-        const transferErrorMessage =
-          axios.isAxiosError(transferError) && typeof transferError.response?.data?.message === 'string'
-            ? transferError.response?.data?.message
-            : 'Accepted, but auto-transfer to office cash failed. Please transfer manually from accounting approvals.';
-
-        setWalletNotice({
-          open: true,
-          title: 'Partial Success',
-          message: transferErrorMessage,
-        });
-      }
-
+      // The cash is now in the manager's wallet. Moving it into the branch Cash / Main account is
+      // done by the accountant on Accounting > Payment Receive & Transfer.
       setWalletNotice({
         open: true,
         title: 'Success',
         message:
-          transferMessage ||
-          approveResponse.data?.message ||
-          'Handover approved successfully.',
+          'Handover accepted. The cash is now in your wallet. The accountant will move it into the branch Cash / Main account.',
       });
       await fetchWalletData(token);
       await fetchPendingHandovers(token, true);
@@ -440,9 +485,41 @@ export default function WalletPage() {
     }
   };
 
-  const openRejectModal = (handoverId: number) => {
+  const approvePendingDeposit = async (id: number) => {
+    if (!token) return;
+
+    const key = `deposit-${id}`;
+    try {
+      setPendingBusyKey(key);
+      const response = await axios.post(
+        `${apiBaseUrl}/hr/wallet/pending-transactions/deposit/${id}/approve`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setWalletNotice({
+        open: true,
+        title: 'Success',
+        message: response.data?.message
+          ? `${response.data.message} The amount is now added to the bank account.`
+          : 'Deposit approved. The amount is now added to the bank account.',
+      });
+      await fetchWalletData(token);
+      await fetchPendingHandovers(token, true);
+    } catch (error: unknown) {
+      const message =
+        axios.isAxiosError(error) && typeof error.response?.data?.message === 'string'
+          ? error.response?.data?.message
+          : 'Failed to approve the deposit.';
+      setWalletNotice({ open: true, title: 'Approval Error', message });
+    } finally {
+      setPendingBusyKey(null);
+    }
+  };
+
+  const openRejectModal = (handoverId: number, type: 'handover' | 'deposit' = 'handover') => {
     setRejectModal({
       open: true,
+      type,
       handoverId,
       reason: '',
       saving: false,
@@ -453,6 +530,7 @@ export default function WalletPage() {
     if (rejectModal.saving) return;
     setRejectModal({
       open: false,
+      type: 'handover',
       handoverId: null,
       reason: '',
       saving: false,
@@ -468,13 +546,13 @@ export default function WalletPage() {
       return;
     }
 
-    const key = `handover-reject-${rejectModal.handoverId}`;
+    const key = `${rejectModal.type}-reject-${rejectModal.handoverId}`;
     try {
       setRejectModal((prev) => ({ ...prev, saving: true }));
       setPendingBusyKey(key);
 
       const response = await axios.post(
-        `${apiBaseUrl}/hr/wallet/pending-transactions/handover/${rejectModal.handoverId}/reject`,
+        `${apiBaseUrl}/hr/wallet/pending-transactions/${rejectModal.type}/${rejectModal.handoverId}/reject`,
         { rejection_reason: reason },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -482,7 +560,9 @@ export default function WalletPage() {
       setWalletNotice({
         open: true,
         title: 'Rejected',
-        message: response.data?.message || 'Handover request rejected successfully.',
+        message:
+          response.data?.message ||
+          (rejectModal.type === 'deposit' ? 'Deposit rejected. The cash stays in the wallet.' : 'Handover request rejected successfully.'),
       });
 
       closeRejectModal();
@@ -528,6 +608,12 @@ export default function WalletPage() {
   const walletPreviewHasWallet = Boolean(walletSummary?.wallet_no);
   const walletPreviewNo = String(walletSummary?.wallet_no || '-');
   const canReviewPending = canReviewPendingWalletTransactions(authUser);
+  // The accountant's own bank deposits go straight to the bank (the server decides; this only changes the text).
+  const isAccountantUser = [
+    String(authUser?.role || ''),
+    String(authUser?.designation?.name || ''),
+    ...(authUser?.roles || []).map((role) => String(role?.name || '')),
+  ].some((value) => value.toLowerCase().includes('accountant'));
   const selectedHeadOffice = headOfficeOptions.find(
     (row) => String(row.branch_id) === String(handoverModal.targetBranchId)
   );
@@ -549,6 +635,10 @@ export default function WalletPage() {
   const cashShare = Math.min((cashInHand / portfolioTotal) * 100, 100);
   const depositShare = Math.min((totalDeposited / portfolioTotal) * 100, 100);
   const handoverShare = Math.min((totalHandedOver / portfolioTotal) * 100, 100);
+  const pendingApprovalAmount =
+    Number(walletSummary?.pending_deposit_amount || 0) + Number(walletSummary?.pending_handover_amount || 0);
+  // Cash that can still go into a new request (the server checks the same rule).
+  const availableCash = walletSummary?.available_cash !== undefined ? Number(walletSummary.available_cash) : cashInHand;
   const totalBankBalance = walletBankAccounts.reduce((sum, row) => sum + Number(row.current_balance || 0), 0);
 
   const recentDepositBars = walletRecentDeposits.slice(0, 6);
@@ -632,8 +722,12 @@ export default function WalletPage() {
       setWalletNotice({ open: true, title: 'Validation', message: 'Please enter a valid deposit amount.' });
       return;
     }
-    if (amount > cashInHand) {
-      setWalletNotice({ open: true, title: 'Validation', message: 'Deposit amount cannot exceed cash in hand.' });
+    if (amount > availableCash) {
+      setWalletNotice({
+        open: true,
+        title: 'Validation',
+        message: `Deposit amount cannot be more than the cash you can still use (${formatLkr(Math.max(availableCash, 0))}). Cash already in waiting requests is not counted.`,
+      });
       return;
     }
     if (bankAccountId <= 0) {
@@ -680,8 +774,12 @@ export default function WalletPage() {
       setWalletNotice({ open: true, title: 'Validation', message: 'Please enter a valid handover amount.' });
       return;
     }
-    if (amount > cashInHand) {
-      setWalletNotice({ open: true, title: 'Validation', message: 'Handover amount cannot exceed cash in hand.' });
+    if (amount > availableCash) {
+      setWalletNotice({
+        open: true,
+        title: 'Validation',
+        message: `Handover amount cannot be more than the cash you can still use (${formatLkr(Math.max(availableCash, 0))}). Cash already in waiting requests is not counted.`,
+      });
       return;
     }
     if (managerEmployeeId <= 0) {
@@ -882,6 +980,15 @@ export default function WalletPage() {
                     <p className="mt-1 text-sm font-semibold capitalize">{walletSummary?.status || 'active'}</p>
                   </div>
                 </div>
+                {pendingApprovalAmount > 0 ? (
+                  <div className="mt-3 rounded-xl border border-amber-300/40 bg-amber-400/15 p-3">
+                    <p className="text-[11px] uppercase tracking-wide text-amber-100">Waiting for approval</p>
+                    <p className="mt-1 text-sm font-semibold">{formatLkr(pendingApprovalAmount)}</p>
+                    <p className="mt-1 text-xs text-emerald-50/90">
+                      This cash leaves the wallet only after approval. You can still use {formatLkr(Math.max(availableCash, 0))}.
+                    </p>
+                  </div>
+                ) : null}
               </div>
 
               <div className="rounded-xl border border-cyan-100 bg-white p-6 shadow-lg xl:col-span-3">
@@ -1040,7 +1147,9 @@ export default function WalletPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-amber-50/70 px-5 py-4">
                   <div>
                     <h4 className="text-sm font-semibold text-slate-900">Requests Waiting for Your Acceptance</h4>
-                    <p className="mt-1 text-xs text-slate-600">Pending cash handover requests routed to your office.</p>
+                    <p className="mt-1 text-xs text-slate-600">
+                      Bank deposits waiting for the accountant, and cash handovers routed to your office.
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -1052,10 +1161,84 @@ export default function WalletPage() {
                   </button>
                 </div>
 
+                {!pendingLoading && pendingDeposits.length > 0 ? (
+                  <div className="overflow-x-auto border-b border-amber-100">
+                    <p className="px-5 pt-4 text-xs font-semibold uppercase tracking-wide text-emerald-800">
+                      Bank deposits · the bank balance changes only after the accountant approves
+                    </p>
+                    <table className="mt-2 min-w-full text-sm text-left text-slate-700">
+                      <thead className="bg-slate-50/80 text-xs uppercase tracking-wide text-slate-600">
+                        <tr>
+                          <th className="px-5 py-3 font-semibold">Date</th>
+                          <th className="px-5 py-3 font-semibold">Requested By</th>
+                          <th className="px-5 py-3 font-semibold">Bank Account</th>
+                          <th className="px-5 py-3 text-right font-semibold">Amount</th>
+                          <th className="px-5 py-3 font-semibold">Note</th>
+                          <th className="px-5 py-3 text-right font-semibold">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pendingDeposits.map((row) => {
+                          const requesterName = row.employee
+                            ? `${row.employee.first_name || ''} ${row.employee.last_name || ''}`.trim() || '-'
+                            : '-';
+                          const busy = pendingBusyKey === `deposit-${row.id}` || pendingBusyKey === `deposit-reject-${row.id}`;
+
+                          return (
+                            <tr key={`pending-deposit-${row.id}`} className="border-t border-slate-100 hover:bg-slate-50/70">
+                              <td className="px-5 py-3">{formatDate(row.deposit_date)}</td>
+                              <td className="px-5 py-3">
+                                <div className="font-medium text-slate-900">{requesterName}</div>
+                                <div className="text-xs text-slate-500">{row.employee?.employee_code || ''}</div>
+                              </td>
+                              <td className="px-5 py-3">
+                                <div className="font-medium text-slate-900">{row.bank_account?.account_name || '-'}</div>
+                                <div className="text-xs text-slate-500">
+                                  {[row.bank_account?.bank_name, row.bank_account?.account_number].filter(Boolean).join(' | ')}
+                                </div>
+                              </td>
+                              <td className="px-5 py-3 text-right font-semibold text-slate-900">{formatLkr(Number(row.amount || 0))}</td>
+                              <td className="px-5 py-3 text-slate-600">{row.note || '-'}</td>
+                              <td className="px-5 py-3 text-right">
+                                {row.can_approve === false ? (
+                                  <p className="ml-auto max-w-[240px] text-xs font-medium text-amber-700">
+                                    {row.approval_block_reason || 'Waiting for the accountant.'}
+                                  </p>
+                                ) : (
+                                  <div className="flex justify-end gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => openRejectModal(row.id, 'deposit')}
+                                      disabled={busy || rejectModal.saving}
+                                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                                    >
+                                      Reject
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void approvePendingDeposit(row.id)}
+                                      disabled={busy || rejectModal.saving}
+                                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-emerald-700 disabled:opacity-60"
+                                    >
+                                      {pendingBusyKey === `deposit-${row.id}` ? 'Approving...' : 'Approve'}
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+
                 {pendingLoading ? (
                   <p className="px-5 py-6 text-sm text-slate-500">Loading pending requests...</p>
                 ) : pendingHandovers.length === 0 ? (
-                  <p className="px-5 py-6 text-sm text-slate-500">No pending handover requests right now.</p>
+                  <p className="px-5 py-6 text-sm text-slate-500">
+                    {pendingDeposits.length > 0 ? 'No pending cash handover requests right now.' : 'No requests waiting right now.'}
+                  </p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="min-w-full text-sm text-left text-slate-700">
@@ -1131,6 +1314,7 @@ export default function WalletPage() {
                         <tr>
                           <th className="px-5 py-3 font-semibold">Date</th>
                           <th className="px-5 py-3 font-semibold">Bank Account</th>
+                          <th className="px-5 py-3 font-semibold">Status</th>
                           <th className="px-5 py-3 text-right font-semibold">Amount</th>
                           <th className="px-5 py-3 font-semibold">Note</th>
                         </tr>
@@ -1142,6 +1326,14 @@ export default function WalletPage() {
                             <td className="px-5 py-3">
                               <div className="font-medium text-slate-900">{row.bank_account?.account_name || '-'}</div>
                               <div className="text-xs text-slate-500">{row.bank_account?.bank_name || ''}</div>
+                            </td>
+                            <td className="px-5 py-3">
+                              <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${getDepositBadge(row).className}`}>
+                                {getDepositBadge(row).label}
+                              </span>
+                              {String(row.status || '').toLowerCase() === 'rejected' && row.approval_note ? (
+                                <div className="mt-1 max-w-[220px] text-xs text-rose-700">Reason: {row.approval_note}</div>
+                              ) : null}
                             </td>
                             <td className="px-5 py-3 text-right font-semibold text-slate-900">{formatLkr(Number(row.amount || 0))}</td>
                             <td className="px-5 py-3 text-slate-600">{row.note || '-'}</td>
@@ -1257,7 +1449,17 @@ export default function WalletPage() {
             <div className="space-y-4 px-6 py-5">
               <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
                 <p className="font-semibold">Cash in Hand: {formatLkr(cashInHand)}</p>
+                {pendingApprovalAmount > 0 ? (
+                  <p className="mt-1">
+                    Waiting for approval: {formatLkr(pendingApprovalAmount)} · You can use: {formatLkr(Math.max(availableCash, 0))}
+                  </p>
+                ) : null}
                 <p className="mt-1">Total Deposited: {formatLkr(totalDeposited)}</p>
+                <p className="mt-1 text-xs text-emerald-800">
+                  {isAccountantUser
+                    ? 'As the accountant, your deposit goes straight into the bank account. No approval is needed.'
+                    : 'The bank balance changes only after the accountant approves this deposit.'}
+                </p>
               </div>
 
               <div>
@@ -1348,6 +1550,11 @@ export default function WalletPage() {
             <div className="space-y-4 px-6 py-5">
               <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 <p className="font-semibold">Cash in Hand: {formatLkr(cashInHand)}</p>
+                {pendingApprovalAmount > 0 ? (
+                  <p className="mt-1">
+                    Waiting for approval: {formatLkr(pendingApprovalAmount)} · You can use: {formatLkr(Math.max(availableCash, 0))}
+                  </p>
+                ) : null}
                 <p className="mt-1">Total Handed Over: {formatLkr(totalHandedOver)}</p>
               </div>
 
@@ -1434,7 +1641,7 @@ export default function WalletPage() {
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Manager</label>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Receiver (Branch Manager / Accountant)</label>
                 <select
                   value={handoverModal.managerEmployeeId}
                   onChange={(e) => {
@@ -1447,11 +1654,12 @@ export default function WalletPage() {
                   }}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-black focus:outline-none focus:ring-2 focus:ring-amber-300"
                 >
-                  <option value="">Select manager</option>
+                  <option value="">Select who receives the cash</option>
                   {availableHandoverManagers.map((manager) => (
                     <option key={manager.employee_id} value={String(manager.employee_id)}>
                       {manager.name}
                       {manager.employee_code ? ` (${manager.employee_code})` : ''}
+                      {manager.designation ? ` – ${manager.designation}` : ''}
                     </option>
                   ))}
                 </select>
@@ -1459,7 +1667,7 @@ export default function WalletPage() {
                   <p className="mt-2 text-xs text-rose-600">
                     {handoverModal.handoverTarget === 'head_office'
                       ? 'No managers found for selected head office.'
-                      : 'No managers found for this branch. Please assign a branch manager in branch settings.'}
+                      : 'No branch manager or accountant with a user login found for this branch. Please add one in HRM.'}
                   </p>
                 )}
               </div>
@@ -1523,7 +1731,9 @@ export default function WalletPage() {
           <div className="relative w-full max-w-lg rounded-2xl border border-rose-100 bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-rose-100 px-6 py-4">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Reject Handover Request</h3>
+                <h3 className="text-lg font-bold text-slate-900">
+                  {rejectModal.type === 'deposit' ? 'Reject Bank Deposit' : 'Reject Handover Request'}
+                </h3>
                 <p className="mt-1 text-sm text-slate-600">Please provide a reason. This reason will be stored in the database.</p>
               </div>
               <button onClick={closeRejectModal} className="text-slate-500 hover:text-slate-800" disabled={rejectModal.saving}>✕</button>

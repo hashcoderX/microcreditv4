@@ -97,10 +97,11 @@ class BranchCollectionReportController extends Controller
         $mortgageCollections = $this->mortgageCollectionsByBranch($branchIds, $fromDate, $toDate);
         $instantCollections = $this->instantLoanCollectionsByBranch($branchIds, $fromDate, $toDate);
 
-        $mfPortfolio = $this->mfPortfolioByBranch($branchIds);
+        // Still owed / arrears: running loans only (shared rules, see PortfolioTotals).
+        $mfPortfolio = \App\Services\Reports\PortfolioTotals::microfinanceByBranch($branchIds);
         $financePortfolio = $this->financePortfolioByBranch($branchIds);
         $instantPortfolio = $this->instantLoanPortfolioByBranch($branchIds);
-        $mortgageArrearsMap = $this->mortgageArrearsByBranch($branchIds);
+        $mortgagePortfolio = \App\Services\Reports\PortfolioTotals::mortgageByBranch($branchIds);
 
         $rows = [];
         foreach ($branches as $branch) {
@@ -129,7 +130,8 @@ class BranchCollectionReportController extends Controller
             $instantOutstanding = (float) ($instPort['outstanding'] ?? 0);
             $mfArrears = (float) ($mfPort['arrears'] ?? 0);
             $financeArrears = (float) ($finPort['arrears'] ?? 0);
-            $mortgageArrears = (float) ($mortgageArrearsMap[$id]['arrears'] ?? 0);
+            $mortgageArrears = (float) ($mortgagePortfolio[$id]['arrears'] ?? 0);
+            $mortgageOutstanding = (float) ($mortgagePortfolio[$id]['outstanding'] ?? 0);
 
             $rows[] = [
                 'branch_id' => $id,
@@ -153,10 +155,11 @@ class BranchCollectionReportController extends Controller
                 'mortgage_profit' => (float) ($mortCol['profit'] ?? 0),
                 'mortgage_transactions' => (int) ($mortCol['transactions'] ?? 0),
                 'mortgage_arrears' => $mortgageArrears,
+                'mortgage_outstanding' => $mortgageOutstanding,
                 'instant_collected' => $instantCollected,
                 'instant_transactions' => (int) ($instCol['transactions'] ?? 0),
                 'instant_outstanding' => $instantOutstanding,
-                'total_pending' => round($mfOutstanding + $financeOutstanding + $instantOutstanding, 2),
+                'total_pending' => round($mfOutstanding + $financeOutstanding + $mortgageOutstanding + $instantOutstanding, 2),
                 'total_arrears' => round($mfArrears + $financeArrears + $mortgageArrears, 2),
             ];
         }
@@ -209,7 +212,7 @@ class BranchCollectionReportController extends Controller
             ->selectRaw('branch_id')
             ->selectRaw('COALESCE(SUM(payment_amount), 0) as collected')
             ->selectRaw('COALESCE(SUM(interest_paid), 0) as interest_paid')
-            ->selectRaw('COUNT(*) as transactions')
+            ->selectRaw('SUM(CASE WHEN payment_amount > 0 THEN 1 ELSE 0 END) as transactions')
             ->get();
 
         return $this->mapByBranchId($rows);
@@ -259,49 +262,6 @@ class BranchCollectionReportController extends Controller
      * @param  array<int, int>  $branchIds
      * @return array<int, array<string, float|int>>
      */
-    private function mfPortfolioByBranch(array $branchIds): array
-    {
-        $stats = MicrofinanceLoanRequest::query()
-            ->whereIn('branch_id', $branchIds)
-            ->whereIn('status', ['approved', 'released'])
-            ->groupBy('branch_id')
-            ->selectRaw('branch_id')
-            ->selectRaw('COALESCE(SUM(arrears_balance), 0) as arrears')
-            ->selectRaw('COALESCE(SUM(refundable_amount), 0) as refundable_total')
-            ->get()
-            ->keyBy('branch_id');
-
-        $collectedTotals = MicrofinanceLoanCollection::query()
-            ->join('mf_loan_requests', 'mf_loan_requests.id', '=', 'mf_loan_collections.mf_loan_request_id')
-            ->whereNull('mf_loan_collections.deleted_at')
-            ->whereIn('mf_loan_requests.branch_id', $branchIds)
-            ->whereIn('mf_loan_requests.status', ['approved', 'released'])
-            ->groupBy('mf_loan_requests.branch_id')
-            ->selectRaw('mf_loan_requests.branch_id as branch_id')
-            ->selectRaw('COALESCE(SUM(mf_loan_collections.collected_amount), 0) as collected_total')
-            ->get()
-            ->keyBy('branch_id');
-
-        $mapped = [];
-        foreach ($branchIds as $branchId) {
-            $stat = $stats->get($branchId);
-            $collected = $collectedTotals->get($branchId);
-            $refundable = (float) ($stat->refundable_total ?? 0);
-            $paid = (float) ($collected->collected_total ?? 0);
-
-            $mapped[$branchId] = [
-                'arrears' => (float) ($stat->arrears ?? 0),
-                'outstanding' => max($refundable - $paid, 0),
-            ];
-        }
-
-        return $mapped;
-    }
-
-    /**
-     * @param  array<int, int>  $branchIds
-     * @return array<int, array<string, float|int>>
-     */
     private function financePortfolioByBranch(array $branchIds): array
     {
         $rows = Finance::query()
@@ -311,23 +271,6 @@ class BranchCollectionReportController extends Controller
             ->selectRaw('branch_id')
             ->selectRaw('COALESCE(SUM(arrears), 0) as arrears')
             ->selectRaw('COALESCE(SUM(balance_amount), 0) as outstanding')
-            ->get();
-
-        return $this->mapByBranchId($rows);
-    }
-
-    /**
-     * @param  array<int, int>  $branchIds
-     * @return array<int, array<string, float|int>>
-     */
-    private function mortgageArrearsByBranch(array $branchIds): array
-    {
-        $rows = Mortgage::query()
-            ->whereIn('branch_id', $branchIds)
-            ->whereIn('status', ['approved', 'active', 'arrears', 'released'])
-            ->groupBy('branch_id')
-            ->selectRaw('branch_id')
-            ->selectRaw('COALESCE(SUM(arrears_amount), 0) as arrears')
             ->get();
 
         return $this->mapByBranchId($rows);
@@ -362,7 +305,8 @@ class BranchCollectionReportController extends Controller
             if ($branchId <= 0) {
                 continue;
             }
-            $mapped[$branchId] = (array) $row;
+            // Eloquent rows must be read with getAttributes(): casting a model to array gives its internals, not the columns.
+            $mapped[$branchId] = $row instanceof \Illuminate\Database\Eloquent\Model ? $row->getAttributes() : (array) $row;
         }
 
         return $mapped;

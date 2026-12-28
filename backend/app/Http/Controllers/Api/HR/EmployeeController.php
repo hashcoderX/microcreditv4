@@ -24,9 +24,13 @@ use Illuminate\Support\Facades\Schema;
 
 class EmployeeController extends Controller
 {
+    /**
+     * Who can receive a cash handover: staff with a user login whose designation or role matches.
+     * The accountant was added on 2026-12-26 (owner request).
+     */
     private function walletManagerRoleKeywords(): array
     {
-        return ['branch manager', 'bank manager', 'regional manager', 'head office'];
+        return ['branch manager', 'bank manager', 'regional manager', 'head office', 'accountant'];
     }
 
     private function resolveWalletManagersForBranch(int $branchCompanyId): array
@@ -40,20 +44,21 @@ class EmployeeController extends Controller
         $branch = Company::query()->with('manager:id,name,employee_id')->find($branchCompanyId);
         $managerUser = $branch?->manager;
         if ($managerUser && (int) ($managerUser->employee_id ?? 0) > 0) {
-            $managerEmployee = Employee::query()->find((int) $managerUser->employee_id);
-            if ($managerEmployee) {
+            $managerEmployee = Employee::query()->with('designation:id,name')->find((int) $managerUser->employee_id);
+            if ($managerEmployee && strtolower((string) ($managerEmployee->status ?? 'active')) === 'active') {
                 $rows[] = [
                     'employee_id' => (int) $managerEmployee->id,
                     'user_id' => (int) $managerUser->id,
                     'branch_id' => (int) ($managerEmployee->branch_id ?? $branchCompanyId),
                     'name' => (string) ($managerUser->name ?: trim(($managerEmployee->first_name ?? '') . ' ' . ($managerEmployee->last_name ?? ''))),
                     'employee_code' => (string) ($managerEmployee->employee_code ?? ''),
+                    'designation' => (string) (optional($managerEmployee->designation)->name ?? 'Branch Manager'),
                 ];
             }
         }
 
         $roleBasedManagers = User::query()
-            ->with(['employee:id,first_name,last_name,employee_code,branch_id,status', 'designation:id,name', 'employee.designation:id,name'])
+            ->with(['employee:id,first_name,last_name,employee_code,branch_id,status,designation_id', 'designation:id,name', 'employee.designation:id,name'])
             ->where(function ($scope) use ($branchCompanyId) {
                 $scope
                     ->where('branch_id', $branchCompanyId)
@@ -94,6 +99,10 @@ class EmployeeController extends Controller
             if (!$employee || (int) ($employee->id ?? 0) <= 0) {
                 continue;
             }
+            // Only working staff can receive cash.
+            if (strtolower((string) ($employee->status ?? 'active')) !== 'active') {
+                continue;
+            }
 
             $rows[] = [
                 'employee_id' => (int) $employee->id,
@@ -104,6 +113,11 @@ class EmployeeController extends Controller
                     ?: (string) ($candidateUser->name ?? 'Branch Manager')
                 ),
                 'employee_code' => (string) ($employee->employee_code ?? ''),
+                'designation' => (string) (
+                    optional($employee->designation)->name
+                    ?? optional($candidateUser->designation)->name
+                    ?? ''
+                ),
             ];
         }
 
@@ -156,6 +170,216 @@ class EmployeeController extends Controller
         }
 
         return $rows;
+    }
+
+    /**
+     * Accountant = designation (user or employee) or role name contains "accountant".
+     */
+    private function isWalletAccountant(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $names = [
+            strtolower(trim((string) optional($user->designation)->name)),
+            strtolower(trim((string) optional(optional($user->employee)->designation)->name)),
+        ];
+        foreach ($user->roles()->pluck('name') as $roleName) {
+            $names[] = strtolower(trim((string) $roleName));
+        }
+
+        foreach ($names as $name) {
+            if ($name !== '' && str_contains($name, 'accountant')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Branches whose wallet money an accountant (or admin) handles.
+     * An accountant of the main branch (head office) covers every branch.
+     *
+     * @return array<int>
+     */
+    private function resolveWalletAccountingBranchIds(?User $user): array
+    {
+        if (!$user) {
+            return [];
+        }
+
+        $allBranchIds = fn (): array => Company::query()
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->values()
+            ->all();
+
+        if ($this->canOverrideWalletApprovals($user)) {
+            return $allBranchIds();
+        }
+
+        if (!$this->isWalletAccountant($user)) {
+            return [];
+        }
+
+        $ownBranchIds = array_values(array_unique(array_filter([
+            (int) ($user->branch_id ?? 0),
+            (int) ($user->employee()->value('branch_id') ?? 0),
+        ], fn ($id) => $id > 0)));
+
+        if (empty($ownBranchIds)) {
+            return [];
+        }
+
+        $isHeadOfficeAccountant = Company::query()
+            ->whereIn('id', $ownBranchIds)
+            ->where('is_main_branch', true)
+            ->exists();
+
+        return $isHeadOfficeAccountant ? $allBranchIds() : $ownBranchIds;
+    }
+
+    /**
+     * True when an active accountant (not one of the people in the request) can approve for this branch.
+     *
+     * @param array<int> $excludeUserIds
+     * @param array<int> $excludeEmployeeIds
+     */
+    private function branchHasAvailableWalletAccountant(int $branchId, array $excludeUserIds, array $excludeEmployeeIds): bool
+    {
+        $candidates = User::query()
+            ->with(['designation:id,name', 'employee:id,branch_id,status,designation_id', 'employee.designation:id,name'])
+            ->where(function ($query) {
+                $query->whereHas('designation', fn ($q) => $q->whereRaw('LOWER(name) LIKE ?', ['%accountant%']))
+                    ->orWhereHas('employee.designation', fn ($q) => $q->whereRaw('LOWER(name) LIKE ?', ['%accountant%']))
+                    ->orWhereHas('roles', fn ($q) => $q->whereRaw('LOWER(name) LIKE ?', ['%accountant%']));
+            })
+            ->get();
+
+        foreach ($candidates as $candidate) {
+            if (in_array((int) $candidate->id, $excludeUserIds, true)) {
+                continue;
+            }
+            if ((int) ($candidate->employee_id ?? 0) > 0 && in_array((int) $candidate->employee_id, $excludeEmployeeIds, true)) {
+                continue;
+            }
+            if ($candidate->employee && strtolower((string) ($candidate->employee->status ?? 'active')) !== 'active') {
+                continue;
+            }
+            if (in_array($branchId, $this->resolveWalletAccountingBranchIds($candidate), true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Accountant approval rule for money going into a bank / cash / main account (owner decision 2026-12-26):
+     * - nobody approves a request they are part of (maker, wallet owner, cash holder);
+     * - the accountant of the branch approves;
+     * - a system admin approves only when no other active accountant is available for the branch.
+     * Returns null when allowed, otherwise the reason.
+     *
+     * @param array<int> $makerUserIds
+     * @param array<int> $makerEmployeeIds
+     */
+    private function walletAccountingApprovalBlock(?User $user, int $branchId, array $makerUserIds, array $makerEmployeeIds): ?string
+    {
+        if (!$user || $branchId <= 0) {
+            return 'You are not allowed to approve this transaction.';
+        }
+
+        $makerUserIds = array_values(array_filter(array_map('intval', $makerUserIds), fn ($id) => $id > 0));
+        $makerEmployeeIds = array_values(array_filter(array_map('intval', $makerEmployeeIds), fn ($id) => $id > 0));
+
+        $userEmployeeId = (int) ($user->employee_id ?? 0);
+        if (in_array((int) $user->id, $makerUserIds, true) || ($userEmployeeId > 0 && in_array($userEmployeeId, $makerEmployeeIds, true))) {
+            return 'You cannot approve your own request. Another person (the accountant) must approve it.';
+        }
+
+        if ($this->isWalletAccountant($user) && in_array($branchId, $this->resolveWalletAccountingBranchIds($user), true)) {
+            return null;
+        }
+
+        if ($this->canOverrideWalletApprovals($user)) {
+            return $this->branchHasAvailableWalletAccountant($branchId, $makerUserIds, $makerEmployeeIds)
+                ? 'Waiting for the accountant. An admin can approve only when the branch has no accountant.'
+                : null;
+        }
+
+        return 'Only the accountant can approve this transaction.';
+    }
+
+    /**
+     * Who may approve / reject a wallet bank deposit. Returns null when allowed, otherwise the reason.
+     * The accountant's own deposits need no approval (owner decision 2026-12-26), so the accountant may
+     * also approve an own deposit that was saved as waiting before that rule.
+     */
+    private function depositApprovalBlock(?User $user, EmployeeWalletBankDeposit $row): ?string
+    {
+        $userEmployeeId = (int) ($user?->employee_id ?? 0);
+        if ($user
+            && $userEmployeeId > 0
+            && $userEmployeeId === (int) $row->employee_id
+            && $this->isWalletAccountant($user)
+            && in_array((int) $row->branch_id, $this->resolveWalletAccountingBranchIds($user), true)
+        ) {
+            return null;
+        }
+
+        [$makerUserIds, $makerEmployeeIds] = $this->depositApprovalParties($row);
+
+        return $this->walletAccountingApprovalBlock($user, (int) $row->branch_id, $makerUserIds, $makerEmployeeIds);
+    }
+
+    /**
+     * @return array{0: array<int>, 1: array<int>}
+     */
+    private function depositApprovalParties(EmployeeWalletBankDeposit $row): array
+    {
+        $walletOwnerUserIds = User::query()->where('employee_id', (int) $row->employee_id)->pluck('id')->all();
+
+        return [
+            array_merge([(int) ($row->created_by ?? 0)], array_map('intval', $walletOwnerUserIds)),
+            [(int) $row->employee_id],
+        ];
+    }
+
+    /**
+     * People in a handover: who made it, the collector and the manager who now holds the cash.
+     *
+     * @return array{0: array<int>, 1: array<int>}
+     */
+    private function handoverTransferParties(EmployeeWalletCashHandover $row): array
+    {
+        $employeeIds = [(int) $row->employee_id, (int) ($row->manager_employee_id ?? 0)];
+        $linkedUserIds = User::query()->whereIn('employee_id', array_filter($employeeIds))->pluck('id')->all();
+
+        return [
+            array_merge([(int) ($row->created_by ?? 0)], array_map('intval', $linkedUserIds)),
+            $employeeIds,
+        ];
+    }
+
+    /**
+     * Cash in hand minus requests that are still waiting (deposits + handovers).
+     */
+    private function walletAvailableCash(EmployeeWallet $wallet): float
+    {
+        $pendingDeposits = (float) EmployeeWalletBankDeposit::query()
+            ->where('employee_wallet_id', $wallet->id)
+            ->where('status', 'pending')
+            ->sum('amount');
+        $pendingHandovers = (float) EmployeeWalletCashHandover::query()
+            ->where('employee_wallet_id', $wallet->id)
+            ->where('status', 'pending')
+            ->sum('amount');
+
+        return round((float) ($wallet->current_balance ?? 0) - $pendingDeposits - $pendingHandovers, 2);
     }
 
     private function canOverrideWalletApprovals(?User $user): bool
@@ -788,7 +1012,16 @@ class EmployeeController extends Controller
             'head_office_options' => $headOfficeOptions,
             'recent_deposits' => $recentDeposits,
             'recent_handovers' => $recentHandovers,
+            'available_cash' => $this->walletAvailableCash($wallet),
             'pending' => [
+                'deposit_amount' => round((float) EmployeeWalletBankDeposit::query()
+                    ->where('employee_wallet_id', $wallet->id)
+                    ->where('status', 'pending')
+                    ->sum('amount'), 2),
+                'handover_amount' => round((float) EmployeeWalletCashHandover::query()
+                    ->where('employee_wallet_id', $wallet->id)
+                    ->where('status', 'pending')
+                    ->sum('amount'), 2),
                 'deposits' => (int) EmployeeWalletBankDeposit::query()
                     ->where('employee_wallet_id', $wallet->id)
                     ->where('status', 'pending')
@@ -861,10 +1094,17 @@ class EmployeeController extends Controller
                 ], 422));
             }
 
-            $cashInHand = round((float) ($wallet->current_balance ?? 0), 2);
-            if ($amount > $cashInHand) {
-                throw new HttpResponseException(response()->json(['message' => 'Deposit amount exceeds cash in hand.'], 422));
+            $availableCash = $this->walletAvailableCash($wallet);
+            if ($amount > $availableCash) {
+                throw new HttpResponseException(response()->json([
+                    'message' => 'Deposit amount is more than the cash you can still use (LKR ' . number_format(max($availableCash, 0), 2) . '). Cash already in waiting requests is not counted.',
+                ], 422));
             }
+
+            // Owner decision 2026-12-26: a deposit made by the accountant from their own wallet needs no
+            // approval. It goes straight into the bank account. Everyone else's deposit waits for the accountant.
+            $directByAccountant = $this->isWalletAccountant($user)
+                && in_array($branchCompanyId, $this->resolveWalletAccountingBranchIds($user), true);
 
             $depositRow = EmployeeWalletBankDeposit::create([
                 'employee_wallet_id' => (int) $wallet->id,
@@ -874,9 +1114,23 @@ class EmployeeController extends Controller
                 'amount' => $amount,
                 'deposit_date' => $validated['deposit_date'] ?? now()->toDateString(),
                 'note' => $validated['note'] ?? null,
-                'status' => 'pending',
+                'status' => $directByAccountant ? 'approved' : 'pending',
+                'approved_by' => $directByAccountant ? (int) $user->id : null,
+                'approved_at' => $directByAccountant ? now() : null,
+                'approval_note' => $directByAccountant ? 'Deposited directly by the accountant (no approval needed).' : null,
                 'created_by' => (int) ($user?->id ?? 0) ?: null,
             ]);
+
+            if ($directByAccountant) {
+                $wallet->setAttribute(
+                    'current_balance',
+                    number_format(round((float) ($wallet->current_balance ?? 0) - $amount, 2), 2, '.', '')
+                );
+                $wallet->save();
+
+                $bankAccount->current_balance = round((float) ($bankAccount->current_balance ?? 0) + $amount, 2);
+                $bankAccount->save();
+            }
 
             $totalDeposited = (float) EmployeeWalletBankDeposit::query()
                 ->where('employee_wallet_id', $wallet->id)
@@ -894,11 +1148,14 @@ class EmployeeController extends Controller
                 'bank_account_id' => (int) $bankAccount->id,
                 'bank_account_name' => (string) $bankAccount->account_name,
                 'bank_balance' => round((float) ($bankAccount->current_balance ?? 0), 2),
+                'direct' => $directByAccountant,
             ];
         });
 
         return response()->json([
-            'message' => 'Deposit request submitted. Awaiting branch manager approval.',
+            'message' => !empty($summary['direct'])
+                ? 'Deposit added to the bank account. As the accountant, your deposit needs no approval.'
+                : 'Deposit request submitted. It will be added to the bank account after the accountant approves it.',
             'summary' => $summary,
             'deposit' => $depositRow,
         ]);
@@ -997,9 +1254,11 @@ class EmployeeController extends Controller
                 }
             }
 
-            $cashInHand = round((float) ($wallet->current_balance ?? 0), 2);
-            if ($amount > $cashInHand) {
-                throw new HttpResponseException(response()->json(['message' => 'Handover amount exceeds cash in hand.'], 422));
+            $availableCash = $this->walletAvailableCash($wallet);
+            if ($amount > $availableCash) {
+                throw new HttpResponseException(response()->json([
+                    'message' => 'Handover amount is more than the cash you can still use (LKR ' . number_format(max($availableCash, 0), 2) . '). Cash already in waiting requests is not counted.',
+                ], 422));
             }
 
             $cashAccount = CompanyAccount::query()
@@ -1089,14 +1348,19 @@ class EmployeeController extends Controller
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
+        // Managers accept cash handovers. The accountant (admin only as backup) approves money going into
+        // bank / cash / main accounts: wallet bank deposits and moving accepted handovers into the branch account.
         $branchIds = $this->resolveWalletApprovalBranchIds($user);
+        $accountingBranchIds = $this->resolveWalletAccountingBranchIds($user);
+        $historyBranchIds = array_values(array_unique(array_merge($branchIds, $accountingBranchIds)));
 
-        if (empty($branchIds)) {
+        if (empty($historyBranchIds)) {
             return response()->json([
                 'deposits' => [],
                 'handovers' => [],
                 'accepted_handovers' => [],
                 'transferred_handovers' => [],
+                'is_accountant' => false,
             ]);
         }
 
@@ -1106,11 +1370,16 @@ class EmployeeController extends Controller
                 'employee.wallet:id,employee_id,wallet_no,current_balance',
                 'bankAccount:id,account_name,bank_name,account_number,current_balance',
             ])
-            ->whereIn('branch_id', $branchIds)
+            ->whereIn('branch_id', $accountingBranchIds)
             ->where('status', 'pending')
             ->orderByDesc('created_at')
             ->limit(300)
-            ->get();
+            ->get()
+            ->each(function (EmployeeWalletBankDeposit $row) use ($user): void {
+                $block = $this->depositApprovalBlock($user, $row);
+                $row->setAttribute('can_approve', $block === null);
+                $row->setAttribute('approval_block_reason', $block);
+            });
 
         $handovers = EmployeeWalletCashHandover::query()
             ->with([
@@ -1134,13 +1403,19 @@ class EmployeeController extends Controller
                 'managerEmployee.wallet:id,employee_id,wallet_no,current_balance',
                 'cashAccount:id,account_name,bank_name,account_number,current_balance',
             ])
-            ->whereIn('branch_id', $branchIds)
+            ->whereIn('branch_id', $historyBranchIds)
             ->where('status', 'approved')
             ->whereNull('branch_cash_transferred_at')
             ->orderByDesc('approved_at')
             ->orderByDesc('id')
             ->limit(300)
-            ->get();
+            ->get()
+            ->each(function (EmployeeWalletCashHandover $row) use ($user): void {
+                [$makerUserIds, $makerEmployeeIds] = $this->handoverTransferParties($row);
+                $block = $this->walletAccountingApprovalBlock($user, (int) $row->branch_id, $makerUserIds, $makerEmployeeIds);
+                $row->setAttribute('can_approve', $block === null);
+                $row->setAttribute('approval_block_reason', $block);
+            });
 
         $transferredHandovers = EmployeeWalletCashHandover::query()
             ->with([
@@ -1148,7 +1423,7 @@ class EmployeeController extends Controller
                 'managerEmployee:id,first_name,last_name,employee_code',
                 'cashAccount:id,account_name,bank_name,account_number,current_balance',
             ])
-            ->whereIn('branch_id', $branchIds)
+            ->whereIn('branch_id', $historyBranchIds)
             ->where('status', 'approved')
             ->whereNotNull('branch_cash_transferred_at')
             ->orderByDesc('branch_cash_transferred_at')
@@ -1161,6 +1436,7 @@ class EmployeeController extends Controller
             'handovers' => $handovers,
             'accepted_handovers' => $acceptedHandovers,
             'transferred_handovers' => $transferredHandovers,
+            'is_accountant' => $this->isWalletAccountant($user),
         ]);
     }
 
@@ -1201,8 +1477,9 @@ class EmployeeController extends Controller
                     throw new HttpResponseException(response()->json(['message' => 'Branch not found for this transaction.'], 404));
                 }
 
-                if (!$this->canApproveWalletBranch($user, (int) $branch->id)) {
-                    throw new HttpResponseException(response()->json(['message' => 'You are not allowed to approve this transaction.'], 403));
+                $block = $this->depositApprovalBlock($user, $row);
+                if ($block !== null) {
+                    throw new HttpResponseException(response()->json(['message' => $block], 403));
                 }
 
                 $wallet = EmployeeWallet::query()
@@ -1385,8 +1662,9 @@ class EmployeeController extends Controller
                     throw new HttpResponseException(response()->json(['message' => 'Branch not found for this transaction.'], 404));
                 }
 
-                if (!$this->canApproveWalletBranch($user, (int) $branch->id)) {
-                    throw new HttpResponseException(response()->json(['message' => 'You are not allowed to reject this transaction.'], 403));
+                $block = $this->depositApprovalBlock($user, $row);
+                if ($block !== null) {
+                    throw new HttpResponseException(response()->json(['message' => $block], 403));
                 }
 
                 $row->status = 'rejected';
@@ -1500,8 +1778,10 @@ class EmployeeController extends Controller
                 throw new HttpResponseException(response()->json(['message' => 'Branch not found for this handover.'], 404));
             }
 
-            if (!$this->canApproveWalletBranch($user, (int) $branch->id)) {
-                throw new HttpResponseException(response()->json(['message' => 'You are not allowed to transfer this handover.'], 403));
+            [$makerUserIds, $makerEmployeeIds] = $this->handoverTransferParties($row);
+            $block = $this->walletAccountingApprovalBlock($user, (int) $branch->id, $makerUserIds, $makerEmployeeIds);
+            if ($block !== null) {
+                throw new HttpResponseException(response()->json(['message' => $block], 403));
             }
 
             $destinationBranchId = $targetBranchIdFromRequest ?: (int) $row->branch_id;
@@ -1513,7 +1793,7 @@ class EmployeeController extends Controller
                 throw new HttpResponseException(response()->json(['message' => 'Destination branch not found.'], 404));
             }
 
-            if (!$this->canApproveWalletBranch($user, (int) $destinationBranch->id)) {
+            if (!in_array((int) $destinationBranch->id, $this->resolveWalletAccountingBranchIds($user), true)) {
                 throw new HttpResponseException(response()->json(['message' => 'You are not allowed to transfer funds to the selected branch.'], 403));
             }
 
@@ -1579,6 +1859,12 @@ class EmployeeController extends Controller
             $managerBalance = round((float) ($managerWallet->current_balance ?? 0), 2);
             if ($amount <= 0 || $amount > $managerBalance) {
                 throw new HttpResponseException(response()->json(['message' => 'Manager wallet has insufficient balance for transfer.'], 422));
+            }
+            // Cash already in a waiting deposit / handover from this wallet cannot be moved again.
+            if ($amount > $this->walletAvailableCash($managerWallet)) {
+                throw new HttpResponseException(response()->json([
+                    'message' => 'This cash is already in a waiting bank deposit or handover from the receiver wallet. Approve or reject that request first.',
+                ], 422));
             }
 
             $managerWallet->current_balance = round($managerBalance - $amount, 2);

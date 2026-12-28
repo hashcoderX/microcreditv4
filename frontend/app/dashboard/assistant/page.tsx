@@ -1,150 +1,299 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { FormEvent, KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import axios from 'axios';
+import { Check, ChevronLeft, ChevronRight, Copy, Headset, MessageSquarePlus, ShieldCheck } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
 
-type SkillKey = 'overview' | 'hr' | 'finance' | 'microfinance' | 'operations';
+/*
+ * Saara AI – the system assistant.
+ * Privacy: the server removes customer / employee names, NIC, phone and email before anything
+ * is sent to the AI provider (see AiAssistantController). This page only shows the answer.
+ */
+
+type ModeKey = 'help' | 'document' | 'graph' | 'detail_finder';
 
 type ChatMessage = {
   id: string;
   role: 'user' | 'assistant';
+  mode: ModeKey;
   content: string;
   timestamp: string;
 };
 
-type ChatSession = {
-  id: string;
-  title: string;
-  skill: SkillKey;
-  messages: ChatMessage[];
-  createdAt: string;
-  updatedAt: string;
-};
+const CHAT_STORAGE_KEY = 'saara_ai_chat_v1';
+const MAX_SAVED_MESSAGES = 40;
 
-const CHAT_STORAGE_KEY = 'gc_ai_assistant_chats_v1';
-
-const createChatSession = (initialSkill: SkillKey): ChatSession => {
-  const now = new Date().toISOString();
-  return {
-    id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    title: 'New Chat',
-    skill: initialSkill,
-    messages: [],
-    createdAt: now,
-    updatedAt: now,
-  };
-};
-
-const SKILLS: Array<{ key: SkillKey; label: string; description: string }> = [
-  { key: 'overview', label: 'Overview', description: 'General cross-module summary' },
-  { key: 'hr', label: 'HR', description: 'Employees and structure insights' },
-  { key: 'finance', label: 'Finance', description: 'Accounting and finance focus' },
-  { key: 'microfinance', label: 'Microfinance', description: 'Loan request and repayment focus' },
-  { key: 'operations', label: 'Operations', description: 'System-level operational view' },
+const MODES: Array<{ key: ModeKey; label: string; placeholder: string }> = [
+  { key: 'help', label: 'Help', placeholder: 'Type your request…' },
+  { key: 'document', label: 'Document', placeholder: 'Describe the SOP, memo or instruction document you need…' },
+  { key: 'graph', label: 'Graph', placeholder: 'Describe the process you want as a flow graph…' },
+  { key: 'detail_finder', label: 'Detail Finder', placeholder: 'Paste or describe the case to check for risks and missing details…' },
 ];
 
-const SKILL_ICONS: Record<SkillKey, string> = {
-  overview: 'Radar',
-  hr: 'People',
-  finance: 'Ledger',
-  microfinance: 'Lending',
-  operations: 'Ops',
-};
+const QUICK_STARTERS: Array<{ title: string; mode: ModeKey; description: string; prompt: string }> = [
+  {
+    title: 'Arrears Follow-up',
+    mode: 'help',
+    description: 'Steps to follow up late microfinance loans and record the collection.',
+    prompt: 'Give me clear steps to follow up customers who are late on daily microfinance loan payments, and how to record the collection in the system.',
+  },
+  {
+    title: 'Document Making',
+    mode: 'document',
+    description: 'Generate SOP, memo, or user instruction documents.',
+    prompt: 'Write an SOP for field officers on collecting daily loan payments, giving receipts, and handing over cash to the branch at the end of the day.',
+  },
+  {
+    title: 'Graph Previewing',
+    mode: 'graph',
+    description: 'Generate a process flow graph (Mermaid) from your scenario.',
+    prompt: 'Make a process flow graph for a microfinance loan: request, approval, disbursement, daily collection, arrears follow-up, and settlement.',
+  },
+  {
+    title: 'Find Details',
+    mode: 'detail_finder',
+    description: 'Extract risks, missing checks, and key details from user questions.',
+    prompt: 'A customer wants a second loan while the first loan still has arrears. Find the key details, risks, missing checks and next actions.',
+  },
+];
 
-const QUICK_PROMPTS: Record<SkillKey, string[]> = {
-  overview: [
-    'Give me a full system snapshot for today.',
-    'What are the top risks right now?',
-  ],
-  hr: [
-    'Summarize employee and department health today.',
-    'Any HR records that need immediate attention?',
-  ],
-  finance: [
-    'Show today finance highlights and outliers.',
-    'What financial checks should I run today?',
-  ],
-  microfinance: [
-    'How many micro credit loans were entered today?',
-    'List today entered micro loans with amount and status.',
-  ],
-  operations: [
-    'Give operations status and bottlenecks.',
-    'What needs action before end of day?',
-  ],
-};
+const modeLabel = (mode: ModeKey) => MODES.find((item) => item.key === mode)?.label ?? 'Help';
 
-export default function AssistantPage() {
+function readSavedMessages(): ChatMessage[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || '[]');
+    return Array.isArray(parsed) ? (parsed as ChatMessage[]).slice(-MAX_SAVED_MESSAGES) : [];
+  } catch {
+    return [];
+  }
+}
+
+/* ---------- Answer rendering (no raw HTML from the AI is ever inserted) ---------- */
+
+function renderInline(text: string, keyPrefix: string): ReactNode[] {
+  // **bold** and `code`
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, index) => {
+    const key = `${keyPrefix}-${index}`;
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={key} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={key} className="rounded bg-white/10 px-1 py-0.5 font-mono text-[12px] text-emerald-300">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <span key={key}>{part}</span>;
+  });
+}
+
+function MarkdownText({ text, idPrefix }: { text: string; idPrefix: string }) {
+  const lines = text.split('\n');
+  const blocks: ReactNode[] = [];
+  let list: { ordered: boolean; items: string[] } | null = null;
+
+  const flushList = () => {
+    if (!list) return;
+    const ListTag = list.ordered ? 'ol' : 'ul';
+    const listIndex = blocks.length;
+    blocks.push(
+      <ListTag
+        key={`${idPrefix}-list-${listIndex}`}
+        className={`ml-5 space-y-1 ${list.ordered ? 'list-decimal' : 'list-disc'} marker:text-neutral-500`}
+      >
+        {list.items.map((item, index) => (
+          <li key={index}>{renderInline(item, `${idPrefix}-li-${listIndex}-${index}`)}</li>
+        ))}
+      </ListTag>
+    );
+    list = null;
+  };
+
+  lines.forEach((rawLine, index) => {
+    const line = rawLine.trimEnd();
+    const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    const heading = line.match(/^(#{1,4})\s+(.*)$/);
+
+    if (bullet || numbered) {
+      const ordered = Boolean(numbered);
+      if (list && list.ordered !== ordered) flushList();
+      if (!list) list = { ordered, items: [] };
+      list.items.push((bullet?.[1] ?? numbered?.[1] ?? '').trim());
+      return;
+    }
+
+    flushList();
+    if (heading) {
+      const level = heading[1].length;
+      const className =
+        level === 1
+          ? 'text-lg font-bold text-white'
+          : level === 2
+            ? 'text-base font-bold text-white'
+            : 'text-sm font-semibold text-white';
+      blocks.push(
+        <p key={`${idPrefix}-h-${index}`} className={`${className} pt-1`}>
+          {renderInline(heading[2], `${idPrefix}-h-${index}`)}
+        </p>
+      );
+      return;
+    }
+    if (line.trim() === '') return;
+    if (/^-{3,}$/.test(line.trim())) {
+      blocks.push(<hr key={`${idPrefix}-hr-${index}`} className="border-neutral-800" />);
+      return;
+    }
+    blocks.push(<p key={`${idPrefix}-p-${index}`}>{renderInline(line, `${idPrefix}-p-${index}`)}</p>);
+  });
+  flushList();
+
+  return <div className="space-y-2">{blocks}</div>;
+}
+
+let mermaidReady: Promise<typeof import('mermaid').default> | null = null;
+function loadMermaid() {
+  if (!mermaidReady) {
+    mermaidReady = import('mermaid').then((module) => {
+      const mermaid = module.default;
+      // "strict" stops scripts and links inside the graph text.
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'dark' });
+      return mermaid;
+    });
+  }
+  return mermaidReady;
+}
+
+let mermaidCounter = 0;
+
+function MermaidPreview({ code }: { code: string }) {
+  const [svg, setSvg] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [showCode, setShowCode] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    mermaidCounter += 1;
+    const renderId = `saara-graph-${mermaidCounter}`;
+    loadMermaid()
+      .then((mermaid) => mermaid.render(renderId, code))
+      .then((result) => {
+        if (active) setSvg(result.svg);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+        // Mermaid leaves a broken element behind on errors.
+        document.getElementById(`d${renderId}`)?.remove();
+      });
+    return () => {
+      active = false;
+    };
+  }, [code]);
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950">
+      <div className="flex items-center justify-between border-b border-neutral-800 px-3 py-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Graph preview</span>
+        <button
+          type="button"
+          onClick={() => setShowCode((value) => !value)}
+          className="text-[11px] font-medium text-neutral-400 hover:text-white"
+        >
+          {showCode ? 'Hide code' : 'Show code'}
+        </button>
+      </div>
+      {failed ? (
+        <p className="px-3 py-3 text-xs text-amber-300">This graph could not be drawn. The Mermaid code is shown below.</p>
+      ) : svg ? (
+        // SVG made by Mermaid in strict security mode (it removes scripts and event handlers).
+        <div className="overflow-x-auto p-4 [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+      ) : (
+        <p className="px-3 py-3 text-xs text-neutral-500">Drawing graph…</p>
+      )}
+      {(showCode || failed) && (
+        <pre className="overflow-x-auto border-t border-neutral-800 p-3 font-mono text-[12px] leading-relaxed text-neutral-300">{code}</pre>
+      )}
+    </div>
+  );
+}
+
+function AnswerContent({ content, id }: { content: string; id: string }) {
+  // Split on fenced code blocks: ```lang\n...\n```
+  const segments = content.split(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g);
+  const nodes: ReactNode[] = [];
+  for (let index = 0; index < segments.length; index += 3) {
+    const text = segments[index];
+    if (text && text.trim()) nodes.push(<MarkdownText key={`${id}-t-${index}`} text={text} idPrefix={`${id}-${index}`} />);
+    const language = segments[index + 1];
+    const code = segments[index + 2];
+    if (code !== undefined) {
+      if (language.toLowerCase() === 'mermaid') {
+        nodes.push(<MermaidPreview key={`${id}-m-${index}`} code={code.trim()} />);
+      } else {
+        nodes.push(
+          <pre
+            key={`${id}-c-${index}`}
+            className="overflow-x-auto rounded-xl border border-neutral-800 bg-neutral-950 p-3 font-mono text-[12px] leading-relaxed text-neutral-300"
+          >
+            {code}
+          </pre>
+        );
+      }
+    }
+  }
+  return <div className="space-y-3">{nodes}</div>;
+}
+
+/* ---------- Page ---------- */
+
+export default function SaaraAiPage() {
   const apiBase = getApiBaseUrl();
-  const router = useRouter();
-  const [skill, setSkill] = useState<SkillKey>('overview');
+  const [mode, setMode] = useState<ModeKey>('help');
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [chatSessions, setChatSessions] = useState<ChatSession[]>(() => [createChatSession('overview')]);
-  const [activeChatId, setActiveChatId] = useState<string>('');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [copiedId, setCopiedId] = useState('');
+  const loadedRef = useRef(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
 
+  // Load the saved chat once (this browser only).
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(CHAT_STORAGE_KEY);
-      if (!raw) {
-        const initial = createChatSession('overview');
-        setChatSessions([initial]);
-        setActiveChatId(initial.id);
-        return;
-      }
-
-      const parsed = JSON.parse(raw) as { sessions?: ChatSession[]; activeChatId?: string };
-      const sessions = Array.isArray(parsed?.sessions) && parsed.sessions.length > 0
-        ? parsed.sessions
-        : [createChatSession('overview')];
-      const selectedId = sessions.some((item) => item.id === parsed?.activeChatId)
-        ? (parsed?.activeChatId as string)
-        : sessions[0].id;
-
-      setChatSessions(sessions);
-      setActiveChatId(selectedId);
-
-      const activeSession = sessions.find((item) => item.id === selectedId);
-      if (activeSession?.skill) {
-        setSkill(activeSession.skill);
-      }
-    } catch {
-      const initial = createChatSession('overview');
-      setChatSessions([initial]);
-      setActiveChatId(initial.id);
-    }
+    const saved = readSavedMessages();
+    // Set after the saved chat is in state, so the save effect never overwrites it with [].
+    Promise.resolve().then(() => {
+      if (saved.length > 0) setMessages(saved);
+      loadedRef.current = true;
+    });
   }, []);
 
   useEffect(() => {
-    if (!activeChatId) return;
-    localStorage.setItem(
-      CHAT_STORAGE_KEY,
-      JSON.stringify({
-        sessions: chatSessions,
-        activeChatId,
-      })
-    );
-  }, [chatSessions, activeChatId]);
+    if (!loadedRef.current) return;
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-MAX_SAVED_MESSAGES)));
+    } catch {
+      // Storage full or blocked: the chat still works for this visit.
+    }
+  }, [messages]);
 
-  const activeSession = useMemo(
-    () => chatSessions.find((item) => item.id === activeChatId) || null,
-    [chatSessions, activeChatId]
-  );
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, loading]);
 
-  const orderedSessions = useMemo(
-    () => [...chatSessions].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
-    [chatSessions]
-  );
+  const canSend = question.trim().length > 0 && !loading;
+  const activeMode = MODES.find((item) => item.key === mode) ?? MODES[0];
 
-  const messages = activeSession?.messages || [];
-
-  const canSend = useMemo(() => question.trim().length > 0 && !loading, [question, loading]);
-
-  const sendMessage = async (e: FormEvent) => {
-    e.preventDefault();
+  const sendMessage = async (event?: FormEvent) => {
+    event?.preventDefault();
     const trimmed = question.trim();
     if (!trimmed || loading) return;
 
@@ -157,31 +306,11 @@ export default function AssistantPage() {
     const userMessage: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
+      mode,
       content: trimmed,
       timestamp: new Date().toISOString(),
     };
-
-    if (!activeChatId) {
-      const created = createChatSession(skill);
-      setChatSessions([created]);
-      setActiveChatId(created.id);
-    }
-
-    setChatSessions((prev) =>
-      prev.map((session) => {
-        if (session.id !== activeChatId) return session;
-        const title = session.messages.length === 0
-          ? trimmed.slice(0, 70)
-          : session.title;
-        return {
-          ...session,
-          skill,
-          title,
-          updatedAt: new Date().toISOString(),
-          messages: [...session.messages, userMessage],
-        };
-      })
-    );
+    setMessages((prev) => [...prev, userMessage]);
     setQuestion('');
     setError(null);
     setLoading(true);
@@ -189,296 +318,254 @@ export default function AssistantPage() {
     try {
       const response = await axios.post(
         `${apiBase}/ai/assistant/chat`,
-        {
-          message: trimmed,
-          skill,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+        { message: trimmed, skill: mode },
+        { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } }
       );
-
       const answer = String(response?.data?.answer || '').trim();
-      const assistantMessage: ChatMessage = {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        content: answer || 'No answer returned.',
-        timestamp: new Date().toISOString(),
-      };
-      setChatSessions((prev) =>
-        prev.map((session) => {
-          if (session.id !== activeChatId) return session;
-          return {
-            ...session,
-            skill,
-            updatedAt: new Date().toISOString(),
-            messages: [...session.messages, assistantMessage],
-          };
-        })
-      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          mode,
+          content: answer || 'No answer returned.',
+          timestamp: new Date().toISOString(),
+        },
+      ]);
     } catch (err: unknown) {
       const backendMessage =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Assistant request failed. Please try again.';
+        'Saara AI could not answer. Please try again.';
       setError(backendMessage);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleNewChat = () => {
-    const nextSession = createChatSession(skill);
-    setChatSessions((prev) => [nextSession, ...prev]);
-    setActiveChatId(nextSession.id);
-    setQuestion('');
-    setError(null);
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      void sendMessage();
+    }
   };
 
-  const handleSelectChat = (sessionId: string) => {
-    setActiveChatId(sessionId);
-    const selected = chatSessions.find((item) => item.id === sessionId);
-    if (selected?.skill) {
-      setSkill(selected.skill);
-    }
+  const applyStarter = (starter: (typeof QUICK_STARTERS)[number]) => {
+    setMode(starter.mode);
+    setQuestion(starter.prompt);
     setError(null);
+    textareaRef.current?.focus();
+  };
+
+  const copyAnswer = async (message: ChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedId(message.id);
+      window.setTimeout(() => setCopiedId(''), 1500);
+    } catch {
+      setError('Could not copy. Please select the text and copy it.');
+    }
+  };
+
+  const startNewChat = () => {
+    setMessages([]);
     setQuestion('');
+    setError(null);
   };
 
   return (
-    <main
-      className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_20%_10%,#cffafe_0%,#f8fafc_35%,#fff7ed_100%)] px-4 py-6 md:px-8"
-      style={{ fontFamily: 'Sora, Manrope, Segoe UI, sans-serif' }}
-    >
-      <div className="pointer-events-none absolute -top-28 -left-20 h-72 w-72 rounded-full bg-cyan-300/35 blur-3xl" />
-      <div className="float-slow pointer-events-none absolute top-24 -right-20 h-80 w-80 rounded-full bg-orange-200/45 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-0 left-1/3 h-56 w-56 rounded-full bg-sky-200/30 blur-3xl" />
-
-      <div className="relative mx-auto flex h-[calc(100vh-3rem)] max-w-none">
-        <div className="enter-up flex h-full w-full flex-col overflow-hidden rounded-3xl border border-white/60 bg-white/70 shadow-[0_22px_60px_-22px_rgba(15,23,42,0.32)] backdrop-blur-xl">
-          <div className="border-b border-slate-200/70 bg-gradient-to-r from-white via-cyan-50/60 to-orange-50/60 px-6 py-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-3xl font-semibold tracking-tight text-slate-900">AI System Assistant</h1>
-                <p className="mt-1 text-sm text-slate-600">
-                  Smart workspace for asking live business questions with skill-driven context.
-                </p>
-              </div>
-              <span className="rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cyan-700">
-                Live Context Mode
+    <main className="min-h-screen bg-[#0b0b0b] px-4 py-6 text-neutral-200 sm:px-7 sm:py-8">
+      {/* Header */}
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-800 pb-6">
+        <div className="flex items-center gap-4">
+          <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white shadow-[0_0_0_1px_rgba(255,255,255,0.08)]">
+            <Headset className="h-8 w-8 text-emerald-600" strokeWidth={1.75} />
+            <span className="absolute right-1.5 top-2 h-2.5 w-3.5 rounded-[3px] bg-emerald-500" />
+          </div>
+          <div>
+            <h1 className="flex flex-wrap items-baseline gap-x-3 text-[28px] font-semibold leading-tight text-white sm:text-[32px]">
+              Work with
+              <span className="saara-pixel" aria-label="Saara AI">
+                SaaraAI
               </span>
-              <button
-                type="button"
-                onClick={handleNewChat}
-                className="rounded-full border border-cyan-300 bg-cyan-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-cyan-800 transition hover:bg-cyan-100"
-              >
-                New Chat
-              </button>
-              <button
-                type="button"
-                onClick={() => router.push('/dashboard')}
-                className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
-              >
-                Close Chat
-              </button>
+            </h1>
+            <p className="mt-1 text-sm text-neutral-400">
+              Live AI support for document making, graph previewing, and finding operational details.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/dashboard"
+          className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-neutral-300 transition hover:text-white"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Dashboard
+        </Link>
+      </header>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        {/* Ask Assistant */}
+        <section className="flex min-h-[420px] flex-col rounded-2xl border border-neutral-800 bg-[#121212]">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-6">
+            <h2 className="text-base font-bold text-white">Ask Assistant</h2>
+            <div className="flex items-center gap-2">
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={startNewChat}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-400 transition hover:border-neutral-700 hover:text-white"
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5" />
+                  New chat
+                </button>
+              )}
+              <div role="tablist" aria-label="Assistant mode" className="flex rounded-xl border border-neutral-800 bg-[#0d0d0d] p-1">
+                {MODES.map((item) => {
+                  const active = item.key === mode;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setMode(item.key)}
+                      className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                        active ? 'bg-neutral-800 font-bold text-white shadow-sm' : 'text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          <div className="grid min-h-0 flex-1 gap-6 p-5 md:grid-cols-[280px_1fr]">
-            <section className="overflow-y-auto rounded-2xl border border-slate-200/80 bg-white/70 p-4 shadow-sm">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Skills</h2>
-              <div className="mt-3 space-y-2">
-                {SKILLS.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setSkill(item.key)}
-                    className={`w-full rounded-xl border px-3 py-2.5 text-left transition-all duration-300 ${
-                      skill === item.key
-                        ? 'border-cyan-300 bg-gradient-to-r from-cyan-50 to-sky-50 text-cyan-800 shadow-[0_8px_20px_-14px_rgba(14,116,144,0.7)]'
-                        : 'border-slate-200/90 bg-white text-slate-700 hover:border-cyan-200 hover:bg-cyan-50/40'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="text-sm font-semibold">{item.label}</div>
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{SKILL_ICONS[item.key]}</span>
-                    </div>
-                    <div className="mt-1 text-xs opacity-80">{item.description}</div>
-                  </button>
-                ))}
-              </div>
-              <div className="mt-4 rounded-xl border border-orange-200/70 bg-orange-50/70 px-3 py-2">
-                <p className="text-xs font-medium text-orange-800">Hint</p>
-                <p className="mt-1 text-xs text-orange-700">
-                  Pick the closest skill first, then ask specific timeline or branch-level questions.
-                </p>
-              </div>
-
-              <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Chat History</p>
-                  <span className="text-[10px] font-semibold text-slate-500">{chatSessions.length}</span>
-                </div>
-                <div className="mt-2 max-h-52 space-y-2 overflow-y-auto pr-1">
-                  {orderedSessions.map((session) => {
-                    const isActive = session.id === activeChatId;
-                    const preview = session.messages[session.messages.length - 1]?.content || 'No messages yet';
-                    return (
-                      <button
-                        key={session.id}
-                        type="button"
-                        onClick={() => handleSelectChat(session.id)}
-                        className={`w-full rounded-lg border px-2.5 py-2 text-left transition ${
-                          isActive
-                            ? 'border-cyan-300 bg-cyan-50 text-cyan-900'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-200'
-                        }`}
-                      >
-                        <p className="truncate text-xs font-semibold">{session.title || 'Untitled Chat'}</p>
-                        <p className="mt-0.5 truncate text-[11px] opacity-80">{preview}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-
-            <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-b from-slate-50/80 to-white shadow-sm">
-              <div className="border-b border-slate-200/70 bg-white/70 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {QUICK_PROMPTS[skill].map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      onClick={() => setQuestion(prompt)}
-                      className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 transition hover:border-cyan-300 hover:text-cyan-800"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="chat-scroll flex-1 space-y-3 overflow-y-auto p-4">
-                {messages.length === 0 && (
-                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white/90 p-5 text-sm text-slate-500">
-                    Start with something specific, like today performance, pending alerts, or branch-wise trends.
-                  </div>
-                )}
-
-                {messages.map((msg) => (
-                  <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div
-                      className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm shadow-sm ${
-                        msg.role === 'user'
-                          ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-[0_10px_24px_-16px_rgba(37,99,235,1)]'
-                          : 'border border-slate-200 bg-white text-slate-800'
-                      }`}
-                    >
-                      <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
-                      <p className={`mt-2 text-[10px] ${msg.role === 'user' ? 'text-cyan-100' : 'text-slate-400'}`}>
-                        {new Date(msg.timestamp).toLocaleTimeString('en-GB', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+          {/* Conversation */}
+          {(messages.length > 0 || loading) && (
+            <div className="saara-scroll mx-6 mt-5 max-h-[55vh] space-y-4 overflow-y-auto pr-1">
+              {messages.map((message) =>
+                message.role === 'user' ? (
+                  <div key={message.id} className="flex justify-end">
+                    <div className="max-w-[85%] rounded-2xl rounded-br-md bg-emerald-600/90 px-4 py-2.5 text-sm text-white">
+                      <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
+                      <p className="mt-1 text-right text-[10px] text-emerald-100/80">
+                        {modeLabel(message.mode)} ·{' '}
+                        {new Date(message.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                       </p>
                     </div>
                   </div>
-                ))}
-
-                {loading && (
-                  <div className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-500" />
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400 [animation-delay:120ms]" />
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-300 [animation-delay:240ms]" />
-                    <span className="ml-1">Thinking...</span>
+                ) : (
+                  <div key={message.id} className="flex justify-start">
+                    <div className="w-full max-w-[92%] rounded-2xl rounded-bl-md border border-neutral-800 bg-[#171717] px-4 py-3 text-sm leading-relaxed text-neutral-300">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                          Saara AI · {modeLabel(message.mode)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void copyAnswer(message)}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 hover:text-white"
+                        >
+                          {copiedId === message.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                          {copiedId === message.id ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                      <AnswerContent content={message.content} id={message.id} />
+                    </div>
                   </div>
-                )}
-              </div>
-
-              <form onSubmit={sendMessage} className="shrink-0 border-t border-slate-200/80 bg-white/85 p-4">
-                {error && (
-                  <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                    {error}
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-2">
-                  <textarea
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    rows={3}
-                    className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-inner focus:border-cyan-400 focus:outline-none focus:ring-4 focus:ring-cyan-100"
-                    placeholder="Ask the assistant about this system..."
-                  />
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-                      Active skill: {skill}
-                    </span>
-                    <button
-                      type="submit"
-                      disabled={!canSend}
-                      className="rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-5 py-2 text-sm font-semibold text-white transition hover:from-blue-700 hover:to-cyan-700 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      Send
-                    </button>
-                  </div>
+                )
+              )}
+              {loading && (
+                <div className="inline-flex items-center gap-2 rounded-2xl border border-neutral-800 bg-[#171717] px-4 py-3 text-sm text-neutral-400">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 [animation-delay:120ms]" />
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300 [animation-delay:240ms]" />
+                  <span className="ml-1">Saara is thinking…</span>
                 </div>
-              </form>
-            </section>
+              )}
+              <div ref={endRef} />
+            </div>
+          )}
+
+          <form onSubmit={sendMessage} className="mt-auto px-6 pb-6 pt-5">
+            {error && (
+              <div className="mb-3 rounded-xl border border-rose-900/60 bg-rose-950/40 px-3 py-2 text-sm text-rose-300">{error}</div>
+            )}
+            <textarea
+              ref={textareaRef}
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              onKeyDown={handleKeyDown}
+              rows={6}
+              maxLength={2000}
+              placeholder={activeMode.placeholder}
+              className="w-full resize-y rounded-xl border border-neutral-800 bg-[#0d0d0d] px-4 py-3 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-neutral-600 focus:outline-none"
+            />
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-xs text-neutral-500">
+                  Use Document for SOPs and Graph for process maps. Press Ctrl + Enter to send.
+                </p>
+                <p className="flex items-center gap-1 text-[11px] text-neutral-600">
+                  <ShieldCheck className="h-3 w-3" />
+                  Customer and staff names, NIC, phone and email are never sent to the AI.
+                </p>
+              </div>
+              <button
+                type="submit"
+                disabled={!canSend}
+                className="rounded-lg bg-neutral-200 px-5 py-2.5 text-sm font-semibold text-neutral-900 transition hover:bg-white disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:text-neutral-400"
+              >
+                {loading ? 'Asking…' : 'Ask Assistant'}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Quick Starter */}
+        <aside className="self-start overflow-hidden rounded-2xl border border-neutral-800 bg-[#121212]">
+          <div className="border-b border-neutral-800 px-5 py-5">
+            <h2 className="text-base font-bold text-white">Quick Starter</h2>
+            <p className="mt-1 text-sm text-neutral-500">Pick a scenario to fill in the prompt.</p>
           </div>
-        </div>
+          <ul className="divide-y divide-neutral-800">
+            {QUICK_STARTERS.map((starter) => (
+              <li key={starter.title}>
+                <button
+                  type="button"
+                  onClick={() => applyStarter(starter)}
+                  className="group flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-white/[0.03]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-sm font-semibold text-white">{starter.title}</p>
+                      <span className="shrink-0 text-xs text-neutral-500">{modeLabel(starter.mode)}</span>
+                    </div>
+                    <p className="mt-1 text-sm leading-snug text-neutral-400">{starter.description}</p>
+                  </div>
+                  <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-neutral-600 transition group-hover:translate-x-0.5 group-hover:text-neutral-300" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
       </div>
 
       <style jsx>{`
-        .float-slow {
-          animation: float-slow 7s ease-in-out infinite;
+        /* Dot-matrix style brand name, drawn with CSS only (no web font download). */
+        .saara-pixel {
+          font-family: ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+          font-weight: 800;
+          letter-spacing: 0.06em;
+          color: #34d399;
+          -webkit-mask-image: radial-gradient(circle, #000 58%, transparent 62%);
+          mask-image: radial-gradient(circle, #000 58%, transparent 62%);
+          -webkit-mask-size: 3px 3px;
+          mask-size: 3px 3px;
         }
-
-        .enter-up {
-          animation: enter-up 500ms ease-out;
-        }
-
-        .chat-scroll {
+        .saara-scroll {
           scrollbar-width: thin;
-          scrollbar-color: #67e8f9 #e2e8f0;
-        }
-
-        .chat-scroll::-webkit-scrollbar {
-          width: 10px;
-        }
-
-        .chat-scroll::-webkit-scrollbar-track {
-          background: #e2e8f0;
-          border-radius: 9999px;
-        }
-
-        .chat-scroll::-webkit-scrollbar-thumb {
-          background: linear-gradient(180deg, #06b6d4, #0ea5e9);
-          border-radius: 9999px;
-          border: 2px solid #e2e8f0;
-        }
-
-        @keyframes float-slow {
-          0%,
-          100% {
-            transform: translateY(0px);
-          }
-          50% {
-            transform: translateY(-12px);
-          }
-        }
-
-        @keyframes enter-up {
-          from {
-            opacity: 0;
-            transform: translateY(16px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+          scrollbar-color: #3f3f46 transparent;
         }
       `}</style>
     </main>

@@ -153,11 +153,14 @@ class CompanyController extends Controller
             $rules = is_array($config['rules'] ?? null) ? $config['rules'] : [];
             $normalized = $this->normalizePenaltyRules($rules);
 
+            // Keep rule ids. Loans store their rule as "rule_<id>", so a new id would leave
+            // those loans pointing at a rule that no longer exists (this happened on 2026-12-01).
             DB::transaction(function () use ($normalized): void {
-                LoanPenaltyRule::query()->delete();
+                $existing = LoanPenaltyRule::query()->get()->keyBy('id');
+                $keptIds = [];
 
                 foreach ($normalized as $index => $rule) {
-                    LoanPenaltyRule::query()->create([
+                    $attributes = [
                         'identification' => (string) ($rule['identification'] ?? ('Rule ' . ($index + 1))),
                         'applicable_for' => (string) ($rule['applicable_for'] ?? 'microfinance'),
                         'penalty_type' => (string) ($rule['penalty_type'] ?? 'fixed_daily'),
@@ -166,9 +169,44 @@ class CompanyController extends Controller
                         'penalty_base' => (string) ($rule['penalty_base'] ?? 'installment_amount'),
                         'is_active' => (bool) ($rule['is_active'] ?? true),
                         'display_order' => $index,
-                    ]);
+                    ];
+
+                    $idRaw = (string) ($rule['id'] ?? '');
+                    $id = ctype_digit($idRaw) ? (int) $idRaw : 0;
+
+                    if ($id > 0 && $existing->has($id)) {
+                        $existing->get($id)->update($attributes);
+                        $keptIds[] = $id;
+                    } else {
+                        $keptIds[] = (int) LoanPenaltyRule::query()->create($attributes)->id;
+                    }
+                }
+
+                // Rules removed on the screen: delete only if no loan uses them, else switch them off.
+                foreach ($existing as $id => $row) {
+                    if (in_array((int) $id, $keptIds, true)) {
+                        continue;
+                    }
+                    if ($this->penaltyRuleInUse((int) $id)) {
+                        $row->update(['is_active' => false]);
+                    } else {
+                        $row->delete();
+                    }
                 }
             });
+        }
+
+        private function penaltyRuleInUse(int $ruleId): bool
+        {
+            $scheme = 'rule_' . $ruleId;
+            foreach (['mf_loan_requests', 'loan_requests', 'mortgages'] as $table) {
+                if (Schema::hasTable($table) && Schema::hasColumn($table, 'penalty_scheme')
+                    && DB::table($table)->where('penalty_scheme', $scheme)->exists()) {
+                    return true;
+                }
+            }
+
+            return false;
         }
         /**
          * @return array<int, string>

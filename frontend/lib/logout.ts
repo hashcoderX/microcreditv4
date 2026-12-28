@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
+import { clearWidgetPreferenceCache } from '@/lib/widgetRouteAccess';
 
 /**
  * Log the user out everywhere: cancel the token on the server, then clear what the browser keeps
@@ -23,6 +24,7 @@ export async function logoutUser(redirect: (path: string) => void): Promise<void
   try {
     localStorage.removeItem('token');
     localStorage.removeItem('auth_user');
+    clearWidgetPreferenceCache();
   } catch {
     // Storage blocked: nothing to clear.
   }

@@ -189,45 +189,4 @@ class AuthController extends Controller
 
         return response()->json(['message' => 'Logged out']);
     }
-
-    public function forgotPassword(Request $request)
-    {
-        try {
-            $validated = $request->validate([
-                'email' => ['required', 'string', 'email', 'max:255'],
-                'password' => ['required', 'string', 'min:8', 'confirmed'],
-            ]);
-
-            $email = strtolower(trim((string) $validated['email']));
-            $user = User::query()
-                ->whereRaw('LOWER(email) = ?', [$email])
-                ->first();
-
-            if (!$user) {
-                throw ValidationException::withMessages([
-                    'email' => ['No account found for this email address.'],
-                ]);
-            }
-
-            $user->password = Hash::make((string) $validated['password']);
-            $user->save();
-
-            DB::table('personal_access_tokens')
-                ->where('tokenable_type', User::class)
-                ->where('tokenable_id', (int) $user->id)
-                ->delete();
-
-            return response()->json([
-                'message' => 'Password reset successful. You can now sign in with your new password.',
-            ]);
-        } catch (ValidationException $exception) {
-            throw $exception;
-        } catch (Throwable $exception) {
-            report($exception);
-
-            return response()->json([
-                'message' => 'Password reset is temporarily unavailable. Please check database connectivity and try again.',
-            ], 503);
-        }
-    }
 }

@@ -22,6 +22,8 @@ type IssuedLoanRow = {
   refundableAmount: number;
   totalPaidAmount: number;
   outstandingAmount: number;
+  // Stored arrears_balance: positive = customer owes, negative = paid ahead. Paid off (released) = 0.
+  arrearsAmount: number;
   lastPayDate: string;
   issueDate: string;
 };
@@ -67,9 +69,49 @@ type LoanApiRow = {
   refundable_amount?: number | string | null;
   total_paid_amount?: number | string | null;
   collections_sum_collected_amount?: number | string | null;
+  arrears_balance?: number | string | null;
   last_pay_date?: string | null;
   loan_request_date?: string | null;
   created_at?: string | null;
+};
+
+/** GET /api/microfinance/loan-requests/{id}/payment-timeline (LoanRequestController::paymentTimeline). */
+type TimelineLine = {
+  key: string;
+  kind: 'due' | 'payment';
+  date: string;
+  installment_no: number | null;
+  installment_amount: number | null;
+  arrears_added: number | null;
+  arrears_balance: number;
+  balance: number;
+  status: 'not_paid' | 'covered' | 'paid_later' | null;
+  late_days: number | null;
+  unpaid_amount?: number;
+  collection_id?: number;
+  paid?: number;
+  capital?: number;
+  interest?: number;
+  penalty?: number;
+  discount?: number;
+  payment_type?: string | null;
+};
+
+type LoanTimeline = {
+  as_of: string;
+  grace_days: number;
+  schedule_found: boolean;
+  refundable: number;
+  total_paid: number;
+  settlement_discount: number;
+  installments_due: number;
+  installments_total: number;
+  balance_now: number;
+  arrears_now: number;
+  stored_arrears: number;
+  next_due: { installment_no: number; date: string; amount: number } | null;
+  schedule_end_date: string | null;
+  lines: TimelineLine[];
 };
 
 type HistoryRow = {
@@ -111,7 +153,7 @@ type JsPdfAutoTable = (
 
 const API_BASE = getApiBaseUrl();
 const ISSUED_STATUSES = new Set(['approved', 'released']);
-const LOANS_CACHE_KEY = 'mf_customer_payment_history_loans_v1';
+const LOANS_CACHE_KEY = 'mf_customer_payment_history_loans_v2';
 const HISTORY_CACHE_KEY_PREFIX = 'mf_customer_payment_history_history_v1';
 const LOANS_CACHE_TTL_MS = 2 * 60 * 1000;
 const HISTORY_CACHE_TTL_MS = 2 * 60 * 1000;
@@ -221,6 +263,8 @@ export default function CustomerPaymentHistoryReportPage() {
   const [historyProgress, setHistoryProgress] = useState(0);
   const [issuedLoans, setIssuedLoans] = useState<IssuedLoanRow[]>([]);
   const [paymentHistory, setPaymentHistory] = useState<HistoryRow[]>([]);
+  // Arrears timeline of the open loan. null = loading; error set when it did not load.
+  const [timeline, setTimeline] = useState<{ loanId: number; data: LoanTimeline | null; error: string } | null>(null);
   const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [loanSearch, setLoanSearch] = useState('');
@@ -361,6 +405,8 @@ export default function CustomerPaymentHistoryReportPage() {
                       0
                     )
                   : 0,
+              arrearsAmount:
+                String(loan.status || '').toLowerCase() === 'approved' ? Number(loan.arrears_balance || 0) || 0 : 0,
               lastPayDate: String(loan.last_pay_date || ''),
               issueDate: String(loan.loan_request_date || loan.created_at || ''),
             };
@@ -421,6 +467,18 @@ export default function CustomerPaymentHistoryReportPage() {
       setHistorySearch('');
       setFromDate('');
       setToDate('');
+
+      // Arrears timeline loads on its own: a failure here must not hide the payments.
+      setTimeline(null);
+      axios
+        .get(`${API_BASE}/microfinance/loan-requests/${loan.id}/payment-timeline`, { headers })
+        .then((response) => {
+          setTimeline({ loanId: loan.id, data: (response.data?.data ?? null) as LoanTimeline | null, error: '' });
+        })
+        .catch(() => {
+          setTimeline({ loanId: loan.id, data: null, error: 'Could not load the arrears timeline. Please try again.' });
+        });
+
       const cachedRows = loadHistoryFromCache(loan.id);
       if (cachedRows && cachedRows.length > 0) {
         setPaymentHistory(cachedRows);
@@ -903,6 +961,7 @@ export default function CustomerPaymentHistoryReportPage() {
                       <th className="px-3 py-2 font-semibold">Refundable</th>
                       <th className="px-3 py-2 font-semibold">Total Paid</th>
                       <th className="px-3 py-2 font-semibold">Outstanding</th>
+                      <th className="px-3 py-2 font-semibold">Arrears</th>
                       <th className="px-3 py-2 font-semibold">Last Payment</th>
                       <th className="px-3 py-2 font-semibold">Action</th>
                     </tr>
@@ -932,6 +991,18 @@ export default function CustomerPaymentHistoryReportPage() {
                           <td className="px-3 py-2 font-semibold text-indigo-700">{formatMoney(loan.refundableAmount)}</td>
                           <td className="px-3 py-2 font-semibold text-emerald-700">{formatMoney(loan.totalPaidAmount)}</td>
                           <td className="px-3 py-2 font-semibold text-rose-700">{formatMoney(loan.outstandingAmount)}</td>
+                          <td className="px-3 py-2 font-semibold">
+                            {loan.arrearsAmount > 0.009 ? (
+                              <span className="text-orange-700">{formatMoney(loan.arrearsAmount)}</span>
+                            ) : loan.arrearsAmount < -0.009 ? (
+                              <span className="text-emerald-700" title="Customer has paid ahead of the schedule">
+                                {formatMoney(Math.abs(loan.arrearsAmount))}
+                                <span className="block text-[11px] font-medium">paid ahead</span>
+                              </span>
+                            ) : (
+                              <span className="text-slate-500">{formatMoney(0)}</span>
+                            )}
+                          </td>
                           <td className="px-3 py-2">{formatDisplayDate(loan.lastPayDate)}</td>
                           <td className="px-3 py-2">
                             <button
@@ -1107,6 +1178,149 @@ export default function CustomerPaymentHistoryReportPage() {
                   <p className="mt-1 text-xl font-extrabold text-violet-700">{formatMoney(historySummary.extraCharges)}</p>
                 </div>
               </div>
+
+              {(() => {
+                const current = timeline && timeline.loanId === selectedLoan.id ? timeline : null;
+                const data = current?.data ?? null;
+                if (!current) {
+                  return <p className="mt-4 text-sm text-slate-500">Loading arrears timeline...</p>;
+                }
+                if (!data) {
+                  return (
+                    <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                      {current.error || 'Could not load the arrears timeline.'}
+                    </div>
+                  );
+                }
+                const storedDiffers = Math.abs(data.stored_arrears - data.arrears_now) > 0.009;
+                return (
+                  <div className="mt-4 rounded-lg border border-cyan-100 bg-white">
+                    <div className="border-b border-cyan-100 bg-cyan-50/60 px-4 py-3">
+                      <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">Arrears &amp; Loan Balance</h3>
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        Installments falling due and payments, in date order. {data.installments_due} of {data.installments_total} installments due
+                        {data.grace_days > 0 ? ` (after ${data.grace_days} grace day${data.grace_days === 1 ? '' : 's'})` : ''}. The date filters above do not apply here.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-4">
+                      <div className="rounded-lg border border-cyan-100 bg-white p-3">
+                        <p className="text-xs text-slate-500">Refundable</p>
+                        <p className="mt-0.5 font-bold text-slate-900">{formatMoney(data.refundable)}</p>
+                      </div>
+                      <div className="rounded-lg border border-emerald-100 bg-white p-3">
+                        <p className="text-xs text-slate-500">Total paid</p>
+                        <p className="mt-0.5 font-bold text-emerald-700">{formatMoney(data.total_paid)}</p>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                        <p className="text-xs text-slate-500">Loan balance now</p>
+                        <p className="mt-0.5 font-bold text-slate-900">{formatMoney(data.balance_now)}</p>
+                      </div>
+                      <div className={`rounded-lg border p-3 ${data.arrears_now < -0.009 ? 'border-emerald-100 bg-emerald-50/50' : 'border-rose-100 bg-rose-50/50'}`}>
+                        <p className="text-xs text-slate-500">{data.arrears_now < -0.009 ? 'Paid ahead now' : 'Arrears now'}</p>
+                        <p className={`mt-0.5 font-bold ${data.arrears_now < -0.009 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          {formatMoney(Math.abs(data.arrears_now))}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-1 px-4 pb-3 text-xs text-slate-600">
+                      {data.next_due ? (
+                        <p>
+                          Next installment: <strong>#{data.next_due.installment_no}</strong> on <strong>{formatDisplayDate(data.next_due.date)}</strong> – {formatMoney(data.next_due.amount)}
+                          {data.schedule_end_date ? ` · Last installment ${formatDisplayDate(data.schedule_end_date)}` : ''}
+                        </p>
+                      ) : null}
+                      {!data.schedule_found ? (
+                        <p className="text-amber-700">This loan has no end date, so its installment dates cannot be shown.</p>
+                      ) : null}
+                      {storedDiffers ? (
+                        <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-amber-800">
+                          Arrears here follow the loan schedule. The arrears saved on this loan is <strong>{formatMoney(data.stored_arrears)}</strong> (staff may have adjusted it, or it needs a check in the Arrears checker). Nothing was changed.
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="max-h-[28rem] overflow-auto border-t border-cyan-100">
+                      <table className="min-w-full text-sm text-slate-700">
+                        <thead className="sticky top-0 bg-cyan-50 text-slate-700">
+                          <tr>
+                            <th className="px-3 py-2 text-left font-semibold">#</th>
+                            <th className="px-3 py-2 text-left font-semibold">Date</th>
+                            <th className="px-3 py-2 text-left font-semibold">Details</th>
+                            <th className="px-3 py-2 text-right font-semibold">Paid Amount</th>
+                            <th className="px-3 py-2 text-right font-semibold">Arrears Amount</th>
+                            <th className="px-3 py-2 text-right font-semibold">Arrears Balance</th>
+                            <th className="px-3 py-2 text-right font-semibold">Loan Balance</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.lines.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="px-3 py-6 text-center text-slate-500">No installment is due yet and no payment was made.</td>
+                            </tr>
+                          ) : (
+                            data.lines.map((line, index) => {
+                              const isDue = line.kind === 'due';
+                              const dueLabel =
+                                line.status === 'not_paid'
+                                  ? 'not paid'
+                                  : line.status === 'paid_later'
+                                    ? 'paid later'
+                                    : 'covered';
+                              return (
+                                <tr key={line.key} className={`border-b border-cyan-50 last:border-b-0 ${isDue ? 'bg-rose-50/40' : ''}`}>
+                                  <td className="px-3 py-2 text-slate-500">{index + 1}</td>
+                                  <td className="px-3 py-2 whitespace-nowrap">{formatDisplayDate(line.date)}</td>
+                                  <td className="px-3 py-2">
+                                    {isDue ? (
+                                      <>
+                                        <span className={`font-semibold ${line.status === 'covered' ? 'text-slate-600' : 'text-rose-700'}`}>
+                                          Installment {line.installment_no} due – {dueLabel}
+                                        </span>
+                                        {line.status === 'not_paid' && line.late_days !== null && line.late_days > 0 ? (
+                                          <span className="block text-[11px] text-slate-500">{line.late_days} days late</span>
+                                        ) : null}
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span className="font-semibold text-emerald-700">
+                                          Payment received{line.payment_type ? ` · ${String(line.payment_type).replace('_', ' ')}` : ''}
+                                        </span>
+                                        <span className="block text-[11px] text-slate-500">
+                                          Capital {formatMoney(line.capital ?? 0)} · Interest {formatMoney(line.interest ?? 0)}
+                                          {(line.penalty ?? 0) > 0 ? ` · Penalty ${formatMoney(line.penalty ?? 0)}` : ''}
+                                          {(line.discount ?? 0) > 0 ? ` · Settlement discount ${formatMoney(line.discount ?? 0)}` : ''}
+                                        </span>
+                                      </>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 text-right font-semibold text-emerald-700">{isDue ? '—' : formatMoney(line.paid ?? 0)}</td>
+                                  <td className="px-3 py-2 text-right font-semibold text-rose-700">
+                                    {isDue && (line.arrears_added ?? 0) > 0.009 ? `+${formatMoney(line.arrears_added ?? 0)}` : '—'}
+                                  </td>
+                                  <td
+                                    className={`px-3 py-2 text-right font-semibold ${
+                                      line.arrears_balance > 0.009 ? 'text-rose-700' : line.arrears_balance < -0.009 ? 'text-emerald-700' : 'text-slate-500'
+                                    }`}
+                                  >
+                                    {line.arrears_balance < -0.009 ? (
+                                      <>
+                                        {formatMoney(Math.abs(line.arrears_balance))}
+                                        <span className="block text-[10px] font-medium">paid ahead</span>
+                                      </>
+                                    ) : (
+                                      formatMoney(Math.max(line.arrears_balance, 0))
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 text-right font-bold text-slate-900">{formatMoney(line.balance)}</td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {filteredHistory.length > 0 && (
                 <div className="mt-4 rounded-lg border border-fuchsia-100 bg-white">

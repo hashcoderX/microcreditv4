@@ -1,7 +1,7 @@
 'use client';
 
 import PageSkeleton, { InlineSkeleton } from '@/app/components/PageSkeleton';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import {
@@ -32,15 +32,17 @@ import {
   Wallet,
   X,
   Scale,
+  Printer,
 } from 'lucide-react';
 import CompanyAccountingPanel from '@/app/components/accounting/CompanyAccountingPanel';
 import { refreshCompanyLogo } from '@/app/components/CompanyLogo';
 import { resolveStorageAssetUrl } from '@/lib/api';
-import { useWidgetsFixed } from '@/lib/useWidgetsFixed';
+import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import ArrearsCheckerPanel from '@/app/components/settings/ArrearsCheckerPanel';
+import DeviceConnectPanel from '@/app/components/settings/DeviceConnectPanel';
 import { isSuperAdminUser, readStoredAuthUser } from '@/lib/superAdmin';
 
-type SettingsSection = 'profile' | 'accounting' | 'templates' | 'holidays' | 'penalty' | 'transfer_loans' | 'system' | 'sms' | 'whatsapp' | 'arrears_checker';
+type SettingsSection = 'profile' | 'accounting' | 'templates' | 'holidays' | 'penalty' | 'transfer_loans' | 'system' | 'sms' | 'whatsapp' | 'arrears_checker' | 'connect_device';
 
 const inputClass =
   'w-full rounded-xl border border-cyan-200/80 bg-white px-3.5 py-2.5 text-sm text-black shadow-sm transition focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/80 placeholder:text-slate-400 [color-scheme:light]';
@@ -421,6 +423,7 @@ const SECTION_TABS: { key: SettingsSection; label: string; icon: typeof Building
   { key: 'sms', label: 'SMS gateway', icon: MessageSquare },
   { key: 'whatsapp', label: 'WhatsApp gateway', icon: MessageCircle },
   { key: 'arrears_checker', label: 'Arrears checker', icon: Scale },
+  { key: 'connect_device', label: 'Connect device', icon: Printer },
 ];
 
 type PenaltyApplicableFor = 'microfinance' | 'finance' | 'mortgage';
@@ -556,6 +559,42 @@ type OptimizeCommandResult = {
   exit_code: number;
   output: string;
 };
+
+/**
+ * A card that the user can close with an X (saved as a hidden widget for that user).
+ * The X sits on the outside corner so it never covers the card's own buttons.
+ */
+function HideableCard({
+  visible,
+  onHide,
+  label,
+  className = '',
+  children,
+}: {
+  visible: boolean;
+  onHide: () => void;
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  if (!visible) return null;
+  return (
+    <div className={`relative [&>*:first-child]:h-full ${className}`}>
+      {children}
+      <WidgetCloseGate>
+        <button
+          type="button"
+          onClick={onHide}
+          className="absolute -right-2 -top-2 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
+          aria-label={`Hide ${label} card`}
+          title={`Hide ${label} card`}
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </WidgetCloseGate>
+    </div>
+  );
+}
 
 export default function CompanySettingsPage() {
   const router = useRouter();
@@ -716,37 +755,89 @@ export default function CompanySettingsPage() {
   const [loanTransferProgressVisible, setLoanTransferProgressVisible] = useState(false);
   const [loanTransferProgress, setLoanTransferProgress] = useState(0);
   const [loanTransferProgressState, setLoanTransferProgressState] = useState<'idle' | 'running' | 'success' | 'error'>('idle');
-  const [activeSection, setActiveSection] = useState<SettingsSection>('profile');
-  const [restoreWidgetsModal, setRestoreWidgetsModal] = useState<{
-    open: boolean;
-    adminEmail: string;
-    adminPassword: string;
-    verifying: boolean;
-  }>({
-    open: false,
-    adminEmail: '',
-    adminPassword: '',
-    verifying: false,
-  });
-  const [fixWidgetsModal, setFixWidgetsModal] = useState<{
-    open: boolean;
-    action: 'fix' | 'unfix';
-    adminEmail: string;
-    adminPassword: string;
-    verifying: boolean;
-  }>({
-    open: false,
-    action: 'fix',
-    adminEmail: '',
-    adminPassword: '',
-    verifying: false,
-  });
-  const { widgetsFixed, toggleWidgetsFixed } = useWidgetsFixed();
+  const [selectedSection, setActiveSection] = useState<SettingsSection>('profile');
   // Arrears checker tab: Super Admin only (the server checks every request too).
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   useEffect(() => {
     setIsSuperAdmin(isSuperAdminUser(readStoredAuthUser()));
   }, []);
+
+  // Page widgets (hero, KPI cards and every tab) can be hidden, same as the other dashboard pages.
+  // "Restore hidden widgets" lives on its own page (/dashboard/widget-controls), so it is always reachable.
+  const widgetPrefix = 'company_settings_widget_';
+  const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<string[]>([]);
+  const [widgetNotice, setWidgetNotice] = useState('');
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    axios
+      .get('/api/dashboard/widgets', {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      })
+      .then((response) => {
+        if (!active) return;
+        const widgets = Array.isArray(response.data?.data)
+          ? response.data.data
+          : Array.isArray(response.data?.widgets)
+            ? response.data.widgets
+            : [];
+        const hidden = widgets
+          .filter(
+            (item: { widget_key?: unknown; is_visible?: unknown }) =>
+              typeof item.widget_key === 'string' &&
+              item.widget_key.startsWith(widgetPrefix) &&
+              (item.is_visible === false || Number(item.is_visible) === 0)
+          )
+          .map((item: { widget_key: string }) => item.widget_key);
+        setHiddenWidgetKeys(hidden);
+      })
+      .catch(() => {
+        if (active) setWidgetNotice('Failed to load widget preferences.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const hideWidget = useCallback(
+    async (widgetKey: string) => {
+      if (!token) return;
+      setHiddenWidgetKeys((prev) => (prev.includes(widgetKey) ? prev : [...prev, widgetKey]));
+      try {
+        await axios.patch(
+          '/api/dashboard/widgets',
+          { widget_key: widgetKey, is_visible: false },
+          { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } }
+        );
+        setWidgetNotice('');
+      } catch {
+        setWidgetNotice('Failed to save widget preference.');
+      }
+    },
+    [token]
+  );
+
+  const isWidgetVisible = (key: string) => !hiddenWidgetKeys.includes(`${widgetPrefix}${key}`);
+  // Props for a closable card inside a settings tab: key "company_settings_widget_card_<name>".
+  const hideableCard = (name: string, label: string) => ({
+    visible: isWidgetVisible(`card_${name}`),
+    onHide: () => void hideWidget(`${widgetPrefix}card_${name}`),
+    label,
+  });
+
+  // Tabs can be hidden too (restore them on the Widget Controls page).
+  const visibleSectionTabs = SECTION_TABS.filter(
+    (tab) =>
+      (tab.key !== 'arrears_checker' || isSuperAdmin) &&
+      !hiddenWidgetKeys.includes(`${widgetPrefix}tab_${tab.key}`)
+  );
+  const allTabsHidden = visibleSectionTabs.length === 0;
+  // If the chosen tab is hidden, open the first tab that is still shown.
+  // With every tab hidden nothing is shown (see allTabsHidden in the page body).
+  const activeSection: SettingsSection | null = visibleSectionTabs.some((tab) => tab.key === selectedSection)
+    ? selectedSection
+    : visibleSectionTabs[0]?.key ?? null;
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
     if (!storedToken) {
@@ -1925,133 +2016,6 @@ export default function CompanySettingsPage() {
     }
   };
 
-  const openWidgetsRestoreModal = () => {
-    setRestoreWidgetsModal({
-      open: true,
-      adminEmail: '',
-      adminPassword: '',
-      verifying: false,
-    });
-  };
-
-  const resetHiddenWidgets = async () => {
-    if (!token) {
-      setNotice({ type: 'error', text: 'Session is missing. Please login again.' });
-      return;
-    }
-
-    const adminEmail = restoreWidgetsModal.adminEmail.trim();
-    const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail);
-    if (!adminEmail || !emailLooksValid || !restoreWidgetsModal.adminPassword) {
-      setNotice({ type: 'error', text: 'Valid admin email and password are required.' });
-      return;
-    }
-
-    try {
-      setRestoreWidgetsModal((prev) => ({ ...prev, verifying: true }));
-      await axios.delete('/api/dashboard/widgets', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/json',
-        },
-        data: {
-          admin_email: adminEmail,
-          admin_password: restoreWidgetsModal.adminPassword,
-        },
-      });
-
-      setRestoreWidgetsModal({
-        open: false,
-        adminEmail: '',
-        adminPassword: '',
-        verifying: false,
-      });
-      setNotice({ type: 'success', text: 'Hidden dashboard widgets restored successfully.' });
-    } catch (error: any) {
-      setNotice({
-        type: 'error',
-        text: error?.response?.data?.message || 'Failed to restore hidden widgets. Please verify credentials and try again.',
-      });
-    } finally {
-      setRestoreWidgetsModal((prev) => ({ ...prev, verifying: false }));
-    }
-  };
-
-  const openFixWidgetsApprovalModal = () => {
-    setFixWidgetsModal({
-      open: true,
-      action: widgetsFixed ? 'unfix' : 'fix',
-      adminEmail: '',
-      adminPassword: '',
-      verifying: false,
-    });
-  };
-
-  const approveAndToggleWidgetsFixed = async () => {
-    if (!token) {
-      setNotice({ type: 'error', text: 'Session is missing. Please login again.' });
-      return;
-    }
-
-    const adminEmail = fixWidgetsModal.adminEmail.trim();
-    const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail);
-    if (!adminEmail || !emailLooksValid || !fixWidgetsModal.adminPassword) {
-      setNotice({ type: 'error', text: 'Valid admin email and password are required.' });
-      return;
-    }
-
-    try {
-      setFixWidgetsModal((prev) => ({ ...prev, verifying: true }));
-
-      const approvalResponse = await axios.post(
-        '/api/dashboard/widgets/authorize-admin',
-        {
-          admin_email: adminEmail,
-          admin_password: fixWidgetsModal.adminPassword,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-          },
-        }
-      );
-
-      if (approvalResponse?.data?.approved !== true) {
-        setNotice({
-          type: 'error',
-          text:
-            typeof approvalResponse?.data?.message === 'string'
-              ? approvalResponse.data.message
-              : 'Admin approval failed. Please verify credentials and try again.',
-        });
-        return;
-      }
-
-      const isFixing = fixWidgetsModal.action === 'fix';
-      toggleWidgetsFixed();
-      setFixWidgetsModal({
-        open: false,
-        action: isFixing ? 'fix' : 'unfix',
-        adminEmail: '',
-        adminPassword: '',
-        verifying: false,
-      });
-
-      setNotice({
-        type: 'success',
-        text: isFixing ? 'Widgets fixed mode enabled.' : 'Widgets fixed mode disabled.',
-      });
-    } catch (error: any) {
-      setNotice({
-        type: 'error',
-        text: error?.response?.data?.message || 'Admin approval failed. Please verify credentials and try again.',
-      });
-    } finally {
-      setFixWidgetsModal((prev) => ({ ...prev, verifying: false }));
-    }
-  };
-
   const handleResetSystem = async () => {
     if (!token) {
       setNotice({ type: 'error', text: 'Session is missing. Please login again.' });
@@ -2691,8 +2655,25 @@ export default function CompanySettingsPage() {
       
 
       <div className="relative z-10 max-w-none mx-auto space-y-6">
+        {widgetNotice ? (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+            {widgetNotice}
+          </div>
+        ) : null}
+
         {/* Hero */}
-        <div className="overflow-hidden rounded-xl border border-white/70 bg-white shadow-md">
+        {isWidgetVisible('hero') ? (
+        <div className="relative overflow-hidden rounded-xl border border-white/70 bg-white shadow-md">
+          <WidgetCloseGate>
+            <button
+              type="button"
+              onClick={() => void hideWidget(`${widgetPrefix}hero`)}
+              className="absolute right-3 top-3 z-20 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/40 bg-white/20 text-white hover:bg-white/30"
+              aria-label="Hide company settings hero widget"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </WidgetCloseGate>
           <div className="bg-slate-700 px-6 py-6 sm:px-8">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-4">
@@ -2738,8 +2719,21 @@ export default function CompanySettingsPage() {
             </div>
           </div>
         </div>
+        ) : null}
 
         {/* KPI row */}
+        {isWidgetVisible('stats') ? (
+        <div className="relative">
+          <WidgetCloseGate>
+            <button
+              type="button"
+              onClick={() => void hideWidget(`${widgetPrefix}stats`)}
+              className="absolute right-2 -top-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              aria-label="Hide company settings stats widget"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </WidgetCloseGate>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[
             { label: 'Companies', value: companies.length, sub: selectedCompany?.name || 'No company', icon: Building2, accent: 'bg-cyan-500' },
@@ -2752,11 +2746,21 @@ export default function CompanySettingsPage() {
               icon: Power,
               accent: systemOnline ? 'bg-emerald-500' : 'bg-rose-500',
             },
-          ].map((item) => {
+          ].filter((item) => isWidgetVisible(`stat_${item.label.toLowerCase()}`)).map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.label} className="rounded-2xl border border-white/80 bg-white p-4 shadow-sm">
-                <div className="flex items-start justify-between gap-2">
+              <div key={item.label} className="relative rounded-2xl border border-white/80 bg-white p-4 shadow-sm">
+                <WidgetCloseGate>
+                  <button
+                    type="button"
+                    onClick={() => void hideWidget(`${widgetPrefix}stat_${item.label.toLowerCase()}`)}
+                    className="absolute right-1.5 top-1.5 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    aria-label={`Hide ${item.label} stat widget`}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </WidgetCloseGate>
+                <div className="flex items-start justify-between gap-2 pr-6">
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{item.label}</p>
                     <p className="mt-1 text-xl font-extrabold text-slate-900 truncate">{item.value}</p>
@@ -2770,35 +2774,62 @@ export default function CompanySettingsPage() {
             );
           })}
         </div>
+        </div>
+        ) : null}
 
         {/* Section tabs */}
         <div className="rounded-xl border border-white/80 bg-white shadow-lg overflow-hidden">
           <div className="border-b border-slate-100 px-4 sm:px-6 py-4">
             <div className="flex flex-wrap gap-2">
-              {SECTION_TABS.filter((tab) => tab.key !== 'arrears_checker' || isSuperAdmin).map((tab) => {
+              {visibleSectionTabs.map((tab) => {
                 const active = activeSection === tab.key;
                 const Icon = tab.icon;
                 return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setActiveSection(tab.key)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                      active
-                        ? 'bg-slate-700 text-white shadow-md'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {tab.label}
-                  </button>
+                  <div key={tab.key} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection(tab.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                        active
+                          ? 'bg-slate-700 text-white shadow-md'
+                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {tab.label}
+                    </button>
+                    <WidgetCloseGate>
+                      <button
+                        type="button"
+                        onClick={() => void hideWidget(`${widgetPrefix}tab_${tab.key}`)}
+                        className="absolute -right-1.5 -top-1.5 z-10 inline-flex h-4 w-4 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 shadow-sm hover:bg-rose-50 hover:text-rose-600"
+                        aria-label={`Hide ${tab.label} tab`}
+                        title={`Hide ${tab.label} tab`}
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </WidgetCloseGate>
+                  </div>
                 );
               })}
             </div>
           </div>
 
           <div className="p-4 sm:p-6">
-            {loading ? (
+            {allTabsHidden ? (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-8 text-center">
+                <p className="text-sm font-bold text-slate-900">All settings tabs are hidden.</p>
+                <p className="mt-1 text-xs text-slate-600">An admin can show them again on the Widget Controls page.</p>
+                <button
+                  type="button"
+                  onClick={() => router.push('/dashboard/widget-controls')}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  <Settings className="h-4 w-4" />
+                  Open Widget Controls
+                </button>
+              </div>
+            ) : loading ? (
               <div className="py-16 flex flex-col items-center justify-center gap-3">
                 <InlineSkeleton />
                 <p className="text-sm font-medium text-slate-600">Loading settings…</p>
@@ -2807,12 +2838,14 @@ export default function CompanySettingsPage() {
               <>
                 {activeSection === 'profile' && (
                   <form onSubmit={handleSave} className="space-y-5">
+                    <HideableCard {...hideableCard('profile_intro', 'Company profile info')}>
                     <div className="rounded-2xl border border-cyan-100 bg-cyan-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Company profile</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Details shown on receipts, agreements, and reports across all modules.
                       </p>
                     </div>
+                    </HideableCard>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="md:col-span-2">
@@ -2835,6 +2868,7 @@ export default function CompanySettingsPage() {
                         </select>
                       </div>
 
+                      <HideableCard {...hideableCard('profile_logo', 'Company logo')} className="md:col-span-2">
                       <div className="md:col-span-2 rounded-2xl border border-cyan-100 bg-cyan-50/40 p-4">
                         <p className="text-xs font-bold text-slate-700 mb-2">Company logo</p>
                         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -2882,6 +2916,7 @@ export default function CompanySettingsPage() {
                           </div>
                         </div>
                       </div>
+                      </HideableCard>
 
                       <div>
                         <label className={labelClass}>Company name *</label>
@@ -2993,6 +3028,7 @@ export default function CompanySettingsPage() {
 
                 {activeSection === 'accounting' && (
                   <>
+                    <HideableCard {...hideableCard('accounting_intro', 'Accounting info')}>
                     <div className="rounded-2xl border border-violet-100 bg-violet-50/50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <p className="text-xs text-slate-600">Accounting is also available as a standalone module from the main dashboard.</p>
                       <button
@@ -3003,6 +3039,7 @@ export default function CompanySettingsPage() {
                         Open Accounting module →
                       </button>
                     </div>
+                    </HideableCard>
                     <CompanyAccountingPanel
                       token={token}
                       companyId={selectedCompanyId}
@@ -3015,6 +3052,7 @@ export default function CompanySettingsPage() {
 
                 {activeSection === 'templates' && (
                   <div className="space-y-5">
+                    <HideableCard {...hideableCard('templates_intro', 'Templates info')}>
                     <div className="rounded-2xl border border-indigo-100 bg-indigo-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Documentation templates</p>
                       <p className="text-xs text-slate-600 mt-0.5">
@@ -3026,7 +3064,9 @@ export default function CompanySettingsPage() {
                         Click <span className="font-bold">Fields</span> on a template to check each spot or change its field.
                       </p>
                     </div>
+                    </HideableCard>
 
+                    <HideableCard {...hideableCard('templates_upload', 'Upload template')}>
                     <form onSubmit={handleTemplateUpload} className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-end rounded-2xl border border-cyan-100 bg-slate-50/50 p-4">
                       <div>
                         <label className={labelClass}>Template type</label>
@@ -3076,7 +3116,9 @@ export default function CompanySettingsPage() {
                         </button>
                       </div>
                     </form>
+                    </HideableCard>
 
+                    <HideableCard {...hideableCard('templates_list', 'Template list')}>
                     <div className="overflow-x-auto rounded-2xl border border-cyan-100">
                       <table className="min-w-full text-sm text-left text-slate-700 bg-white">
                         <thead className="bg-cyan-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-600">
@@ -3174,20 +3216,24 @@ export default function CompanySettingsPage() {
                         </tbody>
                       </table>
                     </div>
+                    </HideableCard>
 
                   </div>
                 )}
 
                 {activeSection === 'holidays' && (
                   <div className="space-y-5">
+                    <HideableCard {...hideableCard('holidays_intro', 'Holidays info')}>
                     <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Global holiday management</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Holidays apply across Microfinance, Finance, and Mortgage loan scheduling.
                       </p>
                     </div>
+                    </HideableCard>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                      <HideableCard {...hideableCard('holidays_form', 'Holiday form')}>
                       <form onSubmit={handleHolidaySubmit} className="rounded-2xl border border-cyan-100 bg-white p-5 space-y-4 shadow-sm">
                         <div className="flex items-center gap-2">
                           <CalendarDays className="h-5 w-5 text-cyan-700" />
@@ -3249,7 +3295,9 @@ export default function CompanySettingsPage() {
                           </button>
                         </div>
                       </form>
+                      </HideableCard>
 
+                      <HideableCard {...hideableCard('holidays_list', 'Holiday list')}>
                       <div className="rounded-2xl border border-cyan-100 bg-white p-5 shadow-sm">
                         <h3 className="text-base font-bold text-slate-900 mb-3">Holiday list</h3>
                         <div className="space-y-2 max-h-[420px] overflow-auto pr-1">
@@ -3294,20 +3342,24 @@ export default function CompanySettingsPage() {
                           )}
                         </div>
                       </div>
+                      </HideableCard>
                     </div>
                   </div>
                 )}
 
                 {activeSection === 'penalty' && (
                   <div className="space-y-5">
+                    <HideableCard {...hideableCard('penalty_intro', 'Penalty info')}>
                     <div className="rounded-2xl border border-amber-100 bg-amber-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Panelty settings</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Configure penalty rules by product type. Values are stored in the database and used by system calculations.
                       </p>
                     </div>
+                    </HideableCard>
 
                     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                      <HideableCard {...hideableCard('penalty_form', 'Penalty rule form')}>
                       <form onSubmit={handlePenaltyRuleSubmit} className="rounded-2xl border border-amber-100 bg-white p-5 space-y-4 shadow-sm">
                         <div className="flex items-center gap-2">
                           <AlertTriangle className="h-5 w-5 text-amber-700" />
@@ -3434,7 +3486,9 @@ export default function CompanySettingsPage() {
                           </button>
                         </div>
                       </form>
+                      </HideableCard>
 
+                      <HideableCard {...hideableCard('penalty_saved_rules', 'Saved penalty rules')}>
                       <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
                         <div className="flex items-center justify-between gap-3">
                           <h3 className="text-base font-bold text-slate-900">Saved panelty rules (draft)</h3>
@@ -3527,8 +3581,10 @@ export default function CompanySettingsPage() {
                           </div>
                         )}
                       </div>
+                      </HideableCard>
                     </div>
 
+                    <HideableCard {...hideableCard('penalty_update_loans', 'Update existing loans penalty scheme')}>
                     <div className="rounded-2xl border border-cyan-100 bg-white p-5 shadow-sm">
                       <div className="flex items-center gap-2">
                         <RefreshCw className="h-5 w-5 text-cyan-700" />
@@ -3614,18 +3670,22 @@ export default function CompanySettingsPage() {
                         </div>
                       )}
                     </div>
+                    </HideableCard>
                   </div>
                 )}
 
                 {activeSection === 'transfer_loans' && (
                   <div className="space-y-5">
+                    <HideableCard {...hideableCard('transfer_intro', 'Transfer loans info')}>
                     <div className="rounded-2xl border border-indigo-100 bg-indigo-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">Transfer loans</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Re-assign loans from a resigning credit officer to a new officer in one operation.
                       </p>
                     </div>
+                    </HideableCard>
 
+                    <HideableCard {...hideableCard('transfer_form', 'Transfer loans form')}>
                     <div className="rounded-2xl border border-cyan-100 bg-white p-5 shadow-sm space-y-4">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
@@ -3754,53 +3814,39 @@ export default function CompanySettingsPage() {
                         </div>
                       )}
                     </div>
+                    </HideableCard>
                   </div>
                 )}
 
                 {activeSection === 'system' && (
                   <div className="space-y-5">
+                    <HideableCard {...hideableCard('system_intro', 'System administration info')}>
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">System administration</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Control online access, download backups, or reset the entire system. Use with caution.
                       </p>
                     </div>
+                    </HideableCard>
 
-                    <div className="rounded-2xl border border-cyan-100 bg-white p-5 shadow-sm">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">Dashboard widget controls</p>
-                          <p className="text-xs text-slate-600 mt-0.5">Restore hidden widgets for users and manage fixed widget mode.</p>
-                        </div>
-                        <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${widgetsFixed ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
-                          {widgetsFixed ? 'Fixed mode ON' : 'Fixed mode OFF'}
-                        </span>
+                    <HideableCard {...hideableCard('system_widget_controls', 'Dashboard widget controls')}>
+                    <div className="flex flex-col gap-3 rounded-2xl border border-cyan-100 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="text-sm font-bold text-slate-900">Dashboard widget controls</p>
+                        <p className="text-xs text-slate-600 mt-0.5">Restore hidden widgets and Fix widgets mode are now on their own page.</p>
                       </div>
-
-                      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <button
-                          type="button"
-                          onClick={openWidgetsRestoreModal}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-800 hover:bg-rose-100"
-                        >
-                          <RefreshCw className="h-4 w-4" />
-                          Restore hidden widgets
-                        </button>
-                        <button
-                          type="button"
-                          onClick={openFixWidgetsApprovalModal}
-                          className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold ${
-                            widgetsFixed
-                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                          }`}
-                        >
-                          <Settings className="h-4 w-4" />
-                          {widgetsFixed ? 'Unfix widgets' : 'Fix widgets'}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => router.push('/dashboard/widget-controls')}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        <Settings className="h-4 w-4" />
+                        Open Widget Controls
+                      </button>
                     </div>
+                    </HideableCard>
 
+                    <HideableCard {...hideableCard('system_night_jobs', 'Night arrears jobs')}>
                     <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
                       <div className="flex items-center gap-2">
                         <CalendarDays className="h-5 w-5 text-amber-600" />
@@ -3859,8 +3905,10 @@ export default function CompanySettingsPage() {
                         )}
                       </div>
                     </div>
+                    </HideableCard>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <HideableCard {...hideableCard('system_access', 'System access')}>
                       <div className="rounded-2xl border border-cyan-100 bg-white p-5 shadow-sm">
                         <div className="flex items-center gap-2 mb-3">
                           <Power className="h-5 w-5 text-cyan-700" />
@@ -3890,7 +3938,9 @@ export default function CompanySettingsPage() {
                               : 'Set system online'}
                         </button>
                       </div>
+                      </HideableCard>
 
+                      <HideableCard {...hideableCard('system_loan_profile', 'Loan profile completion control')}>
                       <div className="rounded-2xl border border-violet-100 bg-white p-5 shadow-sm">
                         <div className="flex items-center gap-2 mb-3">
                           <Settings className="h-5 w-5 text-violet-700" />
@@ -3931,7 +3981,9 @@ export default function CompanySettingsPage() {
                           </button>
                         </div>
                       </div>
+                      </HideableCard>
 
+                      <HideableCard {...hideableCard('system_storage_link', 'Public storage link')}>
                       <div className="rounded-2xl border border-sky-100 bg-white p-5 shadow-sm">
                         <div className="flex items-center justify-between gap-2 mb-3">
                           <div className="flex items-center gap-2">
@@ -3979,7 +4031,9 @@ export default function CompanySettingsPage() {
                           </button>
                         </div>
                       </div>
+                      </HideableCard>
 
+                      <HideableCard {...hideableCard('system_cleanup', 'Project cleanup and optimization')}>
                       <div className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm">
                         <div className="flex items-center gap-2 mb-3">
                           <RefreshCw className="h-5 w-5 text-indigo-700" />
@@ -4026,7 +4080,9 @@ export default function CompanySettingsPage() {
                           </div>
                         )}
                       </div>
+                      </HideableCard>
 
+                      <HideableCard {...hideableCard('system_backups', 'Backups')}>
                       <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
                         <div className="flex items-center gap-2 mb-3">
                           <Download className="h-5 w-5 text-emerald-700" />
@@ -4082,7 +4138,9 @@ export default function CompanySettingsPage() {
                           )}
                         </div>
                       </div>
+                      </HideableCard>
                     </div>
+                    <HideableCard {...hideableCard('system_danger_reset', 'Danger zone reset')}>
                     <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5">
                       <div className="flex items-start gap-3">
                         <AlertTriangle className="h-5 w-5 text-rose-700 shrink-0 mt-0.5" />
@@ -4103,7 +4161,9 @@ export default function CompanySettingsPage() {
                         </div>
                       </div>
                     </div>
+                    </HideableCard>
 
+                    <HideableCard {...hideableCard('system_full_reset', 'Full reset option')}>
                     <div className="rounded-2xl border border-red-300 bg-red-100 p-5">
                       <div className="flex items-start gap-3">
                         <AlertTriangle className="h-5 w-5 text-red-800 shrink-0 mt-0.5" />
@@ -4125,20 +4185,26 @@ export default function CompanySettingsPage() {
                         </div>
                       </div>
                     </div>
+                    </HideableCard>
                   </div>
                 )}
 
                 {activeSection === 'arrears_checker' && isSuperAdmin && <ArrearsCheckerPanel token={token} />}
 
+                {activeSection === 'connect_device' && <DeviceConnectPanel companyName={selectedCompany?.name ?? companies[0]?.name ?? ''} />}
+
                 {activeSection === 'sms' && (
                   <div className="space-y-5">
+                    <HideableCard {...hideableCard('sms_intro', 'SMS gateway info')}>
                     <div className="rounded-2xl border border-indigo-100 bg-indigo-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">SMS gateway integration</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Configure your SMS provider and send automatic SMS for every collection transaction.
                       </p>
                     </div>
+                    </HideableCard>
 
+                    <HideableCard {...hideableCard('sms_gateway', 'SMS gateway settings')}>
                     <div className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm">
                       <div className="flex items-center gap-2 mb-3">
                         <MessageSquare className="h-5 w-5 text-indigo-700" />
@@ -4471,18 +4537,22 @@ export default function CompanySettingsPage() {
                         </div>
                       )}
                     </div>
+                    </HideableCard>
                   </div>
                 )}
 
                 {activeSection === 'whatsapp' && (
                   <div className="space-y-5">
+                    <HideableCard {...hideableCard('whatsapp_intro', 'WhatsApp gateway info')}>
                     <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 px-4 py-3">
                       <p className="text-sm font-bold text-slate-900">WhatsApp gateway integration</p>
                       <p className="text-xs text-slate-600 mt-0.5">
                         Configure your WhatsApp provider and send automatic WhatsApp messages for every collection transaction.
                       </p>
                     </div>
+                    </HideableCard>
 
+                    <HideableCard {...hideableCard('whatsapp_gateway', 'WhatsApp gateway settings')}>
                     <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
                       <div className="flex items-center gap-2 mb-3">
                         <MessageCircle className="h-5 w-5 text-emerald-700" />
@@ -4678,6 +4748,7 @@ export default function CompanySettingsPage() {
                         </div>
                       )}
                     </div>
+                    </HideableCard>
                   </div>
                 )}
               </>
@@ -4685,130 +4756,6 @@ export default function CompanySettingsPage() {
           </div>
         </div>
       </div>
-
-      {restoreWidgetsModal.open && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/35"
-            onClick={() => {
-              if (restoreWidgetsModal.verifying) return;
-              setRestoreWidgetsModal((prev) => ({ ...prev, open: false }));
-            }}
-          />
-          <div className="relative w-full max-w-md rounded-2xl border border-rose-200 bg-white px-6 py-5 shadow-md">
-            <h3 className="text-lg font-bold text-slate-900">Admin approval required</h3>
-            <p className="mt-1 text-sm text-slate-600">
-              Enter admin credentials to restore hidden dashboard widgets.
-            </p>
-
-            <div className="mt-4 space-y-3">
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Admin Email</label>
-                <input
-                  type="email"
-                  value={restoreWidgetsModal.adminEmail}
-                  onChange={(e) => setRestoreWidgetsModal((prev) => ({ ...prev, adminEmail: e.target.value }))}
-                  className={inputClass}
-                  placeholder="admin@example.com"
-                  disabled={restoreWidgetsModal.verifying}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Admin Password</label>
-                <input
-                  type="password"
-                  value={restoreWidgetsModal.adminPassword}
-                  onChange={(e) => setRestoreWidgetsModal((prev) => ({ ...prev, adminPassword: e.target.value }))}
-                  className={inputClass}
-                  placeholder="Enter password"
-                  disabled={restoreWidgetsModal.verifying}
-                />
-              </div>
-            </div>
-
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRestoreWidgetsModal((prev) => ({ ...prev, open: false }))}
-                disabled={restoreWidgetsModal.verifying}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={resetHiddenWidgets}
-                disabled={restoreWidgetsModal.verifying}
-                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-              >
-                {restoreWidgetsModal.verifying ? 'Verifying...' : 'Verify & Restore'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {fixWidgetsModal.open && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/35"
-            onClick={() => {
-              if (fixWidgetsModal.verifying) return;
-              setFixWidgetsModal((prev) => ({ ...prev, open: false }));
-            }}
-          />
-          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">
-            <h3 className="text-lg font-bold text-slate-900">Admin approval required</h3>
-            <p className="mt-1 text-sm text-slate-600">
-              Enter admin credentials to {fixWidgetsModal.action === 'fix' ? 'fix' : 'unfix'} widgets.
-            </p>
-
-            <div className="mt-4 space-y-3">
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Admin Email</label>
-                <input
-                  type="email"
-                  value={fixWidgetsModal.adminEmail}
-                  onChange={(e) => setFixWidgetsModal((prev) => ({ ...prev, adminEmail: e.target.value }))}
-                  className={inputClass}
-                  placeholder="admin@example.com"
-                  disabled={fixWidgetsModal.verifying}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Admin Password</label>
-                <input
-                  type="password"
-                  value={fixWidgetsModal.adminPassword}
-                  onChange={(e) => setFixWidgetsModal((prev) => ({ ...prev, adminPassword: e.target.value }))}
-                  className={inputClass}
-                  placeholder="Enter password"
-                  disabled={fixWidgetsModal.verifying}
-                />
-              </div>
-            </div>
-
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setFixWidgetsModal((prev) => ({ ...prev, open: false }))}
-                disabled={fixWidgetsModal.verifying}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={approveAndToggleWidgetsFixed}
-                disabled={fixWidgetsModal.verifying}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60"
-              >
-                {fixWidgetsModal.verifying ? 'Verifying...' : fixWidgetsModal.action === 'fix' ? 'Verify & Fix' : 'Verify & Unfix'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {showResetConfirmModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">

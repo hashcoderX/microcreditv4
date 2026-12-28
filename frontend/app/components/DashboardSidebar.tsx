@@ -17,6 +17,7 @@ import {
   HandCoins,
   Landmark,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Menu,
   Network,
@@ -187,8 +188,10 @@ const NAV_SECTIONS: NavSection[] = [
     title: 'System',
     groups: [
       { key: 'action_center', label: 'Action Center', icon: Bell, href: '/dashboard/action-center', widgetKeys: ['setting_notifications'] },
-      { key: 'assistant', label: 'AI Assistant', icon: Bot, href: '/dashboard/assistant', widgetKeys: ['setting_ai_assistant'] },
+      { key: 'assistant', label: 'Saara AI', icon: Bot, href: '/dashboard/assistant', widgetKeys: ['setting_ai_assistant'] },
       { key: 'company_settings', label: 'Company Settings', icon: Settings, href: '/dashboard/company-settings', widgetKeys: ['setting_company_settings'] },
+      // No widgetKeys: this link is never hidden, so hidden widgets can always be restored.
+      { key: 'widget_controls', label: 'Widget Controls', icon: LayoutGrid, href: '/dashboard/widget-controls' },
       { key: 'activity_log', label: 'Activity Log', icon: ShieldCheck, href: '/dashboard/activity-log', superAdminOnly: true },
     ],
   },

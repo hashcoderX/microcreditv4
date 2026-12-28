@@ -417,73 +417,35 @@ class MortgageController extends Controller
         return 0;
     }
 
+    /**
+     * Arrears of a mortgage by the contract rule (same as the Payment History pop-up and the Arrears checker):
+     * installments whose due date + grace days has passed (start date + 1 period for each installment)
+     * minus everything paid, kept between 0 and the contract balance.
+     *
+     * The saved mortgage_schedules rows are not used: on mortgages entered after they started, those rows
+     * were dated from the entry day, so they showed nothing late and the whole payoff was booked as arrears.
+     */
     private function computeMortgageArrearsByDate(Mortgage $mortgage, Carbon $asOfDate): float
     {
+        $asOf = $asOfDate->copy()->startOfDay();
         $graceDays = $this->resolveMortgageGraceDays($mortgage);
+        $schedule = $this->mortgageContractSchedule($mortgage);
+        if ($schedule === []) {
+            return 0.0;
+        }
 
-        $scheduleRows = MortgageSchedule::query()
-            ->where('mortgage_id', $mortgage->id)
-            ->get(['due_date', 'total_amount', 'paid_amount']);
+        $contractTotal = round(array_sum(array_column($schedule, 'amount')), 2);
+        $paid = round((float) MortgagePayment::query()->where('mortgage_id', $mortgage->id)->sum('amount'), 2);
 
-        if ($scheduleRows->isNotEmpty()) {
-            $totalArrears = 0.0;
-
-            foreach ($scheduleRows as $schedule) {
-                $dueRaw = trim((string) ($schedule->due_date ?? ''));
-                if ($dueRaw === '') {
-                    continue;
-                }
-
-                try {
-                    $graceEnd = Carbon::parse($dueRaw)->startOfDay()->addDays($graceDays);
-                } catch (\Throwable) {
-                    continue;
-                }
-
-                if (!$asOfDate->gt($graceEnd)) {
-                    continue;
-                }
-
-                $remaining = round(max((float) ($schedule->total_amount ?? 0) - (float) ($schedule->paid_amount ?? 0), 0), 2);
-                $totalArrears += $remaining;
+        $dueTotal = 0.0;
+        foreach ($schedule as $row) {
+            if ($asOf->gt($row['due_date']->copy()->addDays($graceDays))) {
+                $dueTotal = round($dueTotal + $row['amount'], 2);
             }
-
-            if ($totalArrears <= 0.009) {
-                $dueDateRaw = trim((string) ($mortgage->due_date ?? ''));
-                if ($dueDateRaw !== '') {
-                    try {
-                        $graceEnd = Carbon::parse($dueDateRaw)->startOfDay()->addDays($graceDays);
-                        if ($asOfDate->gt($graceEnd)) {
-                            $fallbackArrears = round(max((float) ($mortgage->due_amount ?? 0) + (float) ($mortgage->due_interest_amount ?? 0), 0), 2);
-                            if ($fallbackArrears > 0) {
-                                return $fallbackArrears;
-                            }
-                        }
-                    } catch (\Throwable) {
-                        // keep schedule-derived arrears
-                    }
-                }
-            }
-
-            return round(max($totalArrears, 0), 2);
         }
+        $balance = round(max($contractTotal - $paid, 0), 2);
 
-        $dueDateRaw = trim((string) ($mortgage->due_date ?? ''));
-        if ($dueDateRaw === '') {
-            return 0.0;
-        }
-
-        try {
-            $graceEnd = Carbon::parse($dueDateRaw)->startOfDay()->addDays($graceDays);
-        } catch (\Throwable) {
-            return 0.0;
-        }
-
-        if (!$asOfDate->gt($graceEnd)) {
-            return 0.0;
-        }
-
-        return round(max((float) ($mortgage->due_amount ?? 0) + (float) ($mortgage->due_interest_amount ?? 0), 0), 2);
+        return round(min(max($dueTotal - $paid, 0), $balance), 2);
     }
 
     /**
@@ -535,7 +497,9 @@ class MortgageController extends Controller
             return;
         }
 
-        $asOf = $asOfDate ? $asOfDate->copy()->startOfDay() : Carbon::today();
+        $asOf = $asOfDate
+            ? $asOfDate->copy()->startOfDay()
+            : Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString())->startOfDay();
         $computedArrears = $this->computeMortgageArrearsByDate($mortgage, $asOf);
         $currentArrears = round(max((float) ($mortgage->arrears_amount ?? 0), 0), 2);
 
@@ -545,6 +509,105 @@ class MortgageController extends Controller
 
         $mortgage->setAttribute('arrears_amount', $computedArrears);
         $mortgage->save();
+    }
+
+    /**
+     * Live snapshot for the Mortgages main page (Summary cards).
+     *
+     * - Running mortgages: status approved / released / active / arrears (settled = paid off).
+     * - Outstanding: what the customer pays to settle today = due principal + current interest due
+     *   (the same figures storePayment uses for a full settlement).
+     * - Asset value: due principal (capital still out, unpaid interest added to it is included).
+     * - Imagine profit: interest in the contract schedule of the running mortgages.
+     * - Collection / profit: payments in the date range (profit = interest taken, as in the profit report).
+     */
+    public function summarySnapshot(Request $request): JsonResponse
+    {
+        $today = Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString())->startOfDay();
+        $todayText = $today->toDateString();
+        $monthStart = $today->copy()->startOfMonth()->toDateString();
+
+        $activeQuery = Mortgage::query()->whereIn('status', ['approved', 'released', 'active', 'arrears']);
+        $this->applyMortgageBranchScope($activeQuery, $request);
+        $active = $activeQuery->get(['id', 'approved_amount', 'requested_amount', 'due_amount', 'due_interest_amount', 'arrears_amount']);
+
+        $principalPaid = [];
+        $scheduleInterest = [];
+        if ($active->isNotEmpty()) {
+            $ids = $active->pluck('id');
+            $principalPaid = MortgagePayment::query()
+                ->whereIn('mortgage_id', $ids)
+                ->groupBy('mortgage_id')
+                ->selectRaw('mortgage_id, COALESCE(SUM(principal_amount), 0) AS total')
+                ->pluck('total', 'mortgage_id')
+                ->all();
+            $scheduleInterest = MortgageSchedule::query()
+                ->whereIn('mortgage_id', $ids)
+                ->groupBy('mortgage_id')
+                ->selectRaw('mortgage_id, COALESCE(SUM(interest), 0) AS total')
+                ->pluck('total', 'mortgage_id')
+                ->all();
+        }
+
+        $outstanding = 0.0;
+        $assetValue = 0.0;
+        $imagineProfit = 0.0;
+        $arrears = 0.0;
+        $inArrears = 0;
+        foreach ($active as $mortgage) {
+            // due_amount is empty only before the first payment: then the capital not yet paid is still out.
+            $duePrincipal = \App\Services\Reports\PortfolioTotals::mortgageCapitalOwed($mortgage, (float) ($principalPaid[$mortgage->id] ?? 0));
+            $dueInterest = max((float) ($mortgage->due_interest_amount ?? 0), 0);
+
+            $outstanding += $duePrincipal + $dueInterest;
+            $assetValue += $duePrincipal;
+            $imagineProfit += max((float) ($scheduleInterest[$mortgage->id] ?? 0), 0);
+            $mortgageArrears = max((float) ($mortgage->arrears_amount ?? 0), 0);
+            $arrears += $mortgageArrears;
+            if ($mortgageArrears > 0.009) {
+                $inArrears++;
+            }
+        }
+
+        $profitSql = $this->mortgagePaymentEffectiveProfitSql();
+        $paymentTotals = function (string $from, string $to) use ($request, $profitSql): array {
+            $query = MortgagePayment::query()
+                ->join('mortgages', 'mortgages.id', '=', 'mortgage_payments.mortgage_id')
+                ->whereBetween('mortgage_payments.paid_date', [$from, $to]);
+            $this->applyMortgageBranchScope($query, $request, 'mortgages.branch_id');
+
+            $row = $query->selectRaw("
+                COALESCE(SUM(mortgage_payments.amount), 0) AS cash,
+                COALESCE(SUM({$profitSql}), 0) AS profit,
+                SUM(CASE WHEN mortgage_payments.amount > 0 THEN 1 ELSE 0 END) AS payments
+            ")->first();
+
+            return [
+                'collection' => round((float) ($row->cash ?? 0), 2),
+                'profit' => round((float) ($row->profit ?? 0), 2),
+                'payments' => (int) ($row->payments ?? 0),
+            ];
+        };
+
+        $todayTotals = $paymentTotals($todayText, $todayText);
+        $monthTotals = $paymentTotals($monthStart, $todayText);
+
+        return response()->json([
+            'as_of' => $todayText,
+            'month_start' => $monthStart,
+            'active_mortgages' => $active->count(),
+            'mortgages_in_arrears' => $inArrears,
+            'total_outstanding' => round($outstanding, 2),
+            'total_arrears' => round($arrears, 2),
+            'asset_value' => round($assetValue, 2),
+            'imagine_profit' => round($imagineProfit, 2),
+            'today_collection' => $todayTotals['collection'],
+            'today_profit' => $todayTotals['profit'],
+            'today_payments' => $todayTotals['payments'],
+            'month_collection' => $monthTotals['collection'],
+            'month_profit' => $monthTotals['profit'],
+            'month_payments' => $monthTotals['payments'],
+        ]);
     }
 
     // List mortgages
@@ -1791,40 +1854,22 @@ class MortgageController extends Controller
         ]);
 
         $perPage = (int) ($validated['per_page'] ?? 25);
-        $today = Carbon::today()->toDateString();
+        // Business date (Sri Lanka); the server runs in UTC.
+        $asOf = Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString());
 
+        // Arrears accounts = mortgages whose stored arrears (contract-date rule, owner decision 2026-12-26) are above 0.
+        // The old "due_date passed" test is not used: mortgages.due_date comes from schedule rows, which can be dated wrong.
         $baseQuery = Mortgage::query()
             ->with([
                 'customer:id,customer_code,first_name,last_name,nic_passport,phone',
                 'asset:id,mortgage_id,asset_type,deed_number,vehicle_reg_no',
             ])
-            ->where(function ($query) use ($today) {
-                $query
-                    ->where('status', 'arrears')
-                    ->orWhere('arrears_amount', '>', 0)
-                    ->orWhere(function ($nested) use ($today) {
-                        $nested
-                            ->whereNotIn('status', ['settled', 'rejected'])
-                            ->whereDate('due_date', '<', $today)
-                            ->where(function ($dueQuery) {
-                                $dueQuery
-                                    ->where('due_amount', '>', 0)
-                                    ->orWhere('due_interest_amount', '>', 0);
-                            });
-                    });
-            })
+            ->whereNotIn('status', ['settled', 'rejected'])
+            ->where('arrears_amount', '>', 0.009)
             ->orderByDesc('arrears_amount')
-            ->orderBy('due_date');
+            ->orderBy('id');
 
         $this->applyMortgageBranchScope($baseQuery, $request);
-
-        if (!empty($validated['from_due_date'])) {
-            $baseQuery->whereDate('due_date', '>=', $validated['from_due_date']);
-        }
-
-        if (!empty($validated['to_due_date'])) {
-            $baseQuery->whereDate('due_date', '<=', $validated['to_due_date']);
-        }
 
         if (!empty($validated['mortgage_type'])) {
             $baseQuery->whereRaw('LOWER(mortgage_type) = ?', [strtolower(trim((string) $validated['mortgage_type']))]);
@@ -1860,33 +1905,165 @@ class MortgageController extends Controller
             });
         }
 
-        $summaryQuery = clone $baseQuery;
+        // Contract dates for every matching mortgage (few rows), then the due-date filter, summary and page.
+        $mortgages = $baseQuery->get()->map(fn (Mortgage $mortgage) => $this->withMortgageContractStatus($mortgage, $asOf));
+        if (!empty($validated['from_due_date'])) {
+            $mortgages = $mortgages->filter(fn (Mortgage $m) => $m->getAttribute('oldest_unpaid_date') !== null && $m->getAttribute('oldest_unpaid_date') >= $validated['from_due_date']);
+        }
+        if (!empty($validated['to_due_date'])) {
+            $mortgages = $mortgages->filter(fn (Mortgage $m) => $m->getAttribute('oldest_unpaid_date') !== null && $m->getAttribute('oldest_unpaid_date') <= $validated['to_due_date']);
+        }
+        $mortgages = $mortgages->values();
 
         $summary = [
-            'arrears_accounts' => (int) (clone $summaryQuery)->count(),
-            'total_arrears' => (float) ((clone $summaryQuery)->sum('arrears_amount') ?: 0),
-            'total_due_principal' => (float) ((clone $summaryQuery)->sum('due_amount') ?: 0),
-            'total_due_interest' => (float) ((clone $summaryQuery)->sum('due_interest_amount') ?: 0),
-            'overdue_accounts' => (int) (clone $summaryQuery)->whereDate('due_date', '<', $today)->count(),
-            'high_risk_accounts' => (int) (clone $summaryQuery)->where('arrears_amount', '>=', 50000)->count(),
+            'arrears_accounts' => $mortgages->count(),
+            'total_arrears' => round((float) $mortgages->sum(fn (Mortgage $m) => (float) $m->arrears_amount), 2),
+            'total_due_principal' => round((float) $mortgages->sum(fn (Mortgage $m) => (float) ($m->due_amount ?? 0)), 2),
+            'total_due_interest' => round((float) $mortgages->sum(fn (Mortgage $m) => (float) ($m->due_interest_amount ?? 0)), 2),
+            'overdue_accounts' => $mortgages->filter(fn (Mortgage $m) => (int) $m->getAttribute('days_overdue') > 0)->count(),
+            'high_risk_accounts' => $mortgages->filter(fn (Mortgage $m) => (float) $m->arrears_amount >= 50000)->count(),
+            'as_of' => $asOf->toDateString(),
         ];
 
-        $records = $baseQuery->paginate($perPage);
-
-        $records->getCollection()->transform(function (Mortgage $mortgage) use ($today) {
-            $dueDate = $mortgage->due_date ? Carbon::parse($mortgage->due_date) : null;
-            $daysOverdue = $dueDate && $dueDate->lt(Carbon::parse($today))
-                ? $dueDate->diffInDays(Carbon::parse($today))
-                : 0;
-
-            $mortgage->setAttribute('days_overdue', $daysOverdue);
-            return $mortgage;
-        });
+        $page = max((int) $request->query('page', 1), 1);
+        $records = new \Illuminate\Pagination\LengthAwarePaginator(
+            $mortgages->forPage($page, $perPage)->values(),
+            $mortgages->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
 
         return response()->json([
             'summary' => $summary,
             'data' => $records,
         ]);
+    }
+
+    /**
+     * Contract-date status of a mortgage for the reports (same dates as the arrears rule: start date + 1 period each):
+     * - next_due_date: first contract date not yet passed (date + grace).
+     * - oldest_unpaid_date / days_overdue: payments cover the oldest installments first; the first installment
+     *   that is not fully covered and whose date + grace has passed. Days are counted from its date.
+     * - installments_late: passed installments not fully covered. contract_balance = contract total - paid.
+     * Read-only: nothing is saved.
+     */
+    /**
+     * Mortgage Portfolio at Risk (PAR) report.
+     * - Running mortgages only (approved / active / arrears / released). settled = paid off, owes nothing.
+     * - Late = stored arrears_amount > 0 (contract-date rule, owner decision 2026-12-26).
+     * - Days late = from the oldest unpaid contract installment (withMortgageContractStatus), business date.
+     * - Capital owed = same figure as the Mortgages Summary "asset value": due_amount (outstanding principal kept by
+     *   the payment screen), or approved amount minus principal paid before the first payment.
+     * The page works out the buckets and PAR % from these rows.
+     */
+    public function parReport(Request $request): JsonResponse
+    {
+        $asOf = Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString());
+
+        $query = Mortgage::query()
+            ->with([
+                'customer:id,customer_code,first_name,last_name,phone',
+                'asset:id,mortgage_id,asset_type,deed_number,vehicle_reg_no',
+            ])
+            ->whereIn('status', ['approved', 'released', 'active', 'arrears'])
+            ->orderBy('id');
+        $this->applyMortgageBranchScope($query, $request);
+        $mortgages = $query->get();
+
+        $principalPaid = [];
+        $lastPaid = [];
+        if ($mortgages->isNotEmpty()) {
+            $ids = $mortgages->pluck('id');
+            $principalPaid = MortgagePayment::query()
+                ->whereIn('mortgage_id', $ids)
+                ->groupBy('mortgage_id')
+                ->selectRaw('mortgage_id, COALESCE(SUM(principal_amount), 0) AS total')
+                ->pluck('total', 'mortgage_id')
+                ->all();
+            $lastPaid = MortgagePayment::query()
+                ->whereIn('mortgage_id', $ids)
+                ->where('amount', '>', 0)
+                ->groupBy('mortgage_id')
+                ->selectRaw('mortgage_id, MAX(paid_date) AS last_paid')
+                ->pluck('last_paid', 'mortgage_id')
+                ->all();
+        }
+        $branchNames = \App\Models\Company::query()
+            ->whereIn('id', $mortgages->pluck('branch_id')->filter()->unique())
+            ->pluck('name', 'id');
+
+        $rows = [];
+        foreach ($mortgages as $mortgage) {
+            $this->withMortgageContractStatus($mortgage, $asOf);
+            $principal = (float) ($mortgage->approved_amount ?? $mortgage->requested_amount ?? 0);
+            $capitalOwed = \App\Services\Reports\PortfolioTotals::mortgageCapitalOwed($mortgage, (float) ($principalPaid[$mortgage->id] ?? 0));
+            $arrears = round(max((float) ($mortgage->arrears_amount ?? 0), 0), 2);
+            $late = $arrears > 0.009;
+            $daysLate = $late ? (int) $mortgage->days_overdue : 0;
+            $customer = $mortgage->customer;
+            $asset = $mortgage->asset;
+
+            $rows[] = [
+                'id' => (int) $mortgage->id,
+                'customer_code' => (string) ($customer?->customer_code ?? ''),
+                'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                'phone' => (string) ($customer?->phone ?? ''),
+                'branch' => (string) ($branchNames[(int) $mortgage->branch_id] ?? ''),
+                'status' => (string) ($mortgage->status ?? ''),
+                'mortgage_type' => (string) ($mortgage->mortgage_type ?? ''),
+                'asset_type' => (string) ($asset?->asset_type ?? ''),
+                'asset_ref' => (string) ($asset?->deed_number ?: $asset?->vehicle_reg_no ?: ''),
+                'approved_amount' => round($principal, 2),
+                'installment' => round(max((float) ($mortgage->installment_amount ?? 0), 0), 2),
+                'capital_owed' => round($capitalOwed, 2),
+                'arrears' => $arrears,
+                'installments_late' => $late ? (int) $mortgage->installments_late : 0,
+                'oldest_unpaid_date' => $late ? $mortgage->oldest_unpaid_date : null,
+                'days_late' => $daysLate,
+                // Arrears on the account but no contract installment is late yet (should not happen): flag it.
+                'days_estimated' => $late && $mortgage->oldest_unpaid_date === null,
+                'bucket' => \App\Services\Microfinance\ParReport::bucketFor($daysLate, $late),
+                'next_due_date' => $mortgage->next_due_date,
+                'last_paid' => isset($lastPaid[$mortgage->id]) ? substr((string) $lastPaid[$mortgage->id], 0, 10) : null,
+            ];
+        }
+
+        return response()->json(['as_of' => $asOf->toDateString(), 'rows' => $rows]);
+    }
+
+    private function withMortgageContractStatus(Mortgage $mortgage, Carbon $asOf): Mortgage
+    {
+        $asOf = $asOf->copy()->startOfDay();
+        $graceDays = $this->resolveMortgageGraceDays($mortgage);
+        $schedule = $this->mortgageContractSchedule($mortgage);
+        $paid = round((float) MortgagePayment::query()->where('mortgage_id', $mortgage->id)->sum('amount'), 2);
+        $contractTotal = round(array_sum(array_column($schedule, 'amount')), 2);
+
+        $left = $paid;
+        $oldest = null;
+        $late = 0;
+        $nextDue = null;
+        foreach ($schedule as $row) {
+            $covered = min($left, $row['amount']);
+            $left = round($left - $covered, 2);
+            $passed = $asOf->gt($row['due_date']->copy()->addDays($graceDays));
+            if ($passed && $row['amount'] - $covered > 0.009) {
+                $oldest ??= $row['due_date'];
+                $late++;
+            }
+            if (!$passed && $nextDue === null) {
+                $nextDue = $row['due_date'];
+            }
+        }
+
+        $mortgage->setAttribute('next_due_date', $nextDue?->toDateString());
+        $mortgage->setAttribute('oldest_unpaid_date', $oldest?->toDateString());
+        $mortgage->setAttribute('days_overdue', $oldest ? (int) $oldest->diffInDays($asOf) : 0);
+        $mortgage->setAttribute('installments_late', $late);
+        $mortgage->setAttribute('contract_balance', round(max($contractTotal - $paid, 0), 2));
+
+        return $mortgage;
     }
 
     public function portfolioReport(Request $request): JsonResponse
@@ -2000,6 +2177,14 @@ class MortgageController extends Controller
             ->values();
 
         $records = $baseQuery->paginate($perPage);
+
+        // Next due date / days overdue by contract dates (mortgages.due_date comes from schedule rows, which can be dated wrong).
+        $asOf = Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString());
+        $records->getCollection()->transform(function (Mortgage $mortgage) use ($asOf) {
+            return in_array(strtolower((string) $mortgage->status), ['settled', 'rejected', 'draft', 'submitted'], true)
+                ? $mortgage
+                : $this->withMortgageContractStatus($mortgage, $asOf);
+        });
 
         return response()->json([
             'summary' => $summary,
@@ -2269,6 +2454,14 @@ class MortgageController extends Controller
             ]);
 
             $this->applyPaymentToSchedules($mortgage, $amount, $targetSchedule?->id, $paidDate);
+
+            // Stored arrears follow the contract rule (same as the list and Payment History), now that the payment is saved.
+            if ($mortgage->status !== 'settled') {
+                $mortgage->setAttribute('arrears_amount', $this->computeMortgageArrearsByDate(
+                    $mortgage,
+                    Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString())
+                ));
+            }
             $this->recalculateScheduleInterest($mortgage, $outstandingAfter);
 
             $scheduleDueDate = $this->resolveNextScheduleDueDate((int) $mortgage->id);

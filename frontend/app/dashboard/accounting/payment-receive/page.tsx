@@ -4,7 +4,7 @@ import PageSkeleton from '@/app/components/PageSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
-import { ArrowLeft, CheckCircle2, RefreshCcw } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, RefreshCcw, XCircle } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 
@@ -31,6 +31,8 @@ type PendingDeposit = {
     account_number?: string;
     current_balance?: number;
   } | null;
+  can_approve?: boolean;
+  approval_block_reason?: string | null;
 };
 
 type PendingHandover = {
@@ -69,6 +71,8 @@ type PendingHandover = {
     current_balance?: number;
   } | null;
   branch_cash_transferred_at?: string | null;
+  can_approve?: boolean;
+  approval_block_reason?: string | null;
 };
 
 type BranchTarget = {
@@ -107,6 +111,7 @@ export default function PaymentReceivePage() {
   const [acceptedHandovers, setAcceptedHandovers] = useState<PendingHandover[]>([]);
   const [transferredHandovers, setTransferredHandovers] = useState<PendingHandover[]>([]);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [rejectDeposit, setRejectDeposit] = useState<{ row: PendingDeposit; reason: string } | null>(null);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<string[]>([]);
   const [widgetNotice, setWidgetNotice] = useState('');
@@ -262,6 +267,37 @@ export default function PaymentReceivePage() {
         axios.isAxiosError(error) && typeof error.response?.data?.message === 'string'
           ? error.response.data.message
           : 'Failed to approve pending transaction.';
+      setNotice({ type: 'error', message });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const submitRejectDeposit = async () => {
+    if (!token || !rejectDeposit) return;
+    const reason = rejectDeposit.reason.trim();
+    if (!reason) {
+      setNotice({ type: 'error', message: 'Please enter a reason for rejecting this deposit.' });
+      return;
+    }
+
+    const key = `reject-deposit-${rejectDeposit.row.id}`;
+    try {
+      setBusyKey(key);
+      setNotice(null);
+      const response = await axios.post(
+        `${apiBaseUrl}/hr/wallet/pending-transactions/deposit/${rejectDeposit.row.id}/reject`,
+        { rejection_reason: reason },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setNotice({ type: 'success', message: response.data?.message || 'Deposit rejected. The cash stays in the wallet.' });
+      setRejectDeposit(null);
+      await loadPending(token, true);
+    } catch (error) {
+      const message =
+        axios.isAxiosError(error) && typeof error.response?.data?.message === 'string'
+          ? error.response.data.message
+          : 'Failed to reject the deposit.';
       setNotice({ type: 'error', message });
     } finally {
       setBusyKey(null);
@@ -730,6 +766,10 @@ export default function PaymentReceivePage() {
             </button>
           </WidgetCloseGate>
           <h2 className="text-lg font-bold text-slate-900">Pending Wallet Deposits</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Cash a staff member wants to put into a bank account. The bank balance changes only after the accountant
+            accepts it. Nobody can accept their own request.
+          </p>
           {deposits.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">No pending deposit requests.</p>
           ) : (
@@ -771,15 +811,32 @@ export default function PaymentReceivePage() {
                         <td className="px-4 py-3 text-right font-semibold text-slate-900">{formatLkr(Number(row.amount || 0))}</td>
                         <td className="px-4 py-3 text-slate-600">{row.note || '-'}</td>
                         <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => void approveTransaction('deposit', row.id)}
-                            disabled={busyKey === rowKey}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            {busyKey === rowKey ? 'Accepting...' : 'Accept'}
-                          </button>
+                          {row.can_approve === false ? (
+                            <p className="ml-auto max-w-[220px] text-xs font-medium text-amber-700">
+                              {row.approval_block_reason || 'Waiting for the accountant.'}
+                            </p>
+                          ) : (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void approveTransaction('deposit', row.id)}
+                                disabled={busyKey === rowKey}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {busyKey === rowKey ? 'Accepting...' : 'Accept'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRejectDeposit({ row, reason: '' })}
+                                disabled={busyKey === rowKey}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                Reject
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -897,6 +954,10 @@ export default function PaymentReceivePage() {
               Transfer to Other Branch
             </button>
           </div>
+          <p className="mt-1 text-xs text-slate-500">
+            The manager has received this cash. It is added to the branch Cash / Main account only after the accountant
+            transfers it.
+          </p>
           {acceptedHandovers.length === 0 ? (
             <div className="mt-3 space-y-1">
               <p className="text-sm text-slate-500">No accepted handovers waiting for transfer.</p>
@@ -937,6 +998,11 @@ export default function PaymentReceivePage() {
                         </td>
                         <td className="px-4 py-3 text-right font-semibold text-slate-900">{formatLkr(Number(row.amount || 0))}</td>
                         <td className="px-4 py-3 text-right">
+                          {row.can_approve === false ? (
+                            <p className="ml-auto max-w-[220px] text-xs font-medium text-amber-700">
+                              {row.approval_block_reason || 'Waiting for the accountant.'}
+                            </p>
+                          ) : (
                           <div className="inline-flex flex-col items-end gap-2">
                             <button
                               type="button"
@@ -956,6 +1022,7 @@ export default function PaymentReceivePage() {
                               {busyKey === `transfer-other-${row.id}` ? 'Transferring...' : 'Transfer to Other Branch'}
                             </button>
                           </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -1137,6 +1204,54 @@ export default function PaymentReceivePage() {
             </button>
           </div>
         </section>
+        ) : null}
+
+        {rejectDeposit ? (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="reject-deposit-title">
+            <div
+              className="absolute inset-0 bg-black/40"
+              onClick={() => {
+                if (busyKey === `reject-deposit-${rejectDeposit.row.id}`) return;
+                setRejectDeposit(null);
+              }}
+            />
+            <div className="relative w-full max-w-md rounded-2xl border border-rose-100 bg-white p-5 shadow-2xl">
+              <h3 id="reject-deposit-title" className="text-lg font-bold text-slate-900">Reject deposit</h3>
+              <p className="mt-1 text-sm text-slate-600">
+                {formatLkr(Number(rejectDeposit.row.amount || 0))} to {rejectDeposit.row.bank_account?.account_name || 'bank account'}.
+                The cash stays in the staff member&apos;s wallet.
+              </p>
+              <label htmlFor="reject-deposit-reason" className="mt-4 block text-xs font-bold text-slate-700 mb-1.5">
+                Reason
+              </label>
+              <textarea
+                id="reject-deposit-reason"
+                rows={3}
+                value={rejectDeposit.reason}
+                onChange={(e) => setRejectDeposit((prev) => (prev ? { ...prev, reason: e.target.value } : prev))}
+                className="w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-slate-900"
+                placeholder="For example: bank slip does not match"
+              />
+              <div className="mt-5 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectDeposit(null)}
+                  disabled={busyKey === `reject-deposit-${rejectDeposit.row.id}`}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void submitRejectDeposit()}
+                  disabled={!rejectDeposit.reason.trim() || busyKey === `reject-deposit-${rejectDeposit.row.id}`}
+                  className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {busyKey === `reject-deposit-${rejectDeposit.row.id}` ? 'Rejecting...' : 'Reject deposit'}
+                </button>
+              </div>
+            </div>
+          </div>
         ) : null}
 
         {transferModalOpen ? (

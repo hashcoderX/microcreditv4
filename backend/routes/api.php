@@ -149,14 +149,13 @@ Route::post('/reset-password', function (Request $request) {
 Route::post('/register', [AuthController::class, 'register'])
     ->middleware(['auth:sanctum', 'permission:create_users', 'throttle:20,1']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware(['auth:sanctum', 'throttle:30,1']);
 
 Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::get('dashboard/widgets', [UserDashboardWidgetController::class, 'index']);
     Route::patch('dashboard/widgets', [UserDashboardWidgetController::class, 'upsert']);
-    Route::delete('dashboard/widgets', [UserDashboardWidgetController::class, 'reset']);
-    Route::post('dashboard/widgets/authorize-admin', [UserDashboardWidgetController::class, 'authorizeAdminAction']);
+    Route::delete('dashboard/widgets', [UserDashboardWidgetController::class, 'reset'])->middleware('throttle:10,1');
+    Route::post('dashboard/widgets/authorize-admin', [UserDashboardWidgetController::class, 'authorizeAdminAction'])->middleware('throttle:10,1');
     Route::post('dashboard/widgets/restore-employee', [UserDashboardWidgetController::class, 'restoreEmployeeWidgets']);
     Route::post('dashboard/widgets/unhide-employee-widget', [UserDashboardWidgetController::class, 'unhideEmployeeWidget']);
     Route::get('dashboard/widgets/employee-hidden', [UserDashboardWidgetController::class, 'employeeHiddenWidgets']);
@@ -237,6 +236,8 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::post('companies/{company}/loan-extra-charges', [AccountingLoanExtraChargeController::class, 'store']);
     Route::delete('companies/{company}/loan-extra-charges/{loanExtraCharge}', [AccountingLoanExtraChargeController::class, 'destroy']);
     Route::get('companies/{company}/accounting-overview', [AccountingOverviewController::class, 'show']);
+    Route::get('companies/{company}/branch-snapshot', [AccountingOverviewController::class, 'branchSnapshot']);
+    Route::get('reports/business-snapshot', [AccountingOverviewController::class, 'businessSnapshot']);
     Route::get('companies/{company}/reports/bank-book', [AccountingReportsController::class, 'bankBookReport']);
     Route::get('companies/{company}/reports/cash-book', [AccountingReportsController::class, 'cashBookReport']);
 
@@ -365,12 +366,14 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
 
     // Mortgage Management Routes
     Route::get('mortgages/penalty-schemes', [MortgageController::class, 'penaltySchemes']);
+    Route::get('mortgages/summary-snapshot', [MortgageController::class, 'summarySnapshot']);
     Route::apiResource('mortgages', MortgageController::class)->only(['index', 'store', 'show', 'destroy']);
     Route::post('mortgages/{mortgage}/status', [MortgageController::class, 'updateStatus']);
     Route::get('mortgages/reports/collections', [MortgageController::class, 'collectionReport']);
     Route::get('mortgages/reports/profit', [MortgageController::class, 'profitReport']);
     Route::get('mortgages/reports/arrears', [MortgageController::class, 'arrearsReport']);
     Route::get('mortgages/reports/portfolio', [MortgageController::class, 'portfolioReport']);
+    Route::get('mortgages/reports/par', [MortgageController::class, 'parReport']);
     Route::get('mortgages/{mortgage}/payments', [MortgageController::class, 'payments']);
     Route::get('mortgages/{mortgage}/payment-history', [MortgageController::class, 'paymentHistory']);
     Route::get('mortgages/{mortgage}/payments/export/csv', [MortgageController::class, 'exportPaymentsCsv']);
@@ -382,6 +385,15 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::get('mortgages/{mortgage}/schedule', [MortgageController::class, 'schedule']);
 
     // Finance Management Routes (non-mortgage finance agreements)
+    Route::get('finances/reports/collections', [FinanceController::class, 'collectionReport']);
+    Route::get('finances/reports/charges', [FinanceController::class, 'chargesReport']);
+    Route::get('finances/reports/par', [FinanceController::class, 'parReport']);
+    Route::get('finances/reports/active-members', [FinanceController::class, 'activeMembersReport']);
+    Route::get('finances/reports/not-paid', [FinanceController::class, 'notPaidReport']);
+    Route::get('finances/reports/disbursements', [FinanceController::class, 'disbursementReport']);
+    Route::get('finances/reports/repayment', [FinanceController::class, 'repaymentReport']);
+    Route::get('finances/reports/customer-history', [FinanceController::class, 'customerHistoryReport']);
+    Route::get('finances/reports/outstanding', [FinanceController::class, 'outstandingReport']);
     Route::get('finances/reports/income-expense', [FinanceController::class, 'incomeExpenseReport']);
     Route::get('finances/reports/cash-flow', [FinanceController::class, 'cashFlowReport']);
     Route::get('finances/reports/general-ledger', [FinanceController::class, 'generalLedgerSnapshot']);
@@ -391,10 +403,12 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::get('finances/reports/loan-disbursement', [AccountingReportsController::class, 'loanDisbursementReport']);
     Route::get('finances/assignment-options', [FinanceController::class, 'assignmentOptions']);
     Route::get('finances/charge-summary', [FinanceController::class, 'chargeSummary']);
+    Route::get('finances/summary-snapshot', [FinanceController::class, 'summarySnapshot']);
     Route::apiResource('finances', FinanceController::class)->only(['index', 'store', 'show', 'update']);
     Route::delete('finances/{finance}', [FinanceController::class, 'destroy']);
     Route::post('finances/{finance}/status', [FinanceController::class, 'updateStatus']);
     Route::get('finances/{finance}/collections', [FinanceController::class, 'collections']);
+    Route::get('finances/{finance}/settlement-quote', [FinanceController::class, 'settlementQuote']);
     Route::post('finances/{finance}/collections', [FinanceController::class, 'storeCollection']);
     Route::delete('finances/{finance}/collections/{collection}', [FinanceController::class, 'destroyCollection']);
     Route::get('finances/{finance}/documents', [FinanceController::class, 'documents']);
@@ -480,6 +494,7 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
         Route::post('/{loanRequest}/lifecycle', [MicrofinanceLoanRequestController::class, 'updateLifecycle']);
         Route::post('/{loanRequest}/documents', [MicrofinanceLoanRequestController::class, 'storeDocuments']);
         Route::get('/{loanRequest}/customer-profile', [MicrofinanceLoanRequestController::class, 'customerProfile']);
+        Route::get('/{loanRequest}/payment-timeline', [MicrofinanceLoanRequestController::class, 'paymentTimeline']);
         Route::post('/{loanRequest}/guarantors/{guarantor}/media', [MicrofinanceLoanRequestController::class, 'storeGuarantorMedia']);
         Route::get('/{loanRequest}/download-agreement', [MicrofinanceLoanRequestController::class, 'downloadAgreement']);
         Route::get('/{loanRequest}/download-reminder-letter', [MicrofinanceLoanRequestController::class, 'downloadReminderLetter']);
@@ -503,6 +518,7 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::prefix('microfinance/collections')->group(function () {
         Route::get('/', [MicrofinanceLoanCollectionController::class, 'index']);
         Route::get('/par-report', [MicrofinanceLoanCollectionController::class, 'parReport']);
+        Route::get('/due-today', [MicrofinanceLoanCollectionController::class, 'dueTodayReport']);
         Route::get('/{collection}/receipt', [MicrofinanceLoanCollectionController::class, 'receiptCopy']);
         Route::post('/', [MicrofinanceLoanCollectionController::class, 'store']);
         Route::post('/early-settlement', [MicrofinanceLoanCollectionController::class, 'settleEarly']);

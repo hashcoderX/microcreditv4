@@ -251,7 +251,7 @@ class EmployeeHierarchyReportController extends Controller
         sort($allowedBranchIds);
 
         $allowedBranchRecords = empty($allowedBranchIds)
-            ? []
+            ? collect()
             : Company::query()
                 ->whereIn('id', $allowedBranchIds)
                 ->orderBy('name')

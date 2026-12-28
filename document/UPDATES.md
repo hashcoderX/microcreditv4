@@ -11,6 +11,1054 @@ Each update says:
 
 ---
 
+## 2026-12-28 – Saara AI: new design, modes, and customer privacy fix
+
+**Problem**
+- The AI assistant page needed the new "Saara AI" design.
+- Privacy problem: every question sent the 12 newest customers' names, NIC numbers, phone numbers and emails to OpenAI. Customer lookups also sent one customer's full details, income and credit score. Employee names and emails, today's loan customer names, and the staff user's name and email were sent too. This broke the rule "customer data must never go to an outside service".
+
+**What we changed**
+- New page design: "Work with SaaraAI" header, Ask Assistant box with 4 modes (Help, Document, Graph, Detail Finder), and a Quick Starter list. Ctrl + Enter sends.
+- Document answers show headings, lists and bold text. Graph answers are drawn as a flow chart (Mermaid, safe "strict" mode) with a Show code button. Every answer has a Copy button.
+- The chat is kept in this browser only (last 40 messages). "New chat" clears it.
+- Server: names, NIC, phone, email, income and credit score are removed before anything is sent to OpenAI. Saara AI now refers to people by their code (customer code, employee code, loan code).
+- Server: NIC numbers, phone numbers and emails typed in a question are replaced with "[hidden …]" before sending. The record lookup still works, because it runs inside our server with the original text.
+- Server: dates in the AI data now use the business time zone (Asia/Colombo).
+- Sidebar and dashboard card renamed from "AI Assistant" to "Saara AI".
+
+**Checks**
+- Built the exact data that would be sent for 4 test questions (customer by code, customer by NIC, employee by code, today's loans). Checked it against 294 real names, NIC numbers, phones and emails: 0 found. The lookups still matched the right records.
+- No message was sent to OpenAI during the checks.
+
+**Files**
+- `backend/app/Http/Controllers/Api/AiAssistantController.php`
+- `frontend/app/dashboard/assistant/page.tsx`
+- `frontend/app/components/DashboardSidebar.tsx`
+- `frontend/app/dashboard/page.tsx`
+- `frontend/package.json`, `frontend/package-lock.json` (new package: `mermaid`)
+
+**You need to do**
+- On the live server run `npm install` in `frontend/` (new package `mermaid`), then build as usual.
+- Saara AI can no longer read out a customer's phone or NIC. Staff open the customer record using the code it gives.
+- Names typed in a question are still sent (they cannot be detected safely). Ask staff to use customer codes in questions.
+
+---
+
+## 2026-12-28 – Company Settings: close button on every card
+
+**Problem**
+- Inside the Company Settings tabs, the cards could not be closed. Only the tabs, banner and KPI cards had an X.
+
+**What we changed**
+- Every card inside every tab now has a small X on its top-right corner (29 cards). Examples: Company logo, Holiday list, Saved penalty rules, Night arrears jobs, System access, Backups, Danger zone, SMS and WhatsApp gateway settings.
+- The X sits on the outside corner, so it never covers the card's own buttons.
+- A closed card is saved per user as `company_settings_widget_card_<name>`. It only hides the card. It does not block any page.
+- The X buttons disappear in Fix widgets mode. Closed cards come back with "Restore hidden widgets" on the Widget Controls page.
+- `document/WIDGETS_AND_PAGE_ACCESS.md` updated.
+
+**Files**
+- `frontend/app/dashboard/company-settings/page.tsx`
+- `document/WIDGETS_AND_PAGE_ACCESS.md`
+
+---
+
+## 2026-12-28 – Widget Controls: own page in the sidebar
+
+**Problem**
+- "Restore hidden widgets" and "Fix widgets" were inside Company Settings → System admin. If Company Settings or that tab was hidden, nobody could restore widgets from there. So the System admin tab had no close button.
+
+**What we changed**
+- New page **Widget Controls** (`/dashboard/widget-controls`), linked in the sidebar under System.
+- It has "Restore hidden widgets" and "Fix widgets", both still needing admin email + password.
+- It also shows how many widgets you hid, how many pages they block, and a list of your hidden widgets with the page each one blocks.
+- The page is never blocked and its sidebar link is never hidden, so restoring is always possible.
+- Company Settings: the controls are removed. System admin now shows a short note with an "Open Widget Controls" button.
+- Company Settings: every tab can now be closed, System admin included. If all tabs are hidden, the page shows a button to open Widget Controls.
+- `document/WIDGETS_AND_PAGE_ACCESS.md` updated.
+
+**Files**
+- `frontend/app/dashboard/widget-controls/page.tsx` (new)
+- `frontend/app/dashboard/company-settings/page.tsx`
+- `frontend/app/components/DashboardSidebar.tsx`
+- `frontend/lib/widgetRouteAccess.ts`
+- `document/WIDGETS_AND_PAGE_ACCESS.md`
+
+---
+
+## 2026-12-28 – Widgets: closed widget blocks its page, safer server rules
+
+**Problem**
+- Closing a report card on the Reports hub hid the card, but the report page still opened by typing its URL.
+- Only an admin should show a hidden widget again, but the server let any user do it by calling the API from the browser. That also re-opened blocked pages.
+- The page check could be skipped with URL tricks such as `/dashboard/HRM/` or `/dashboard//hrm`.
+- If the widget server call failed, every blocked page opened.
+- Any user could read another employee's hidden widget list.
+- The admin email + password forms for widgets had no limit on tries.
+
+**What we changed**
+- One shared check (`frontend/lib/widgetRouteAccess.ts`) decides if a page is blocked. The dashboard layout uses it on every page change.
+- Closing a page-link widget blocks its page: main dashboard module and setting cards (as before) and now also Reports hub report cards.
+- Banners, KPI cards, tabs and other page parts only hide that part. They never block the page.
+- The page address is cleaned before the check (case, `?`, `#`, double or end slashes, `%2F`), so URL tricks do not work.
+- If the server cannot be reached, the last widget list from this browser tab is used, so blocked pages stay blocked. The list is cleared on logout.
+- Server: showing a hidden widget again is refused (403) for users who are not admin. Hiding is still allowed for everyone.
+- Server: widget names and saved page paths are checked. Bad values are refused or not saved.
+- Server: only admins can see another employee's hidden widgets.
+- Server: widget restore and admin approval allow 10 tries per minute.
+- New document `document/WIDGETS_AND_PAGE_ACCESS.md` explains the whole feature.
+
+**Checks**
+- Real hidden widgets of a user tested: blocked pages stay blocked, including URL tricks; `/dashboard` and pages with only page-part widgets hidden stay open.
+- Non-admin "show again" refused with 403. Hidden rows before and after the test: 22 / 22 (test was rolled back, no data changed).
+- No report cards are hidden by anyone today, so no user loses a page after this update.
+
+**Files**
+- `frontend/lib/widgetRouteAccess.ts` (new)
+- `frontend/app/dashboard/layout.tsx`
+- `frontend/lib/logout.ts`
+- `backend/app/Http/Controllers/Api/UserDashboardWidgetController.php`
+- `backend/routes/api.php`
+- `document/WIDGETS_AND_PAGE_ACCESS.md` (new)
+
+**You need to do**
+- Closing a widget hides screens only. To stop a person from using a module, change their role or permissions.
+
+---
+
+## 2026-12-28 – Company Settings page: hide/show widgets
+
+**Problem**
+- Every other dashboard page lets users hide widgets with an X button. The Company Settings page did not.
+
+**What we changed**
+- The top banner (hero), the whole KPI row, and each KPI card (Companies, Templates, Holidays, System) now have an X button to hide them.
+- Hidden widgets are saved per user, the same way as on the other pages.
+- The X buttons disappear when "Fix widgets" mode is on.
+- "Restore hidden widgets" now also shows the hidden widgets on this page again straight away.
+- Each settings tab (Company profile, Company accounting, Document templates, Global holidays, Panelty settings, Transfer loans, SMS gateway, WhatsApp gateway, Connect device, Arrears checker) has a small X to hide that tab.
+- The **System admin** tab could not be hidden at first (it held "Restore hidden widgets"). Changed later the same day: see "Widget Controls: own page in the sidebar".
+- If the open tab is hidden, the page opens the first tab that is still shown.
+
+**Files**
+- `frontend/app/dashboard/company-settings/page.tsx`
+
+---
+
+## 2026-12-27 – Branches page: Business Summary for all branches
+
+**Problem**
+- The Branches page listed the branches but gave no business-wide picture. You had to open each branch to see its numbers.
+
+**What we changed**
+- New "Business Summary" on the Branches page, below the stat cards. It uses the same cards and sections as the Branch Snapshot (Overall, Income & Expenses, Microfinance, Finance / Leasing, Mortgage, Savings & Deposits), with all branches added together.
+- New "Branch Comparison" table: one row per branch with running loans, outstanding, asset value, arrears, month collection, month income, month expenses, net profit and savings held, plus a total row. Click a branch name to open that branch.
+- New API: `GET /api/reports/business-snapshot`. Admins see all branches. Other users see only their own branch.
+- The business totals are built by adding the branch snapshots, so they always equal the sum of the branches. With one branch today, all 89 figures match the branch snapshot exactly.
+- The snapshot component moved to `frontend/app/components/BranchSnapshot.tsx` so both pages share it.
+
+**Files**
+- `backend/app/Http/Controllers/Api/AccountingOverviewController.php`
+- `backend/routes/api.php`
+- `frontend/app/components/BranchSnapshot.tsx` (moved from `app/dashboard/branches/[id]/BranchSnapshot.tsx`)
+- `frontend/app/dashboard/branches/page.tsx`
+- `frontend/app/dashboard/branches/[id]/page.tsx`
+
+---
+
+## 2026-12-27 – Branch page: overall Branch Snapshot (all products, income and expenses)
+
+**Problem**
+- The branch page had no overall picture of the branch. You had to open Microfinance, Finance, Mortgage, Savings and Accounting one by one.
+- While checking the numbers we found a bug: 7 new running Microfinance loans (approved 15–25 Dec, no payments yet) had an empty capital field (`loan_balance`). Approving a loan never filled it in. So the server reports counted their capital as 0, and the branch asset value, Loan Receivable and PAR were 704,800.00 too low. The Microfinance page showed the right value (10,126,248.66) because it used a fallback.
+
+**What we changed**
+- New "Branch Snapshot" at the top of the branch page, in the same card style as the Microfinance summary:
+  - **Overall**: total outstanding, asset value, month collection and arrears for all loans; month income, month expenses, month net profit; savings & deposits held.
+  - **Branch Income & Expenses**: income this month (interest, penalty, processing fees, other) and expenses this month (salaries, office, fuel, marketing, refunds). Same rules as the Accounting Overview. A warning shows when no expenses are recorded.
+  - **Microfinance**, **Finance / Leasing**, **Mortgage**: total outstanding, today and month collection, asset value, imagine profit, today and month profit, arrears. These are the same figures as each product's own summary page.
+  - **Savings & Deposits**: balance by account type, month deposits, withdrawals, net inflow and interest credited.
+- New API: `GET /api/companies/{id}/branch-snapshot`. Non-admins can see only their own branch.
+- Root-cause fix: approving a Microfinance loan now sets its capital (`loan_balance`) = loan amount − capital already collected.
+- Reports (PortfolioTotals, PAR) now use loan amount − capital collected when the capital field is empty, the same as the Microfinance page.
+
+**Checked (27 Dec 2026)**
+| Figure | Value |
+|---|---|
+| MF outstanding | 13,595,289.40 (same as MF page) |
+| MF asset value | 10,126,248.66 (same as MF page; was 9,421,448.66 in reports) |
+| Finance outstanding | 8,337,371.66 (same as Finance page) |
+| Mortgage outstanding | 558,173.58 (same as Mortgage page) |
+| Month income | 611,616.06 = MF 472,740.22 + Finance 138,709.39 + Mortgage 166.45 |
+| Month expenses | 0.00 (none recorded) |
+| Savings & deposits held | 57,185,841.96 (497 accounts) |
+| Loan receivable | 17,032,835.34 (was 16,328,035.34) |
+
+**Files**
+- `backend/app/Http/Controllers/Api/AccountingOverviewController.php`
+- `backend/routes/api.php`
+- `backend/app/Services/Reports/PortfolioTotals.php`
+- `backend/app/Services/Microfinance/ParReport.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+- `frontend/app/dashboard/branches/[id]/BranchSnapshot.tsx` (new; later moved to `frontend/app/components/BranchSnapshot.tsx`)
+- `frontend/app/dashboard/branches/[id]/page.tsx`
+
+**You need to do**
+- Data repair waiting for approval: `php artisan microfinance:repair-loan-data`. The dry run shows it would fill in capital on the 7 loans (+704,800.00) and clear leftover arrears on 17 paid-off loans (−169,599.98).
+
+---
+
+## 2026-12-26 – Wallet: accountant can approve own deposit saved before the new rule
+
+**Problem**
+- The accountant's deposit #2 (7,854,888.46 to BOC Bank) still showed "Waiting for accountant".
+- It was made at 18:04 Sri Lanka time, two minutes before the "accountant deposits go straight to the bank" rule went live (18:06). So it was saved as waiting, and the accountant could not approve it, because nobody could approve their own request.
+
+**What we changed**
+- The accountant may now approve or reject a deposit from their own wallet. This matches the owner decision that the accountant's deposits need no approval. New accountant deposits still go straight to the bank.
+- The normal approval checks still run, and the wallet must still hold the cash.
+- Extra guard: moving an accepted handover into the Cash / Main account is refused if that cash is already in a waiting deposit or handover from the receiver's wallet. So the same cash cannot go to both the bank and the cash account.
+- No data was changed by hand.
+
+**Files**
+- `backend/app/Http/Controllers/Api/HR/EmployeeController.php`
+
+**You need to do**
+- The accountant opens My Wallet → "Requests Waiting for Your Acceptance" and approves deposit #2. Then the wallet goes to 0.00 and BOC Bank goes from 235,637.37 to 8,090,525.83.
+- Owner question: handover #1 (7,854,888.46 from EMP0010 to the accountant) still shows "waiting for accountant" to move into the Cash account. That cash is going to the bank through deposit #2 instead. After deposit #2 is approved, handover #1 cannot be moved, because the wallet will be empty. Decide whether to mark it as finished via deposit #2.
+
+---
+
+## 2026-12-26 – Wallet: accountant's own bank deposits go straight to the bank
+
+**Problem**
+- When the accountant deposited cash from their own wallet, the deposit waited for approval. Nobody can approve their own request, so it needed someone else.
+
+**What we changed** (owner decision 2026-12-26)
+- A bank deposit made by the accountant from their own wallet needs no approval now.
+- It is saved as approved straight away. The wallet goes down and the bank account goes up at once.
+- The record notes "Deposited directly by the accountant (no approval needed)" and keeps the accountant's name and the time.
+- The deposit pop-up tells the accountant that the money goes straight into the bank account.
+- Everyone else's bank deposits still wait for the accountant's approval.
+
+**Checked**
+| User | Their deposit |
+|---|---|
+| Accountant | Straight to the bank |
+| Branch Manager | Waits for accountant |
+| Managing Director | Waits for accountant |
+| Field Collection Officer | Waits for accountant |
+
+**Files**
+- `backend/app/Http/Controllers/Api/HR/EmployeeController.php`
+- `frontend/app/dashboard/wallet/page.tsx`
+
+---
+
+## 2026-12-26 – Cash Handover: accountant added to the receiver list
+
+**Problem**
+- In the Cash Handover pop-up, the "Manager" list showed only managers. The accountant could not be chosen to receive cash.
+
+**What we changed**
+- The list now shows staff with a user login whose designation or role is Branch Manager (including Assistant Branch Manager), Bank / Regional Manager, Head Office, or **Accountant**.
+- Inactive staff are no longer listed.
+- Each name now shows the job title, for example "K.A. Ajantha Kumari (EMP0003) – Accountant".
+- The field is now called "Receiver (Branch Manager / Accountant)".
+- After the receiver accepts the cash, the accountant still has to approve moving it into the Cash / Main account. If the accountant received the cash, an admin approves that step, because nobody approves their own request.
+
+**Checked**
+- Branch receivers now listed: H.K. Nandana Wijerathna (Branch Manager), K.A. Ajantha Kumari (Accountant), A. Pasindu Madushanka De Silva (Assistant Branch Manager).
+- Deposit #1 (2,387,252.00) was approved by the accountant: the wallet went to 0.00 and Coomercial Bank Account went from 573,265.00 to 2,960,517.00.
+
+**Files**
+- `backend/app/Http/Controllers/Api/HR/EmployeeController.php`
+- `frontend/app/dashboard/wallet/page.tsx`
+
+---
+
+## 2026-12-26 – Wallet page: accountant sees and approves waiting bank deposits
+
+**Problem**
+- The accountant opened My Wallet and did not see the waiting deposit. The "Requests Waiting for Your Acceptance" box was shown only to admins and managers, and it listed only cash handovers.
+
+**What we changed**
+- The box is now shown to the accountant too.
+- It lists waiting bank deposits: date, requested by, bank account, amount, note, with **Approve** and **Reject** (reject needs a reason; the cash stays in the wallet).
+- People who may not approve (for example the person who made the deposit) see the reason instead of the buttons.
+- The same deposits can still be approved on Accounting → Payment Receive & Transfer.
+
+**Files**
+- `frontend/app/dashboard/wallet/page.tsx`
+
+---
+
+## 2026-12-26 – Wallet: accountant must approve money going into bank / cash / main accounts
+
+**Problem**
+- A wallet bank deposit was approved by the branch manager or any admin. The accountant could not even see it.
+- The person who made a deposit could approve it themselves. Example: the Managing Director made deposit #1 (2,387,252.00) and could approve it.
+- When a manager accepted a cash handover, the money moved into the branch Cash / Main account straight away, with no accountant check.
+- The wallet page did not show that a deposit was still waiting. The 2,387,252.00 deposit looked finished, but the bank balance had not changed.
+- Staff could send several requests for the same cash. Only cash in hand was checked, not cash already in waiting requests.
+
+**What we changed** (owner decision 2026-12-26)
+- Wallet bank deposit: the accountant approves or rejects it on Accounting → Payment Receive & Transfer. The bank balance changes only after approval.
+- Cash handover: the manager still accepts the cash into their wallet. Moving it into the branch Cash / Main account now waits for the accountant. It is no longer automatic.
+- Nobody can approve a request they are part of (the person who made it, the wallet owner, or the manager holding the cash).
+- A system admin can approve only when the branch has no other active accountant.
+- An accountant of the main branch (head office) covers all branches.
+- Payment Receive page: the Accept button shows only for the person allowed to approve. Others see the reason. Deposits now have a Reject button with a reason. The cash stays in the wallet.
+- Wallet page:
+  - Recent Deposits has a Status column: Waiting for accountant / Added to bank / Rejected (with reason).
+  - The Cash Vault shows the amount waiting for approval and the cash you can still use.
+  - Handovers show "Waiting for manager", "Received · waiting for accountant" or "Complete".
+- A new deposit or handover cannot be more than cash in hand minus requests still waiting.
+- No data was changed. Deposit #1 (2,387,252.00) is still waiting for the accountant.
+
+**Checked**
+| User | Sees deposit #1 | Can approve |
+|---|---|---|
+| Accountant | Yes | Yes |
+| Branch Manager | No | No |
+| Managing Director (made it) | Yes | No – own request |
+| Super Admin | Yes | No – an accountant exists |
+
+**Files**
+- `backend/app/Http/Controllers/Api/HR/EmployeeController.php`
+- `frontend/app/dashboard/accounting/payment-receive/page.tsx`
+- `frontend/app/dashboard/wallet/page.tsx`
+
+**You need to do**
+- Ask the accountant to open Accounting → Payment Receive & Transfer and accept or reject deposit #1 (2,387,252.00 to Coomercial Bank Account).
+
+---
+
+## 2026-12-26 – Login page: new fintech background video
+
+**Problem**
+- You asked for a new background video on the login page.
+
+**What we changed**
+- The login page now plays the new fintech video as its background. It is muted and loops.
+- A dark layer sits on top so the text stays easy to read.
+- If the video cannot play, or a user's computer is set to reduce motion, the page shows the dark gradient instead.
+- The video file was renamed from `public/Animate_fintech_corporate_backgr…_53b87f2a_1080p.mp4` to `public/videos/login-background.mp4`. The old name had a "…" character, which does not work well in web addresses.
+- The drifting glow animation was removed. The data protection points still appear one after another.
+
+**Files**
+- `frontend/app/page.tsx`
+- `frontend/app/globals.css`
+- `frontend/public/videos/login-background.mp4` (moved)
+
+**You need to do**
+- Copy `frontend/public/videos/login-background.mp4` to the live server when you deploy.
+
+---
+
+## 2026-12-26 – Login page: background video replaced with a simple animation
+
+**Problem**
+- The login page played a background video. It was not wanted.
+
+**What we changed**
+- Removed the video.
+- New plain background: a dark gradient with two soft green glows that drift slowly.
+- The sign-in box fades in once, and the data protection points appear one after another.
+- If a user's computer is set to reduce motion, all movement stops.
+- The page also loads faster now, because the video is no longer downloaded.
+
+**Files**
+- `frontend/app/page.tsx`
+- `frontend/app/globals.css`
+
+**You need to do**
+- Nothing is required. The old video file `frontend/public/videos/12716-241674181_medium.mp4` is no longer used. You can delete it if you like.
+
+---
+
+## 2026-12-26 – Login page: new standard design with data protection notes
+
+**Problem**
+- The login page was a plain small box. It did not tell staff how their data and customer data are protected.
+
+**What we changed**
+- New two-part design. On large screens the sign-in form is on the right. On the left a panel, "How we protect your data", lists the real protections:
+  - Passwords are stored only in hashed form. No one can read them.
+  - Too many wrong sign-ins are blocked for a short time (10 tries per minute).
+  - Each user sees only what their role allows.
+  - Deletions and important money changes are recorded in an activity log.
+  - Signing out ends the session on the server.
+- On phones the form comes first and the protection list is below it.
+- Added a show / hide password eye button, a "Caps Lock is on" warning and a loading spinner.
+- Added a clear message when sign-in is blocked for too many tries.
+- Added an "Authorised staff only" notice: do not share your password, staff will never ask for it, and sign out on shared computers.
+- The page lists only protections the system really has. It does not claim two-step sign-in or automatic sign-out after a set time, because the system does not have them.
+- The login itself works the same as before.
+
+**Files**
+- `frontend/app/page.tsx`
+
+---
+
+## 2026-12-26 – Login page: unsafe "Forgot your password?" removed
+
+**Problem**
+- The login page had a "Forgot your password?" link. It let anyone type any user's email and set a new password, with no code and no email check.
+- So anyone who knew a staff email could take over that account, including admin accounts.
+
+**What we changed**
+- Removed the link and the reset pop-up from the login page. In its place: "Forgot your password? Please ask your system administrator to reset it."
+- Removed the open `/api/forgot-password` route and its code on the server. It now returns 404.
+- To reset a password, an admin opens HRM → Employees, edits the employee and types a new password.
+
+**Files**
+- `frontend/app/page.tsx`
+- `backend/routes/api.php`
+- `backend/app/Http/Controllers/AuthController.php`
+
+**You need to do**
+- Deploy this to the live server soon, because the open route is live there now.
+- After deploying, run `php artisan route:clear`.
+- Check the live server's web access log for `POST /api/forgot-password`. If you find calls you do not know about, tell the users of those accounts and reset their passwords.
+
+---
+
+## 2026-12-26 – Reports folder: accuracy check of all reports
+
+**Problem**
+We checked every report in the Reports menu against the real data. These were wrong:
+- Branch Collection, Branch Performance, Branch Repayment, Overall Credit Summary and Top Management showed different "outstanding" figures for the same loans. Some counted paid-off micro credit loans. Mortgage outstanding was left out of the total.
+- Finance "transactions" counted rows with 0 payment (43 instead of 25 real payments).
+- Branch Performance charges counted every loan ever made, not only loans issued in the chosen period.
+- Interest Income and the Accounting Overview counted deleted micro credit payments (316.66). They also counted mortgage interest twice (166.45).
+- Cash Flow counted only paid-off micro credit loans as money paid out. Cash Flow, Loan Disbursement, Income & Expense and the General Ledger also counted rejected finance contracts (4 contracts, 400,000).
+- Loan Receivable used its own outstanding rule and showed wrong days overdue. It did not match the PAR reports.
+- The Employee Hierarchy report did not open for top-level users (server error).
+
+**What we changed**
+- New shared calculator `PortfolioTotals`. All branch and overview reports now use the same rule:
+  - Micro credit: owes = refundable − collected, active (`approved`) loans only.
+  - Finance: still owed on active contracts.
+  - Mortgage: capital owed + interest due on running mortgages.
+- Mortgage outstanding is now in the totals. Branch Collection has a new Mortgage "Pend." column (screen, CSV and PDF), so each row adds up.
+- Finance transactions count real payments only.
+- Branch Performance charges count only loans issued in the period.
+- Interest: deleted payments are left out, and mortgage interest is counted once.
+- Cash Flow, Disbursement, Income & Expense and the General Ledger count issued loans only. Rejected contracts are left out.
+- Loan Receivable takes its rows from the Finance, Micro credit and Mortgage PAR reports. Outstanding = capital owed.
+- The Employee Hierarchy report works again.
+- These are display changes only. No data was changed.
+
+**Checked figures (1–26 Dec 2026)**
+| Report | Figure |
+|---|---|
+| Collected (all products) | 2,414,460.00 |
+| Total outstanding | 22,490,834.64 |
+| Total arrears | 5,422,356.25 |
+| Profit (interest + penalty) | 611,616.06 |
+| Loan receivable (capital) | 16,328,035.34 |
+| Loans paid out | 2,897,000.00 (54 loans) |
+| Team wallets | 15,256,568.21 |
+
+**Files**
+- `backend/app/Services/Reports/PortfolioTotals.php` (new)
+- `backend/app/Http/Controllers/Reports/BranchCollectionReportController.php`
+- `backend/app/Http/Controllers/Reports/BranchPerformanceReportController.php`
+- `backend/app/Http/Controllers/Reports/BranchRepaymentReportController.php`
+- `backend/app/Http/Controllers/Reports/EmployeeHierarchyReportController.php`
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `backend/app/Http/Controllers/Api/AccountingReportsController.php`
+- `backend/app/Http/Controllers/Api/AccountingOverviewController.php`
+- `frontend/app/dashboard/reports/branch-collection/page.tsx`
+
+**You need to do**
+- Owner questions are still open: repayment rate meaning, which charges count as income, and the accounting books (General Ledger, Cash Book, Bank Book, Balance Sheet). No change was made to these.
+- 17 paid-off micro credit loans still hold arrears (169,599.98 in total). You can fix them with the Arrears Checker in Company Settings after you check them.
+
+---
+
+## 2026-12-26 – Mortgage arrears and portfolio reports: correct due dates and days overdue
+
+**Problem**
+- The Arrears report showed "Days Overdue" and "Due Date" from the saved mortgage due date. That date comes from schedule rows that were dated from the entry day, so it was wrong (for example 25 days instead of 278 days).
+- The report used the server (UTC) date, not the Sri Lanka business date.
+
+**What we changed**
+- The Arrears report now works out dates from the contract (start date + one period for each installment), the same rule used for arrears.
+- New columns: Oldest Unpaid, Next Due, and installments late. Days Overdue counts from the oldest unpaid installment.
+- The date filter on the Arrears report now filters by the oldest unpaid date.
+- The Portfolio report "Due Date" column is now "Next Due" from the contract.
+- This is display only. No data was changed.
+- The Mortgage Collection report now shows the transactions as a table only. The card view and the Cards / Table switch were removed.
+- The Mortgages page: the "Charge Summary" box was removed. A "Reports" section was added (same style as Finance) with links to the Arrears, Collection, Profit and Portfolio reports and the Mortgage Report Center.
+
+- New Mortgage PAR (Portfolio at Risk) report: running mortgages, late = has arrears, days late from the oldest unpaid contract installment, capital owed = same figure as the Mortgages Summary. Buckets 1-30, 31-90, over 90 days; PAR 1, 30, 90 %. Charts, CSV and PDF. Card added to the Mortgages page Reports section and a link in the Report Center.
+**Files**
+- `backend/app/Http/Controllers/Api/MortgageController.php`
+- `frontend/app/dashboard/mortgages/reports/arrears/page.tsx`
+- `frontend/app/dashboard/mortgages/reports/portfolio/page.tsx`
+- `frontend/app/dashboard/mortgages/reports/collection/page.tsx`
+- `frontend/app/dashboard/mortgages/page.tsx`
+- `frontend/app/dashboard/mortgages/reports/par/page.tsx` (new)
+- `frontend/app/dashboard/mortgages/reports/page.tsx`
+- `backend/routes/api.php`
+
+---
+
+## 2026-12-26 – Finance / Leasing Outstanding Customers report
+
+**Problem**
+- Microfinance had an Outstanding Customers report, but Finance / Leasing did not.
+
+**What we changed**
+- New report: Finance → Reports → **Finance / Leasing Outstanding Customers** (ninth card).
+- The list shows every active finance that still owes money (balance more than 0), largest first.
+- Still owed = balance after payments. Capital owed = the same figure as the Summary "Asset value" and the PAR report. Arrears = the arrears saved on each finance. Days late = the same calculation as the PAR report.
+- Paid in period: payments in the chosen day or date range (Today, Yesterday, Last 7 days, This month). Default is today. Future dates are not allowed.
+- Show: all outstanding, in arrears, not paid in the period, paid in the period, or contract ended but still owes.
+- Summary charts: Leasing vs Speed Draft, still owed by officer, and still owed by product. The table has a total line.
+- Filters: type, product, officer, and search. You can download the report as CSV or PDF.
+- Checked on 2026-12-26 against the database (all match):
+
+  | Figure | Value |
+  |---|---|
+  | Outstanding finances | 75 (72 customers) |
+  | Still owed | 8,337,371.66 |
+  | Capital owed | 6,358,239.24 (same as the Summary "Asset value") |
+  | Arrears | 867,559.29 |
+  | Paid Dec 1 – 26 | 352,640.00 (25 payments, same as the Collection report) |
+  | Contract ended, still owes | 10 finances |
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php` (`outstandingReport`)
+- `backend/routes/api.php` (GET `finances/reports/outstanding`)
+- `frontend/app/dashboard/finance/reports/leasing-outstanding/page.tsx` (new)
+- `frontend/app/dashboard/finance/page.tsx` (report card)
+
+**You need to do**
+- Nothing.
+
+---
+
+## 2026-12-26 – Finance / Leasing Repayment Report
+
+**Problem**
+- Microfinance had a Repayment report, but Finance / Leasing did not. There was no single view of how well each finance is being repaid.
+
+**What we changed**
+- New report: Finance → Reports → **Finance / Leasing Repayment Report** (seventh card).
+- Rules (they use the saved arrears, the same as the PAR, Not Paid and Active Member reports):
+  - Should have paid by today = paid + arrears.
+  - On-time % = paid ÷ should have paid. A finance with no arrears (or paid ahead) is 100%.
+  - Progress % = paid ÷ contract total.
+  - Rating: Excellent = no arrears, Good = on-time 90% or more, Watch = 70% to 90%, Critical = under 70%. The owner can change these levels.
+  - Days late = same calculation as the PAR report (now shared code, so both always agree).
+  - Month: the payments (amount and count) for each finance in the chosen month. Deleted payments do not count.
+- Finances: Active (default), Settled, or both.
+- Summary charts: still owed by rating, on-time % for Leasing vs Speed Draft, and month payments by officer. A rating table under the charts can be clicked to filter the list.
+- Filters: month, type, product, officer, rating, and search. You can download the report as CSV or PDF.
+- PAR report: the days-late code moved into one shared function. Its numbers did not change (checked: 26 late, PAR 1+ 40.47%).
+- Checked on 2026-12-26 against the database:
+
+  | Figure | Value |
+  |---|---|
+  | Active finances | 75 |
+  | Paid | 5,448,845.00 |
+  | Arrears | 867,559.29 |
+  | On-time repayment | 86.26% |
+  | Ratings | Excellent 49, Good 9, Watch 7, Critical 10 |
+  | Paid in December 2026 | 352,640.00 (25 payments, same as the Collection report) |
+  | Paid in November 2026 | 515,125.00 (45 payments) |
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php` (`repaymentReport`, shared `financeDaysLate`, `parReport` uses it)
+- `backend/routes/api.php` (GET `finances/reports/repayment`)
+- `frontend/app/dashboard/finance/reports/leasing-repayment/page.tsx` (new)
+- `frontend/app/dashboard/finance/page.tsx` (report card)
+
+**You need to do**
+- Check the rating levels (90% / 70%). Tell us if you want other levels.
+
+---
+
+## 2026-12-26 – Finance / Leasing Disbursement Report
+
+**Problem**
+- Microfinance had a Loan Disbursement report, but Finance / Leasing did not.
+
+**What we changed**
+- New report: Finance → Reports → **Finance / Leasing Disbursement Report** (sixth card).
+- It lists the finances started (start date) in the chosen period. Quick buttons: This month, This year, All time.
+- Status: "Issued" (active + settled) by default, the same as the Charges report. You can also choose Active, Settled, Rejected (not paid out) or All.
+- Disbursed = financed amount. This is the same figure the accounting expense summary uses. Charges are shown in their own column and are not taken off. The system does not record whether charges were taken from the payout.
+- Each row shows: date, customer, NIC, officer, type and product, vehicle, disbursed (and down payment), charges, rate and term, installment, contract, paid, still owed (and arrears), status. A total line is at the bottom.
+- Summary charts: disbursed over time (by day, or by month for long periods), Leasing vs Speed Draft, by product, and by officer.
+- Filters: type, product, officer, and search. You can download the report as CSV or PDF.
+- Checked on 2026-12-26 against the database (all match):
+
+  | Period | Finances | Disbursed | Charges |
+  |---|---|---|---|
+  | This month (issued) | 13 | 1,030,000.00 | 58,150.00 |
+  | All time (issued) | 75 | 8,928,190.00 | 537,395.00 |
+  | All time (all statuses) | 79 | 9,328,190.00 | 559,395.00 |
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php` (`disbursementReport`)
+- `backend/routes/api.php` (GET `finances/reports/disbursements`)
+- `frontend/app/dashboard/finance/reports/leasing-disbursement/page.tsx` (new)
+- `frontend/app/dashboard/finance/page.tsx` (report card)
+
+**You need to do**
+- Tell us if charges are taken off the money given to the customer. If they are, we can add a "Net paid out" column.
+
+---
+
+## 2026-12-26 – Finance / Leasing Not Paid Report
+
+**Problem**
+- Microfinance had a Not Paid Customers report, but Finance / Leasing did not. Staff had no follow-up list of finance customers who did not pay.
+
+**What we changed**
+- New report: Finance → Reports → **Finance / Leasing Not Paid Report** (fifth card, after the Active Member Report).
+- Period: one day or a date range (quick buttons: Today, Yesterday, Last 7 days, This month). Default is today. Future dates are not allowed.
+- The list shows active finances that started on or before the period end and have no payment in the period. Deleted payments do not count.
+- "Due" = the finance has arrears, or its next installment date has come. By default the list shows due finances only. Choose "All not paid" to see every finance.
+- To collect = the larger of the arrears and the installment that has come due. Arrears already include passed installments, so nothing is counted twice.
+- Arrears and next due dates are today's figures, also when you choose an older date.
+- Summary charts: Leasing vs Speed Draft, to collect by officer, and time since the last payment.
+- Filters: type, product, officer, and search. You can download the report as CSV or PDF.
+- Checked on 2026-12-26 against the database:
+
+  | Period | Active | Paid | Not paid | Due | To collect |
+  |---|---|---|---|---|---|
+  | Today (Dec 26) | 75 | 0 | 75 | 31 | 896,065.06 |
+  | Dec 1 – 26 | 75 | 25 | 50 | 28 | 884,374.50 |
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php` (`notPaidReport`)
+- `backend/routes/api.php` (GET `finances/reports/not-paid`)
+- `frontend/app/dashboard/finance/reports/leasing-not-paid/page.tsx` (new)
+- `frontend/app/dashboard/finance/page.tsx` (report card)
+
+**You need to do**
+- Nothing.
+
+---
+
+## 2026-12-26 – Finance / Leasing Active Member Report
+
+**Problem**
+- Microfinance had an Active Member report, but Finance / Leasing did not.
+
+**What we changed**
+- New report: Finance → Reports → **Finance / Leasing Active Member Report** (fourth card, after the PAR Report).
+- A member = a customer with at least one active finance. One line per member. Click a member to see each of their finances.
+- Columns: customer, NIC, phone, officer, number of finances, financed, contract total, paid, still owed, arrears, next due date, last paid date.
+- Still owed = balance after payments (`balance_amount`). Arrears = the arrears saved on each finance (same as the PAR report). A member is "in arrears" when any of their finances has arrears.
+- Summary charts: still owed by members up to date vs in arrears, Leasing vs Speed Draft, and still owed by product.
+- Filters: type, product, officer, payment state (up to date / in arrears), and search. You can download the report as CSV or PDF (one line per finance).
+- Checked on 2026-12-26 against the database (all match):
+
+  | Figure | Value |
+  |---|---|
+  | Active members | 72 (3 customers have 2 finances) |
+  | Active finances | 75 (18 Leasing, 57 Speed Draft) |
+  | Contract total | 13,353,184.12 |
+  | Paid | 5,448,845.00 |
+  | Still owed | 8,337,371.66 |
+  | Arrears | 867,559.29 (25 members) |
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php` (`activeMembersReport`)
+- `backend/routes/api.php` (GET `finances/reports/active-members`)
+- `frontend/app/dashboard/finance/reports/leasing-active-members/page.tsx` (new)
+- `frontend/app/dashboard/finance/page.tsx` (report card)
+
+**You need to do**
+- Nothing.
+
+---
+
+## 2026-12-26 – Finance / Leasing Portfolio at Risk (PAR) Report
+
+**Problem**
+- Microfinance had a PAR report, but Finance / Leasing did not. There was no way to see how much finance capital is at risk from late customers.
+
+**What we changed**
+- New report: Finance → Reports → **Finance / Leasing PAR Report** (third card, after the Charges Report).
+- Rules (same as the microfinance PAR):
+  - Active finances only. Settled finances are paid off.
+  - A finance is late when its arrears are more than 0.
+  - Days late = days since the oldest unpaid installment on the contract schedule. When the schedule does not fit the arrears, the days are estimated and marked "(est.)".
+  - Capital owed = the same figure as the Summary "Asset value".
+  - PAR % = capital owed on late finances ÷ all capital owed. PAR 1+, PAR 30+ and PAR 90+ are shown.
+- Groups: Current, 1–30, 31–90, over 90 days late.
+- Summary charts: capital by days late, Leasing vs Speed Draft PAR, and capital at risk by product. A table under the charts shows the same numbers.
+- Filters: type (Leasing / Speed Draft), product, list (late only, all, or one group), and search. You can download the report as CSV or PDF.
+- Checked on 2026-12-26 against the real data:
+
+  | Figure | Value |
+  |---|---|
+  | Active finances | 75 |
+  | Late finances | 26 |
+  | Capital owed | 6,358,239.24 (same as the Summary "Asset value") |
+  | Capital at risk | 2,573,390.20 |
+  | PAR 1+ | 40.47% |
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php` (`parReport`, shared `financeCapitalOwed`)
+- `backend/routes/api.php` (GET `finances/reports/par`)
+- `frontend/app/dashboard/finance/reports/leasing-par/page.tsx` (new)
+- `frontend/app/dashboard/finance/page.tsx` (report card)
+
+**You need to do**
+- Nothing.
+
+---
+
+## 2026-12-26 – New report: Finance / Leasing Charges Report
+
+**Problem**
+- Finance charges could only be seen as totals ("Charges taken" on the Finance page). There was no list of which finance paid which charge.
+
+**What we changed**
+- New report in the Finance → Reports section: **Finance / Leasing Charges Report** (`/dashboard/finance/reports/leasing-charges`).
+  - Contract charges (document, insurance, stamp, processing, other) of finances started in the period, by contract start date. This is the same rule as "Charges taken". Status "Issued" = active + settled (default); you can also pick active, settled, rejected or all.
+  - Extra charges added to a finance later (by charge date) in their own table.
+  - Boxes for each charge type, extra charges and the total.
+  - Summary snapshot with charts: charges by day (or by month for long periods), by charge type, Leasing vs Speed Draft, by product.
+  - By product table, finance list with every charge, CSV and PDF download.
+  - Quick periods: This month, This year, All time. Filters: status, type, product, search.
+- New read-only link: `GET /api/finances/reports/charges?from=&to=&status=`.
+- The chart pieces are now shared (`frontend/app/components/charts/SnapshotCharts.tsx`), so the collection report and the charges report look the same.
+- Also fixed: a code comment for the Finance Summary snapshot had been moved away from its function by the collection report change. No behaviour change.
+- Checked: all time, issued = 75 finances, 537,395.00 (document 297,265.00, insurance 148,820.00, stamp 91,310.00), the same as "Charges taken". Extra charges: 1, 13,200.00. This month: 13 finances, 58,150.00.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `backend/routes/api.php`
+- `frontend/app/components/charts/SnapshotCharts.tsx` (new)
+- `frontend/app/dashboard/finance/reports/leasing-charges/page.tsx` (new)
+- `frontend/app/dashboard/finance/reports/leasing-collection/SummaryCharts.tsx`
+- `frontend/app/dashboard/finance/page.tsx`
+
+---
+
+## 2026-12-26 – Finance / Leasing Collection Report: Summary snapshot with charts
+
+**Problem**
+- The collection report showed only numbers and tables. There was no quick picture of the period.
+
+**What we changed**
+- New "Summary" box under the report header, with a "Snapshot" badge showing the period:
+  - **Daily collection**: one column per day (days with no payment show as empty, up to 62 days). Point at a day to see its total, interest, capital and number of payments.
+  - **Interest and capital**: one bar split into interest (profit) and capital, with amounts and %. Early settlement deductions are noted (not cash).
+  - **Leasing and Speed Draft**: one bar split by finance type, with amounts, % and number of payments.
+  - **By collector**: bars for the top 6 collectors (the rest grouped as "Other").
+- The charts follow all filters on the page (date, type, collector, pay type, search). The By day and By collector tables stay below as the table view.
+- Colors were checked for color-blind readers. Every chart also shows its numbers as text.
+
+**Files**
+- `frontend/app/dashboard/finance/reports/leasing-collection/SummaryCharts.tsx` (new)
+- `frontend/app/dashboard/finance/reports/leasing-collection/page.tsx`
+
+---
+
+## 2026-12-26 – Finance: new Reports section and Finance / Leasing Collection Report
+
+**Problem**
+- The Finance main page had no Reports section. The old "Finance Collection Report" lists loans, not the payments taken in a period.
+
+**What we changed**
+- New "Reports" section on the Finance main page, after "Charges taken". It can be hidden like the other sections. More reports can be added to it later.
+- First report: **Finance / Leasing Collection Report** (`/dashboard/finance/reports/leasing-collection`):
+  - Every payment taken in a date range (default: this month to today). Quick buttons: Today, This month.
+  - Boxes: payments / loans, total collected, interest (profit), capital, Leasing total, Speed Draft total.
+  - Tables: by day, and by collector (click a collector to filter).
+  - Payment list: date, bill no, customer (code, phone), finance # and type, product / vehicle, pay type, collector, amount, interest, capital, arrears after the payment. Early settlements show the interest deducted.
+  - Filters: type (Leasing / Speed Draft), collector, pay type, search. CSV and PDF download.
+- Amount = cash received (payment − refund), the same as the Summary snapshot. "System" interest rows (amount 0) and deleted payments are not counted.
+- New read-only link: `GET /api/finances/reports/collections?from=&to=` (branch rules as other finance screens).
+- Checked for 2026-12-01 to 2026-12-26: 25 payments, 352,640.00 collected, interest 138,709.39, capital 213,930.61. Same as SQL and the Summary snapshot.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `backend/routes/api.php`
+- `frontend/app/dashboard/finance/page.tsx`
+- `frontend/app/dashboard/finance/reports/leasing-collection/page.tsx` (new)
+
+---
+
+## 2026-12-26 – New report: Loan Amount To Be Collected Today (microfinance)
+
+**Problem**
+- There was no report showing which loans have an installment due today and how much money should be collected.
+
+**What we changed**
+- New report in Microfinance → Reports (and on the branch page): "Loan Amount To Be Collected Today".
+- It lists active loans (approved, not on hold or closed) with an installment due on the chosen date (today by default). The date uses the loan schedule (holidays skipped, center meeting day).
+- For each loan:
+  - **Today's installment**.
+  - **Earlier unpaid**: installments before the date − everything paid before the date. Negative = paid ahead (shown in green). Grace days are not used here: an installment due yesterday is still money to collect today.
+  - **To collect** = today's installment + earlier unpaid, kept between 0 and what the customer still owes.
+  - **Paid today**, **Still to collect**, Outstanding, Last paid date and status (Not paid / Part paid / Paid / Covered by money paid ahead).
+- Summary boxes, totals by field officer, filters (date, officer, route, center, loan type, status, search), CSV and PDF download.
+- Tick box "Also show loans with arrears" adds loans with no installment on the date that still have unpaid installments.
+- A holiday date shows a note (office closed, nothing falls due).
+- New link: `GET /api/microfinance/collections/due-today?date=&include_arrears=` (read-only, branch rules as other reports).
+- Checked today (2026-12-26): 105 loans due, today's installments 139,293.61, total to collect 1,131,794.64. On 2026-12-25: paid 72,650.00 of the 74,650.00 collected that day (the other 2,000.00 came from loans with no installment that day).
+
+**Files**
+- `backend/app/Services/Microfinance/DueTodayReport.php` (new)
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+- `backend/routes/api.php`
+- `frontend/app/dashboard/microfinance/reports/due-today/page.tsx` (new)
+- `frontend/app/dashboard/microfinance/page.tsx`
+- `frontend/app/dashboard/branches/[id]/page.tsx`
+
+---
+
+## 2026-12-26 – Customer Payment History pop-up: arrears and loan balance timeline
+
+**Problem**
+- The payment history pop-up of a microfinance loan showed only the payments. It did not show when installments fell due, the arrears, or the loan balance, like the Finance and Mortgage pop-ups do.
+
+**What we changed**
+- New "Arrears & Loan Balance" section in the pop-up, after the summary boxes:
+  - Boxes: Refundable, Total paid, Loan balance now, Arrears now (or "Paid ahead now").
+  - Table in date order: installment due rows and payment rows, with Paid Amount, Arrears Amount, Arrears Balance and Loan Balance.
+  - Due rows say "covered" (paid by money paid ahead), "paid later", or "not paid" with the days late.
+  - Next installment date and the last installment date.
+  - A yellow note when the arrears saved on the loan is different from the schedule (nothing is changed).
+- New read-only link `GET /api/microfinance/loan-requests/{id}/payment-timeline`. It uses the same rule as the night job and the Arrears checker (schedule from the loan end date, holidays skipped, grace days; loan balance = refundable − collected).
+- Checked on all 281 issued loans: "Arrears now" equals the Arrears checker on every loan. On 37 active loans the saved arrears differ from the schedule (these already show in the Arrears checker).
+
+**Files**
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+- `backend/routes/api.php`
+- `frontend/app/dashboard/microfinance/reports/customer-payment-history/page.tsx`
+
+---
+
+## 2026-12-26 – Customer Payment History report: Arrears column
+
+**Problem**
+- The "Issued Loans" table showed Outstanding but not the arrears of each loan.
+
+**What we changed**
+- New "Arrears" column after "Outstanding". It shows the loan's saved arrears (the same value as the collections page and the night job).
+  - More than 0: amount the customer is behind (orange).
+  - Less than 0: shown in green with "paid ahead".
+  - Paid-off loans (released) show 0.00.
+- The saved loan list in the browser uses a new key, so old saved lists without arrears are not shown.
+- Today: 112 active loans are in arrears (4,285,032.18 in total), 47 show 0, none are paid ahead.
+
+**Files**
+- `frontend/app/dashboard/microfinance/reports/customer-payment-history/page.tsx`
+
+---
+
+## 2026-12-26 – Mortgage arrears: use the contract dates (fix too-high arrears)
+
+**Problem**
+- The mortgage list showed the whole payoff amount as arrears on #5, #7 and #8. Example #8: 72,226.39 (capital 69,315.15 + interest 2,911.24), but Payment History showed 57,093.28.
+- Cause: the saved schedule rows of these mortgages were dated from the day they were entered (30 Oct 2026), not from the real start date. So no installment looked late, and the code then fell back to counting everything owed as arrears.
+
+**What we changed**
+- Owner decision: mortgage arrears follow the contract dates, the same rule as the Payment History pop-up and the Arrears checker:
+  - installments past due date + grace days (start date + 1 month for each) − everything paid, kept between 0 and the contract balance.
+- The list, payment save, Summary card and reports all use this one rule now. The "whole balance" fallback is removed.
+- The auto-update uses the Sri Lanka date.
+- New command `php artisan mortgage:recalculate-arrears` (dry run; `--apply` saves; `--id=` for one mortgage). Status is not changed.
+- Data fixed (backup first: `backend/storage/app/backups/mortgage_arrears_before_contract_rule_20261226_122439.sql`):
+
+| Mortgage | Installments due | Due total | Paid | Old arrears | New arrears |
+|---|---|---|---|---|---|
+| #5 | 14 / 36 | 138,810.42 | 42,050.00 | 223,075.75 | 96,760.42 |
+| #7 | 14 / 36 | 155,711.08 | 39,800.00 | 238,728.44 | 115,911.08 |
+| #8 | 12 / 18 | 119,993.28 | 62,900.00 | 72,226.39 | 57,093.28 |
+| #6 | 17 / 30 | 347,565.00 | 369,000.00 | 0.00 | 0.00 |
+
+- Total arrears: 534,030.58 → 269,764.78. Second run changed nothing. A test payment of 5,000 on #8 (rolled back) gave 52,093.28.
+
+**Files**
+- `backend/app/Http/Controllers/Api/MortgageController.php`
+- `backend/app/Console/Commands/RecalculateMortgageArrears.php` (new)
+- `backend/app/Services/Arrears/ArrearsChecker.php`
+
+**You need to do**
+- On live: back up, deploy, then `php artisan mortgage:recalculate-arrears` (check), then `php artisan mortgage:recalculate-arrears --apply`, then `php artisan cache:clear`.
+
+---
+
+## 2026-12-26 – Mortgages main page: Summary (Live Snapshot)
+
+**Problem**
+- The Mortgages main page had no quick view of money figures, like the one on the Finance page.
+
+**What we changed**
+- New "Summary" box with a "Live Snapshot" badge and a Refresh button, after the quick action cards. Every card can be hidden.
+- The server adds up the figures (new link `GET /api/mortgages/summary-snapshot`, today = Sri Lanka date, branch rules as other mortgage pages):
+  - **Total Outstanding**: what the running mortgages need to settle today = capital due + interest due (the same figures a full settlement payment uses).
+  - **Asset Value Total**: capital still out.
+  - **Arrears**: stored arrears of running mortgages and how many are in arrears.
+  - **Imagine Profit**: interest in the payment schedules of running mortgages.
+  - **Today / Month Collection**: money in mortgage payments.
+  - **Today / Month Profit**: interest in those payments (same rule as the mortgage profit report).
+- "Running" = status approved, released, active or arrears. Settled mortgages are paid off and not counted.
+- Checked against the database today: 4 running, outstanding 558,173.58, asset value 548,347.44, arrears 534,030.58 (before the arrears fix above; now 269,764.78), imagine profit 695,401.20, month collection 20,500.00, month profit 166.45. All match.
+
+**Files**
+- `backend/app/Http/Controllers/Api/MortgageController.php`
+- `backend/routes/api.php`
+- `frontend/app/dashboard/mortgages/page.tsx`
+
+---
+
+## 2026-12-26 – Finance main page: Summary (Live Snapshot)
+
+**Problem**
+- The Finance main page had no summary of the portfolio and collections like the Microfinance page.
+
+**What we changed**
+- New **Summary** section on the Finance main page (Live Snapshot). It has the same seven cards as Microfinance, each with a small split for leasing and Speed Draft. Each card can be hidden like other widgets, and a **Refresh** button reloads it.
+  - **Total Outstanding Amount**: what active customers still owe (`balance_amount`, already net of payments).
+  - **Today Collection** / **Month Collection**: cash received (payment − refund) on the business date (Asia/Colombo) / this month, all finance loans.
+  - **Asset Value Total**: capital still out = remaining capital after the last payment (financed amount if nothing is paid). Speed Draft: the draft value less the unpaid interest added to it.
+  - **Imagine Profit**: contract interest of active loans = (balance + total paid) − financed amount.
+  - **Today Profit** / **Month Profit**: interest paid in those payments.
+- The figures are added up on the server by a new endpoint, `GET /api/finances/summary-snapshot`, using the user's branch scope.
+- Checked against direct SQL on 2026-12-26: 75 active loans, outstanding 8,337,371.66, imagine profit 4,858,026.66, month collection 352,640.00, month profit 138,709.39, today 0. All match.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php` (`summarySnapshot`)
+- `backend/routes/api.php`
+- `frontend/app/dashboard/finance/page.tsx`
+
+---
+
+## 2026-12-26 – Finance: early settlement with an interest deduction
+
+**Problem**
+- A finance customer (leasing or Speed Draft) could not settle the loan early with less interest. The only option was to pay the full balance, which for fixed-rate leasing includes the interest of every future installment.
+
+**What we changed**
+- **Early settlement** option in the finance record → Post Collection. Tick it and the system shows:
+  - **Settlement amount**: what clears the loan today with no deduction.
+  - **Capital to pay**: always paid in full.
+  - **Interest still owed**: the maximum deduction. This is the same rule as microfinance early settlement (owner decision 2026-12-11).
+  - **Suggested deduction**, prefilled and editable:
+    - Fixed-rate leasing: installments not yet due × fixed interest per installment. Interest of installments already due is not deducted. Example, loan 136: 6 × 4,740 = 28,440. Settlement 57,660 − 28,440 = customer pays 29,220 (capital 19,740 + interest 9,480).
+    - Speed Draft: settlement = draft value + this month's interest not charged yet. The suggestion is that interest. Example, loan 153: 60,000 + 3,900. If this month's interest was already added as arrears, the maximum is 0.
+  - **Customer pays** = settlement − deduction (the payment amount is filled in automatically).
+- Only **top management** (same people as microfinance early settlement) can give a deduction above 0. Anyone who can collect can settle with deduction 0.
+- The server works out all figures again. It refuses a deduction above the maximum and a payment below settlement − deduction.
+- Saving: the payment row keeps the cash received (`payment_amount`) and the deduction (new column `interest_rebate`). Interest paid = interest less the deduction. Capital is paid in full and the loan becomes **settled** with balance 0. Total paid counts cash only. The loan's contract total becomes the amount actually paid (contract after the deduction).
+- A ledger rebuild (for example after another payment is deleted) keeps the deduction.
+- Collection History shows "Settled early: X deducted" under the interest paid.
+- Checks: tested inside rolled-back transactions with no SMS or WhatsApp sent. Leasing 136 and Speed Draft 153 settled correctly, and a rebuild after settling gave the same figures. Rebuilding all 75 active loans changes no payment rows, balances, totals or arrears compared with before.
+- Noticed, not changed: when a Speed Draft is paid off fully as a normal payment (not with Early settlement), the interest part is saved as "refund". No Speed Draft has been settled yet. Early settlement does not have this problem.
+
+**Files**
+- `backend/database/migrations/2026_12_26_100000_add_interest_rebate_to_finance_collections.php` (new)
+- `backend/app/Models/FinanceCollection.php`
+- `backend/app/Http/Controllers/Api/FinanceController.php` (new `settlementQuote`, settlement handling in `storeCollection` and the ledger rebuild)
+- `backend/routes/api.php` (`GET finances/{finance}/settlement-quote`)
+- `frontend/app/dashboard/finance/collections/page.tsx`
+
+**You need to do**
+- Live server: back up the database, then run `php artisan migrate --path=database/migrations/2026_12_26_100000_add_interest_rebate_to_finance_collections.php` (only this migration; `2026_12_15_100000_add_loan_scope_to_mf_loan_products` is still waiting for your decision).
+- Local database: this migration has already been run. Backup: `backend/storage/app/backups/finance_before_interest_rebate_20261226_115050.sql`.
+
+---
+
+## 2026-12-26 – Penalty uses the rule from Penalty settings; collect pop-up late days fixed
+
+**Problem**
+- Collect Installment pop-up (example RL-TDM-DL-001-L0053) showed **Late days 0** and **Est. penalty 0.00**, while showing "Penalty config 5%".
+- Late days 0 was a bug. The API sends the due date as `2026-12-14T00:00:00.000000Z`, and the pop-up could not read that date. The correct figure: due 2026-12-14, paid 2026-12-26 = 12 days, minus 2 grace days = 10 late days.
+- Root cause of the penalty problem: saving **Company Settings → Penalty settings** deleted every rule and created it again with a new id. Loans store their rule as `rule_<id>`, so after the save on 2026-12-01, 244 loans (117 active) pointed to `rule_1`, which no longer existed.
+  - Saving a payment found no rule and charged 0.
+  - The list and pop-up fell back to the loan's old `penalty_rate` (5%) and showed that instead.
+  - Approving the 4 requested loans on `rule_1` was blocked ("configure an active penalty rule").
+- Real data: penalties were charged until 2026-10-24 (5% of the installment per late day; 450 payments, 984,887.47 in total). None since then.
+
+**What we changed** (owner: "calculate penalty using the selected penalty rules in Company Settings → Penalty settings")
+- New shared class `PenaltyRuleResolver`. The loan list preview, the collect pop-up, saving a payment and loan approval all use it, so the preview always equals the amount charged.
+  - The loan's own rule is used when it exists and is active.
+  - If the loan's rule is missing or switched off, the **microfinance rule from Penalty settings** is used (the first active microfinance rule in that list).
+  - If there is no active microfinance rule at all, the penalty is 0. The loan's old `penalty_rate` is never used.
+- Saving Penalty settings now **keeps rule ids**. New rules get new ids. A removed rule that loans still use is switched off instead of deleted, so loans never point to a missing rule again.
+- Collect pop-up: reads the due date correctly, always shows late days, and shows which rule is used (for example "Rule from Penalty settings: Zero Penalty Daily Loan").
+- Payment split is unchanged: penalty first, then interest, then capital. Penalty is never more than the payment.
+- **Amounts today:** the only active microfinance rule is "Zero Penalty Daily Loan" (0%), so penalty is still 0. As soon as that rule (or the first active microfinance rule) is changed in Penalty settings, the new rate applies to all loans that use it.
+- Test (inside a rolled-back transaction, no SMS): with the settings rule set to 5% of the installment per day, L0053 showed 10 late days and an estimate of 216.67. Saving 433.33 stored penalty 216.67, interest 100.00 and capital 116.66, the same as the estimate.
+
+**Files**
+- `backend/app/Services/Microfinance/PenaltyRuleResolver.php` (new)
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+- `backend/app/Http/Controllers/CompanyController.php`
+- `frontend/app/dashboard/microfinance/collections/page.tsx`
+
+**You need to do**
+- To charge a penalty, open Company Settings → Penalty settings and edit the microfinance rule (type, rate, base, grace days come from each loan). Keep the rule you want at the top of the microfinance rules.
+- Be careful with large rates: penalty is counted from the loan's current due date. For example, at 5% per day DL-L0039 (742 late days) would owe 335,023, and every payment would go to penalty first.
+
+---
+
+## 2026-12-24 – "Print bill" prints on the connected printer
+
+**Problem**
+- The "Print bill" button always opened the browser print window. It did not use the printer connected in Company Settings → Connect device.
+
+**What we changed**
+- **Connect device tab.** Every printer now has a **Use for bills** button (installed, Bluetooth, serial/COM port and network printers). A new "Bill printer on this computer" card at the top shows the chosen printer. It has a receipt paper choice (80 mm or 58 mm) and **Stop using (browser print)**.
+- **Print bill button** (bill pop-up on Microfinance collections, Payments → Bill copy and Finance collections). When a bill printer is chosen, the bill goes straight to that printer and the pop-up shows "Bill sent to …". If printing fails, it shows the reason. A **Browser print** button is always there as a fallback.
+- **Bulk member receipts** (group collection) go to the chosen bill printer too. If the printer fails, they open in the browser print window as before.
+- Printers installed in Windows get the same bill layout as the screen. Bluetooth, serial and network receipt printers get a text bill with the same lines and amounts.
+- The choice is saved on each computer. With no printer chosen, everything works as before.
+
+**Files**
+- `frontend/lib/printerDevices.ts`
+- `frontend/lib/receiptLines.ts` (new)
+- `frontend/app/components/collections/CollectionReceiptBill.tsx`
+- `frontend/app/components/settings/DeviceConnectPanel.tsx`
+- `frontend/app/dashboard/microfinance/collections/page.tsx`
+
+**You need to do**
+- On each computer: Company Settings → Connect device. Click **Use for bills** on the receipt printer, then make one test bill.
+- Installed and network printers need QZ Tray running. Bluetooth printers connected from the browser must be connected again after the browser is restarted, unless Chrome remembers them.
+
+---
+
+## 2026-12-24 – Company Settings: new "Connect device" tab (printers)
+
+**Problem**
+- There was no place to see or test the printers on the computer that prints bills.
+
+**What we changed**
+- New **Connect device** tab in Company Settings, right after **Arrears checker**. All users who can open Company Settings can see it.
+- **Printers installed on this computer.** Lists every Windows printer: paired Bluetooth, network, USB and other. Each one shows its type, port or address and driver, with a filter and a **Test print** button. A web page cannot read the Windows printer list by itself, so this part uses the free print agent **QZ Tray**. If QZ Tray is not running, the tab shows how to install it.
+- **Bluetooth and serial printers (Chrome / Edge).** "Find Bluetooth printer" pairs Bluetooth Low Energy receipt printers. "Add paired Bluetooth / USB port" opens printers already paired in Windows (classic Bluetooth) or connected by USB. Both have a test print and a remove button.
+- **Network printers by IP address.** Save a receipt printer's IP address and port (default 9100). Test print works through QZ Tray.
+- Device settings are saved on each computer (in the browser), not on the server. Nothing in the database changes.
+- Bills still print the same way as before (through the browser print window). This tab only lists, connects and tests devices.
+
+**Files**
+- `frontend/app/components/settings/DeviceConnectPanel.tsx` (new)
+- `frontend/lib/printerDevices.ts` (new)
+- `frontend/app/dashboard/company-settings/page.tsx`
+- `frontend/global.d.ts`
+- `frontend/package.json`, `frontend/package-lock.json` (new package `qz-tray` 2.2.4)
+
+**You need to do**
+- On the live server, run `npm install` in `frontend/` and then build again.
+- On each computer that should list all its printers, install QZ Tray from qz.io/download and keep it running. Click **Allow** when it asks about the website.
+- Pair Bluetooth printers in Windows Settings → Bluetooth & devices first.
+
+---
+
 ## 2026-12-22 – Repayment report: customer phone and center name
 
 **Problem**

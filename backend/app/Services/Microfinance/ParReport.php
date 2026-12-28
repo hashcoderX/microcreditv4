@@ -51,7 +51,7 @@ class ParReport
         $paidByLoan = $loans->isEmpty() ? collect() : MicrofinanceLoanCollection::query()
             ->whereIn('mf_loan_request_id', $loans->pluck('id'))
             ->groupBy('mf_loan_request_id')
-            ->selectRaw('mf_loan_request_id, SUM(collected_amount) AS paid, MAX(collection_date) AS last_paid')
+            ->selectRaw('mf_loan_request_id, SUM(collected_amount) AS paid, SUM(capital_amount) AS capital_paid, MAX(collection_date) AS last_paid')
             ->get()
             ->keyBy('mf_loan_request_id');
 
@@ -84,7 +84,10 @@ class ParReport
                 'installment' => $installment,
                 'paid' => $paid,
                 'still_owed' => round(max($refundable - $paid, 0), 2),
-                'capital_owed' => round(max((float) ($loan->loan_balance ?? 0), 0), 2),
+                // loan_balance; when empty (not set yet), loan amount - capital collected (same as PortfolioTotals).
+                'capital_owed' => round(max($loan->loan_balance !== null
+                    ? (float) $loan->loan_balance
+                    : (float) $loan->loan_amount - (float) ($paidByLoan[$loan->id]->capital_paid ?? 0), 0), 2),
                 'arrears' => round(max($arrears, 0), 2),
                 'paid_ahead' => $arrears < -0.01 ? round(-$arrears, 2) : 0.0,
                 'installments_late' => $arrears > 0.01 && $installment > 0 ? (int) ceil($arrears / $installment - 0.0001) : 0,

@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
+import BranchSnapshot from '@/app/components/BranchSnapshot';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 
 interface Company {
@@ -770,6 +771,16 @@ export default function Branches() {
               </div>
             )}
           </div>
+        ) : null}
+
+        {/* Whole business summary: all branches added together + one row per branch */}
+        {token && !hiddenWidgetKeys.includes(`${widgetPrefix}business_summary`) ? (
+          <BranchSnapshot
+            branchId="all"
+            token={token}
+            apiBase={getApiBaseUrl()}
+            onOpenBranch={(id) => router.push(`/dashboard/branches/${id}`)}
+          />
         ) : null}
 
         {notice && showNoticeWidget ? (

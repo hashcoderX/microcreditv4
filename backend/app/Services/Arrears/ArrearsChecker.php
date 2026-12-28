@@ -29,8 +29,8 @@ use Illuminate\Support\Facades\File;
  *    All terms due = whole remaining amount. Negative = paid ahead. Paid off = 0.
  *  - Finance leasing: contract schedule rule (FinanceController, owner decision 2026-12-03).
  *  - Speed Draft: unpaid monthly interest not yet added after due date + grace (night job rule).
- *  - Mortgage: contract installments due - paid (same as the Payment History pop-up). Shown only:
- *    the mortgage screens still use another rule, so a fix would be overwritten (owner to decide).
+ *  - Mortgage: contract installments due - paid (same as the Payment History pop-up and the mortgage screens,
+ *    owner decision 2026-12-26). Fix with: php artisan mortgage:recalculate-arrears --apply.
  */
 class ArrearsChecker
 {
@@ -438,7 +438,6 @@ class ArrearsChecker
                 sprintf('%d of %d contract installment(s) past due date + %d grace days = %s', $state['installments_due'], $state['installments_total'], $state['grace_days'], $this->money($state['due_total'])),
                 sprintf('Paid so far: %s. Contract total %s, still owed %s.', $this->money($state['paid_total']), $this->money($state['contract_total']), $this->money($state['balance'])),
                 sprintf('Arrears = %s - %s, kept between 0 and what is owed = %s', $this->money($state['due_total']), $this->money($state['paid_total']), $this->money($state['arrears'])),
-                'The mortgage screens use another rule (unpaid schedule rows): ' . $this->money($state['screen_arrears']) . '.',
             ];
 
             $row = $this->finish($row, round((float) $state['arrears'], 2), $state['next_due_date'] ?? $storedDue);

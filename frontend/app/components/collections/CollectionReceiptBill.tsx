@@ -1,8 +1,16 @@
 "use client";
 
-import { Printer, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { CheckCircle2, Monitor, Printer, X, XCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { SOFTWARE_CREDIT } from "@/lib/softwareCredit";
+import {
+  BILL_PRINTER_EVENT,
+  type BillPrinter,
+  billPrinterTypeLabel,
+  printToBillPrinter,
+  readBillPrinter,
+} from "@/lib/printerDevices";
+import { collectionReceiptLines } from "@/lib/receiptLines";
 
 export type CollectionReceipt = {
   bill_no: string;
@@ -156,20 +164,26 @@ export default function CollectionReceiptBill({
 }: Props) {
   const printRef = useRef<HTMLDivElement>(null);
   const [printFormat, setPrintFormat] = useState<ReceiptPrintFormat>(defaultPrintFormat);
+  const [billPrinter, setBillPrinter] = useState<BillPrinter | null>(() => readBillPrinter());
+  const [printing, setPrinting] = useState(false);
+  const [printStatus, setPrintStatus] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    const refresh = () => setBillPrinter(readBillPrinter());
+    window.addEventListener(BILL_PRINTER_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(BILL_PRINTER_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
 
   if (!open || !receipt) return null;
 
-  const handlePrint = (format: ReceiptPrintFormat = printFormat) => {
+  const billDocument = (format: ReceiptPrintFormat, withPrintScript: boolean): string | null => {
     const node = printRef.current;
-    if (!node) return;
-
-    const width = format === "thermal-80" ? 420 : format === "dot-matrix" ? 760 : 820;
-    const height = format === "thermal-80" ? 720 : 900;
-    const printWindow = window.open("", "_blank", `width=${width},height=${height}`);
-    if (!printWindow) return;
-
-    printWindow.document.write(`
-<!DOCTYPE html>
+    if (!node) return null;
+    return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
@@ -178,9 +192,48 @@ export default function CollectionReceiptBill({
 </head>
 <body>
   ${node.innerHTML}
-  <script>window.onload = function(){ window.focus(); window.print(); }</script>
+  ${withPrintScript ? "<script>window.onload = function(){ window.focus(); window.print(); }</script>" : ""}
 </body>
-</html>`);
+</html>`;
+  };
+
+  const handleDevicePrint = async () => {
+    if (!billPrinter) return;
+    const html = billDocument(printFormat, false);
+    if (!html) return;
+    setPrinting(true);
+    setPrintStatus(null);
+    try {
+      await printToBillPrinter(billPrinter, [
+        {
+          html,
+          lines: collectionReceiptLines(receipt, {
+            name: companyName,
+            address: companyAddress,
+            contactNo: companyContactNo,
+          }),
+          paper: printFormat === "thermal-80" ? "thermal" : "page",
+        },
+      ]);
+      setPrintStatus({ type: "ok", text: `Bill sent to ${billPrinter.name}.` });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err || "Printer did not respond.");
+      setPrintStatus({ type: "error", text: `Could not print on ${billPrinter.name}: ${message} Use "Browser print" instead.` });
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const handlePrint = (format: ReceiptPrintFormat = printFormat) => {
+    const html = billDocument(format, true);
+    if (!html) return;
+
+    const width = format === "thermal-80" ? 420 : format === "dot-matrix" ? 760 : 820;
+    const height = format === "thermal-80" ? 720 : 900;
+    const printWindow = window.open("", "_blank", `width=${width},height=${height}`);
+    if (!printWindow) return;
+
+    printWindow.document.write(html);
     printWindow.document.close();
   };
 
@@ -196,7 +249,7 @@ export default function CollectionReceiptBill({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { setPrintStatus(null); onClose(); }}
             className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
           >
             <X className="h-4 w-4" />
@@ -293,18 +346,59 @@ export default function CollectionReceiptBill({
           </div>
         </div>
 
-        <div className="shrink-0 border-t border-slate-200 p-4 flex flex-col sm:flex-row gap-2">
+        <div className="shrink-0 border-t border-slate-200 px-4 pt-3 space-y-2">
+          <p className="text-[11px] text-slate-600 flex items-center gap-1.5">
+            <Printer className="h-3.5 w-3.5" />
+            {billPrinter ? (
+              <>
+                Bill printer: <b className="text-slate-900">{billPrinter.name}</b>
+                <span className="text-slate-400">({billPrinterTypeLabel(billPrinter)})</span>
+              </>
+            ) : (
+              <>No bill printer chosen. Set one in Company Settings → Connect device.</>
+            )}
+          </p>
+          {printStatus ? (
+            <p
+              className={`rounded-lg border px-3 py-2 text-xs font-semibold flex items-start gap-1.5 ${
+                printStatus.type === "ok"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-800"
+              }`}
+            >
+              {printStatus.type === "ok" ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              ) : (
+                <XCircle className="h-4 w-4 shrink-0" />
+              )}
+              {printStatus.text}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="shrink-0 p-4 pt-2 flex flex-col sm:flex-row gap-2">
           <button
             type="button"
-            onClick={() => handlePrint(printFormat)}
-            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-bold text-white"
+            disabled={printing}
+            onClick={() => (billPrinter ? void handleDevicePrint() : handlePrint(printFormat))}
+            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60"
           >
             <Printer className="h-4 w-4" />
-            Print bill
+            {printing ? "Printing..." : "Print bill"}
           </button>
+          {billPrinter ? (
+            <button
+              type="button"
+              onClick={() => handlePrint(printFormat)}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50"
+            >
+              <Monitor className="h-4 w-4" />
+              Browser print
+            </button>
+          ) : null}
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { setPrintStatus(null); onClose(); }}
             className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50"
           >
             Close

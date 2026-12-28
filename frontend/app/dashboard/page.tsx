@@ -1631,7 +1631,7 @@ export default function Dashboard() {
     {
       key: 'setting_ai_assistant',
       icon: '🤖',
-      title: 'AI Assistant',
+      title: 'Saara AI',
       desc: 'Ask questions about live system information',
       color: 'from-cyan-500 to-blue-500',
       path: '/dashboard/assistant',
