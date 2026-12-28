@@ -11,6 +11,22 @@ Each update says:
 
 ---
 
+## 2026-12-28 – Repayment report: 5 empty rows under each center
+
+**Problem**
+- The center-based repayment sheet had no space to write extra lines by hand.
+
+**What we changed**
+- Added 5 empty rows under each center, after the "Center Total" row.
+- The rows show on the screen table and in the downloaded PDF.
+- The CSV download is not changed (it is for data, not for printing).
+- No numbers or totals changed.
+
+**Files**
+- `frontend/app/dashboard/microfinance/reports/repayment/page.tsx`
+
+---
+
 ## 2026-12-28 – Saara AI: new design, modes, and customer privacy fix
 
 **Problem**

@@ -63,6 +63,9 @@ type RepaymentRow = {
 
 const API_BASE = getApiBaseUrl();
 
+// Empty rows printed under each center, so staff can write by hand on the sheet.
+const CENTER_BLANK_ROWS = 5;
+
 const roundMoney = (value: number) => Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
 
 export default function RepaymentReportPage() {
@@ -797,6 +800,10 @@ export default function RepaymentReportPage() {
           '',
         ]);
       });
+
+      for (let blankIndex = 0; blankIndex < CENTER_BLANK_ROWS; blankIndex += 1) {
+        body.push(Array.from({ length: 10 }, () => ({ content: '', styles: { minCellHeight: 20, fillColor: [255, 255, 255] } })));
+      }
     });
 
     body.push([{ content: 'Executive', colSpan: 10 }]);
@@ -1236,6 +1243,14 @@ export default function RepaymentReportPage() {
                           <td className="px-3 py-2">-</td>
                           <td className="px-3 py-2">-</td>
                         </tr>
+
+                        {Array.from({ length: CENTER_BLANK_ROWS }, (_, blankIndex) => (
+                          <tr key={`center-${centerBlock.key}-blank-${blankIndex}`} className="h-10 bg-white border-b border-cyan-100" aria-hidden="true">
+                            {Array.from({ length: 11 }, (_, cellIndex) => (
+                              <td key={cellIndex} className="px-3 py-2">&nbsp;</td>
+                            ))}
+                          </tr>
+                        ))}
                       </Fragment>
                     );
                   })}
