@@ -515,8 +515,9 @@ class MortgageController extends Controller
      * Live snapshot for the Mortgages main page (Summary cards).
      *
      * - Running mortgages: status approved / released / active / arrears (settled = paid off).
-     * - Outstanding: what the customer pays to settle today = due principal + current interest due
-     *   (the same figures storePayment uses for a full settlement).
+     * - Outstanding: due principal + interest due (the same figures storePayment uses for a full settlement).
+     *   Fixed interest: capital + contract interest still owed (= contract total - paid).
+     *   Reducing balance: capital left + the current period's interest.
      * - Asset value: due principal (capital still out, unpaid interest added to it is included).
      * - Imagine profit: interest in the contract schedule of the running mortgages.
      * - Collection / profit: payments in the date range (profit = interest taken, as in the profit report).
@@ -2307,6 +2308,15 @@ class MortgageController extends Controller
             $mortgage->save();
             $this->ensureScheduleRecords($mortgage);
 
+            if ($this->isFixedInterestMortgage($mortgage)) {
+                // Fixed interest: what is owed is the contract (capital + all contract interest).
+                $position = $this->fixedContractPosition($mortgage, 0, 0);
+                if ($position['contract_total'] > 0) {
+                    $mortgage->setAttribute('due_amount', $position['capital_left']);
+                    $mortgage->setAttribute('due_interest_amount', $position['interest_left']);
+                }
+            }
+
             $nextDueDate = $this->resolveNextScheduleDueDate((int) $mortgage->id);
             if ($nextDueDate) {
                 $mortgage->setAttribute('due_date', $nextDueDate->toDateString());
@@ -2373,40 +2383,78 @@ class MortgageController extends Controller
             $totalPrincipalPaid = (float) MortgagePayment::where('mortgage_id', $mortgage->id)->sum('principal_amount');
             $outstandingBefore = round(max($principalBase - $totalPrincipalPaid, 0), 2);
 
-            // Interest-first algorithm:
-            // - If payment < current interest due: all payment is profit and unpaid interest is capitalized to due principal.
-            // - If payment >= current interest due: interest due is profit, remaining amount reduces due principal.
-            // - Next due interest is recalculated from the new due principal.
-            $principalDueBefore = max((float) ($mortgage->due_amount ?? $outstandingBefore), 0);
-            $interestDueBefore = max((float) ($mortgage->due_interest_amount ?? $this->calculateCurrentInterestDue($mortgage, $principalDueBefore)), 0);
-            $totalDueBefore = round($principalDueBefore + $interestDueBefore, 2);
-            $isFullSettlement = $amount >= ($totalDueBefore - 0.01);
+            $fixedBefore = null;
+            if ($this->isFixedInterestMortgage($mortgage)) {
+                $fixedBefore = $this->fixedContractPosition(
+                    $mortgage,
+                    (float) MortgagePayment::where('mortgage_id', $mortgage->id)->sum('interest_amount'),
+                    $totalPrincipalPaid
+                );
+                if ($fixedBefore['contract_total'] <= 0) {
+                    $fixedBefore = null;
+                }
+            }
 
-            if ($isFullSettlement) {
-                $interestPaid = round($interestDueBefore, 2);
-                $principalPaid = round($principalDueBefore, 2);
-                $profitAmount = $interestPaid;
-                $arrearsAmount = 0.0;
-                $newDueAmount = 0.0;
-                $newDueInterest = 0.0;
-                $outstandingAfter = 0.0;
-            } else {
-                $interestPaid = round(min($amount, $interestDueBefore), 2);
-                $profitAmount = $interestPaid;
-                $arrearsAmount = $amount < $interestDueBefore ? round($interestDueBefore - $amount, 2) : 0.0;
-
-                if ($amount >= $interestDueBefore) {
-                    $principalPaid = round($amount - $interestDueBefore, 2);
-                    $principalPaid = min($principalPaid, $principalDueBefore);
-                    $newDueAmount = round(max($principalDueBefore - $principalPaid, 0), 2);
-                } else {
-                    $principalPaid = 0.0;
-                    $unpaidInterest = round($interestDueBefore - $amount, 2);
-                    $newDueAmount = round($principalDueBefore + $unpaidInterest, 2);
+            if ($fixedBefore !== null) {
+                // Fixed interest: profit is the contract interest (one installment's interest first, the rest capital).
+                // What is owed = contract total - everything paid.
+                if ($amount > $fixedBefore['balance'] + 0.01) {
+                    throw ValidationException::withMessages([
+                        'amount' => 'The amount is more than the customer still owes (' . number_format($fixedBefore['balance'], 2) . ').',
+                    ]);
                 }
 
+                $split = $this->fixedPaymentSplit($amount, $fixedBefore);
+                $interestDueBefore = $fixedBefore['interest_left'];
+                $interestPaid = round($split['interest'], 2);
+                $principalPaid = round($split['capital'], 2);
+                $profitAmount = $interestPaid;
+                $arrearsAmount = 0.0; // set from the contract below, once the payment is saved
+                $newDueAmount = round(max($fixedBefore['capital_left'] - $principalPaid, 0), 2);
+                $newDueInterest = round(max($fixedBefore['interest_left'] - $interestPaid, 0), 2);
                 $outstandingAfter = $newDueAmount;
-                $newDueInterest = round($this->calculateCurrentInterestDue($mortgage, $newDueAmount), 2);
+                $isFullSettlement = ($newDueAmount + $newDueInterest) <= 0.01;
+                if ($isFullSettlement) {
+                    $newDueAmount = 0.0;
+                    $newDueInterest = 0.0;
+                    $outstandingAfter = 0.0;
+                }
+            } else {
+                // Reducing balance, interest-first algorithm:
+                // - If payment < current interest due: all payment is profit and unpaid interest is capitalized to due principal.
+                // - If payment >= current interest due: interest due is profit, remaining amount reduces due principal.
+                // - Next due interest is recalculated from the new due principal.
+                $principalDueBefore = max((float) ($mortgage->due_amount ?? $outstandingBefore), 0);
+                $interestDueBefore = max((float) ($mortgage->due_interest_amount ?? $this->calculateCurrentInterestDue($mortgage, $principalDueBefore)), 0);
+                $totalDueBefore = round($principalDueBefore + $interestDueBefore, 2);
+                $isFullSettlement = $amount >= ($totalDueBefore - 0.01);
+
+                if ($isFullSettlement) {
+                    $interestPaid = round($interestDueBefore, 2);
+                    $principalPaid = round($principalDueBefore, 2);
+                    $profitAmount = $interestPaid;
+                    $arrearsAmount = 0.0;
+                    $newDueAmount = 0.0;
+                    $newDueInterest = 0.0;
+                    $outstandingAfter = 0.0;
+                } else {
+                    $interestPaid = round(min($amount, $interestDueBefore), 2);
+                    $profitAmount = $interestPaid;
+                    $arrearsAmount = $amount < $interestDueBefore ? round($interestDueBefore - $amount, 2) : 0.0;
+
+                    if ($amount >= $interestDueBefore) {
+                        $principalPaid = round($amount - $interestDueBefore, 2);
+                        $principalPaid = min($principalPaid, $principalDueBefore);
+                        $newDueAmount = round(max($principalDueBefore - $principalPaid, 0), 2);
+                    } else {
+                        $principalPaid = 0.0;
+                        $unpaidInterest = round($interestDueBefore - $amount, 2);
+                        $newDueAmount = round($principalDueBefore + $unpaidInterest, 2);
+                    }
+
+                    $outstandingAfter = $newDueAmount;
+                    $newDueInterest = round($this->calculateCurrentInterestDue($mortgage, $newDueAmount), 2);
+                }
             }
 
             $mortgage->setAttribute('due_amount', $newDueAmount);
@@ -2461,6 +2509,14 @@ class MortgageController extends Controller
                     $mortgage,
                     Carbon::parse(Carbon::now((string) config('app.business_timezone', 'Asia/Colombo'))->toDateString())
                 ));
+                if ($fixedBefore !== null) {
+                    // Fixed interest: the status follows the contract arrears.
+                    if ((float) $mortgage->arrears_amount > 0.009) {
+                        $mortgage->status = 'arrears';
+                    } elseif ($mortgage->status === 'arrears') {
+                        $mortgage->status = 'active';
+                    }
+                }
             }
             $this->recalculateScheduleInterest($mortgage, $outstandingAfter);
 
@@ -2619,6 +2675,66 @@ class MortgageController extends Controller
             $schedule->status = 'paid';
             $schedule->save();
         }
+    }
+
+    /** Interest type "Fixed" (default) uses the contract's flat interest; only "Reducing Balance" works on the capital left. */
+    public function isFixedInterestMortgage(Mortgage $mortgage): bool
+    {
+        return strtolower(trim((string) ($mortgage->interest_type ?? 'fixed'))) !== 'reducing';
+    }
+
+    /**
+     * Fixed interest: the contract decides the interest (mortgage_schedules rows: principal + interest).
+     * What is still owed = contract capital/interest minus the capital/interest of all payments so far.
+     *
+     * @return array{contract_interest: float, contract_capital: float, contract_total: float, installment_interest: float, interest_left: float, capital_left: float, balance: float}
+     */
+    public function fixedContractPosition(Mortgage $mortgage, float $interestPaid, float $capitalPaid): array
+    {
+        $rows = MortgageSchedule::query()
+            ->where('mortgage_id', $mortgage->id)
+            ->orderBy('installment_no')
+            ->get(['interest', 'principal']);
+
+        $contractInterest = (int) round((float) $rows->sum('interest') * 100);
+        $contractCapital = (int) round((float) $rows->sum('principal') * 100);
+        $installmentInterest = $rows->isEmpty() ? 0 : (int) round((float) $rows->first()->interest * 100);
+        $interestLeft = max($contractInterest - (int) round($interestPaid * 100), 0);
+        $capitalLeft = max($contractCapital - (int) round($capitalPaid * 100), 0);
+
+        return [
+            'contract_interest' => $contractInterest / 100,
+            'contract_capital' => $contractCapital / 100,
+            'contract_total' => ($contractInterest + $contractCapital) / 100,
+            'installment_interest' => $installmentInterest / 100,
+            'interest_left' => $interestLeft / 100,
+            'capital_left' => $capitalLeft / 100,
+            'balance' => ($interestLeft + $capitalLeft) / 100,
+        ];
+    }
+
+    /**
+     * Fixed interest split of one payment (same rule as microfinance):
+     * interest first, up to one installment's contract interest; the rest is capital (capped at the capital left);
+     * anything more (capital already fully paid) is interest. Never more interest than the contract interest left.
+     *
+     * @param array{installment_interest: float, interest_left: float, capital_left: float} $position
+     * @return array{interest: float, capital: float}
+     */
+    public function fixedPaymentSplit(float $amount, array $position): array
+    {
+        $left = max((int) round($amount * 100), 0);
+        $interestLeft = (int) round($position['interest_left'] * 100);
+        $capitalLeft = (int) round($position['capital_left'] * 100);
+
+        $interest = min($left, (int) round($position['installment_interest'] * 100), $interestLeft);
+        $left -= $interest;
+        $capital = min($left, $capitalLeft);
+        $left -= $capital;
+        $extra = min($left, $interestLeft - $interest);
+        $interest += $extra;
+
+        return ['interest' => $interest / 100, 'capital' => $capital / 100];
     }
 
     private function calculateCurrentInterestDue(Mortgage $mortgage, float $principal): float

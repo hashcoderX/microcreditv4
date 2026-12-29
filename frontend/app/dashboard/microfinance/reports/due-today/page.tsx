@@ -108,6 +108,7 @@ export default function DueTodayReportPage() {
   const [routeFilter, setRouteFilter] = useState('all');
   const [centerFilter, setCenterFilter] = useState('all');
   const [scopeFilter, setScopeFilter] = useState('all');
+  const [productFilter, setProductFilter] = useState('all');
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | DueState>('all');
   const [keyword, setKeyword] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -146,6 +147,11 @@ export default function DueTodayReportPage() {
   const officerOptions = useMemo(() => optionsOf(rows, (row) => row.field_officer), [rows]);
   const routeOptions = useMemo(() => optionsOf(rows, (row) => row.route), [rows]);
   const centerOptions = useMemo(() => optionsOf(rows, (row) => row.center), [rows]);
+  // Product list follows the chosen loan type.
+  const productOptions = useMemo(
+    () => optionsOf(rows.filter((row) => scopeFilter === 'all' || row.loan_scope === scopeFilter), (row) => row.product),
+    [rows, scopeFilter]
+  );
 
   const filtered = useMemo(() => {
     const term = keyword.trim().toLowerCase();
@@ -154,6 +160,7 @@ export default function DueTodayReportPage() {
       if (routeFilter !== 'all' && row.route !== routeFilter) return false;
       if (centerFilter !== 'all' && row.center !== centerFilter) return false;
       if (scopeFilter !== 'all' && row.loan_scope !== scopeFilter) return false;
+      if (productFilter !== 'all' && row.product !== productFilter) return false;
       if (stateFilter === 'open' && (row.state === 'paid' || row.state === 'covered')) return false;
       if (stateFilter !== 'all' && stateFilter !== 'open' && row.state !== stateFilter) return false;
       if (term) {
@@ -162,7 +169,7 @@ export default function DueTodayReportPage() {
       }
       return true;
     });
-  }, [rows, officerFilter, routeFilter, centerFilter, scopeFilter, stateFilter, keyword]);
+  }, [rows, officerFilter, routeFilter, centerFilter, scopeFilter, productFilter, stateFilter, keyword]);
 
   const summary = useMemo(() => {
     const sum = (pick: (row: DueRow) => number) => filtered.reduce((acc, row) => acc + pick(row), 0);
@@ -208,6 +215,7 @@ export default function DueTodayReportPage() {
       `Route: ${routeFilter === 'all' ? 'All' : routeFilter}`,
       `Center: ${centerFilter === 'all' ? 'All' : centerFilter}`,
       `Loan type: ${scopeFilter === 'all' ? 'All' : LOAN_SCOPE_LABELS[scopeFilter] || scopeFilter}`,
+      `Loan product: ${productFilter === 'all' ? 'All' : productFilter}`,
       `Status: ${stateFilter === 'all' ? 'All' : stateFilter === 'open' ? 'Still to collect' : stateInfo(stateFilter).label}`,
       includeArrears ? 'Includes loans with arrears and no installment today' : 'Installments due on the date',
     ].join(' | ');
@@ -365,10 +373,19 @@ export default function DueTodayReportPage() {
             </div>
             <div>
               <label className={labelClass}>Loan Type</label>
-              <select value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value); resetPage(); }} className={`block ${selectClass}`}>
+              <select value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value); setProductFilter('all'); resetPage(); }} className={`block ${selectClass}`}>
                 <option value="all">All Types</option>
                 {Object.entries(LOAN_SCOPE_LABELS).map(([key, label]) => (
                   <option key={key} value={key}>{label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={labelClass}>Loan Product</label>
+              <select value={productFilter} onChange={(e) => { setProductFilter(e.target.value); resetPage(); }} className={`block ${selectClass}`}>
+                <option value="all">All Products</option>
+                {productOptions.map((value) => (
+                  <option key={value} value={value}>{value}</option>
                 ))}
               </select>
             </div>
@@ -398,6 +415,7 @@ export default function DueTodayReportPage() {
                 setRouteFilter('all');
                 setCenterFilter('all');
                 setScopeFilter('all');
+                setProductFilter('all');
                 setStateFilter('all');
                 setIncludeArrears(false);
                 setKeyword('');

@@ -402,6 +402,40 @@ class FinanceController extends Controller
             || $this->userMatchesRoleKeyword($user, 'md');
     }
 
+    /**
+     * Collection screens: who sees every finance (of their branch).
+     * Admins / directors, and office staff who take payments for any customer at the counter.
+     * Everyone else (field officers, other staff) sees only the finances assigned to them.
+     */
+    private function canSeeAllFinanceCollections(?User $user): bool
+    {
+        if ($this->hasPrivilegedFinanceApprovalAccess($user)) {
+            return true;
+        }
+
+        foreach (['cashier', 'accountant', 'branch manager'] as $keyword) {
+            if ($this->userMatchesRoleKeyword($user, $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Only finances assigned to this account: its employee is the responsible officer, or it is the branch manager. */
+    private function applyAssignedFinanceScope($query, ?User $user): void
+    {
+        $userId = (int) ($user?->id ?? 0);
+        $employeeId = (int) ($user?->employee_id ?? 0);
+
+        $query->where(function ($q) use ($userId, $employeeId) {
+            $q->where('branch_manager_user_id', $userId);
+            if ($employeeId > 0) {
+                $q->orWhere('responsible_officer_employee_id', $employeeId);
+            }
+        });
+    }
+
     private function isSuperAdminUser(?User $user): bool
     {
         if (!$user) {
@@ -1563,6 +1597,233 @@ class FinanceController extends Controller
     }
 
     /**
+     * Finance / Leasing "amount to be collected today" (same idea as the microfinance Due Today report).
+     *
+     * Who sees what (decided here, so the browser cannot widen it):
+     *  - Admin / privileged users: every finance in their branch scope, with an optional officer filter.
+     *  - Everyone else: only finances assigned to their account
+     *    (responsible officer = their employee record, or branch manager = their user).
+     *
+     * Figures are the position at the START of the date; payments on the date are "paid today".
+     *  - Active finances, plus finances that a payment on the date paid off.
+     *  - Leasing: contract schedule (financeContractSchedule). Earlier unpaid = installments due before the
+     *    date - paid before the date (negative = paid ahead), never more than still owed. After the last due
+     *    date everything still owed is earlier unpaid. Grace days are not used: an installment due yesterday
+     *    is still money to collect today (same as microfinance).
+     *  - Speed Draft: due when its open due date is on or before the date. Installment = that month's interest.
+     *    Earlier unpaid = arrears (unpaid interest already added to the draft value).
+     *  - To collect = installment + earlier unpaid (0 .. still owed). Still to collect = to collect - paid today.
+     */
+    public function dueTodayReport(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'include_arrears' => ['nullable', 'boolean'],
+            'officer_employee_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $today = $this->businessToday()->toDateString();
+        $date = (string) ($validated['date'] ?? $today);
+        $includeArrears = filter_var($validated['include_arrears'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        /** @var User|null $user */
+        $user = $request->user();
+        $seeAll = $this->canSeeAllFinanceCollections($user);
+        $employeeId = (int) ($user?->employee_id ?? 0);
+
+        $paidOffOnDate = FinanceCollection::query()
+            ->whereDate('payment_date', $date)
+            ->where('payment_amount', '>', 0)
+            ->select('finance_id');
+
+        $query = Finance::query()
+            ->with(['customer:id,customer_code,first_name,last_name,phone'])
+            ->where(function ($q) use ($paidOffOnDate) {
+                $q->where('status', 'active')
+                    ->orWhere(fn ($settled) => $settled->where('status', 'settled')->whereIn('id', $paidOffOnDate));
+            })
+            ->where(fn ($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', $date))
+            ->orderBy('id');
+        $this->applyFinanceBranchScope($query, $request);
+
+        if (!$seeAll) {
+            // Only finances assigned to the logged-in account.
+            $this->applyAssignedFinanceScope($query, $user);
+        } elseif ((int) ($validated['officer_employee_id'] ?? 0) > 0) {
+            $query->where('responsible_officer_employee_id', (int) $validated['officer_employee_id']);
+        }
+
+        $finances = $query->get();
+
+        $collections = $finances->isEmpty() ? collect() : FinanceCollection::query()
+            ->whereIn('finance_id', $finances->pluck('id'))
+            ->orderBy('payment_date')
+            ->orderBy('id')
+            ->get(['id', 'finance_id', 'payment_date', 'payment_amount', 'refund_amount', 'arrears', 'remaining_capital', 'meta'])
+            ->groupBy('finance_id');
+
+        $officerIds = $finances->pluck('responsible_officer_employee_id')->filter()->unique();
+        if ($seeAll) {
+            $officerScope = Finance::query()->where('status', 'active')->whereNotNull('responsible_officer_employee_id');
+            $this->applyFinanceBranchScope($officerScope, $request);
+            $officerIds = $officerIds->merge($officerScope->distinct()->pluck('responsible_officer_employee_id'))->unique();
+        }
+        $officerNames = Employee::query()
+            ->whereIn('id', $officerIds->values())
+            ->get(['id', 'first_name', 'last_name'])
+            ->mapWithKeys(fn ($employee) => [(int) $employee->id => trim(((string) $employee->first_name) . ' ' . ((string) $employee->last_name))]);
+        $branchNames = Company::query()->whereIn('id', $finances->pluck('branch_id')->filter()->unique())->pluck('name', 'id');
+
+        $dayOf = static fn ($collection): string => substr((string) $collection->payment_date, 0, 10);
+        $netPaid = static fn ($collection): float => max((float) $collection->payment_amount - (float) ($collection->refund_amount ?? 0), 0);
+
+        $rows = [];
+        foreach ($finances as $finance) {
+            $history = $collections->get($finance->id, collect());
+            $before = $history->filter(fn ($c) => $dayOf($c) < $date);
+            $onDate = $history->filter(fn ($c) => $dayOf($c) === $date);
+            $after = $history->filter(fn ($c) => $dayOf($c) > $date);
+            $paidBefore = round((float) $before->sum($netPaid), 2);
+            $paidToday = round((float) $onDate->sum($netPaid), 2);
+            $paidAfter = round((float) $after->sum($netPaid), 2);
+            $lastPaid = $before->filter(fn ($c) => (float) $c->payment_amount > 0)->last();
+            $isDraft = self::isDraftLoanProductType((string) ($finance->product_type ?? ''));
+
+            $installmentNo = null;
+            $terms = null;
+            $nextDue = null;
+            if ($isDraft) {
+                // Speed Draft position at the start of the date.
+                $latestBefore = $before->last();
+                $changedSince = $onDate->isNotEmpty() || $after->isNotEmpty();
+                if (!$changedSince) {
+                    // Nothing recorded on or after the date: the stored figures are the start-of-day figures.
+                    $owed = round(max((float) ($finance->balance_amount ?? 0), 0), 2);
+                    $earlier = round(max((float) ($finance->arrears ?? 0), 0), 2);
+                    $openDue = $finance->due_date ? substr((string) $finance->due_date, 0, 10) : null;
+                    $interest = round(max((float) ($finance->installment_amount ?? 0), 0), 2);
+                } else {
+                    $owed = round(max($latestBefore ? (float) $latestBefore->remaining_capital : (float) ($finance->financed_amount ?? 0), 0), 2);
+                    $earlier = round(max($latestBefore ? (float) $latestBefore->arrears : 0, 0), 2);
+                    $meta = $latestBefore && is_array($latestBefore->meta) ? $latestBefore->meta : [];
+                    $openDue = match (true) {
+                        $latestBefore === null => $this->resolveFinanceFirstDueDate($finance)->toDateString(),
+                        ($meta['model'] ?? '') === self::SPEED_DRAFT_ARREARS_MODEL && !empty($meta['next_due_date']) => substr((string) $meta['next_due_date'], 0, 10),
+                        default => $this->computeNextDueDate(Carbon::parse($dayOf($latestBefore))->startOfDay(), 'monthly')->toDateString(),
+                    };
+                    $interest = round($owed * ((float) ($finance->interest_rate ?? 0)) / 12 / 100, 2);
+                }
+                if ($owed <= 0.009) {
+                    continue;
+                }
+                $due = $openDue !== null && $openDue <= $date;
+                $todayInstallment = $due ? $interest : 0.0;
+                $installmentAmount = $interest;
+                $dueDate = $openDue;
+                $nextDue = $due ? null : $openDue;
+                $toCollect = round(max($todayInstallment + $earlier, 0), 2);
+                $stillOwedAfter = round(max($owed + $todayInstallment - $paidToday, 0), 2);
+            } else {
+                // Leasing: contract schedule.
+                $owed = round(max((float) ($finance->balance_amount ?? 0) + $paidToday + $paidAfter, 0), 2);
+                $schedule = $this->financeContractSchedule($finance);
+                if ($owed <= 0.009 || empty($schedule)) {
+                    continue;
+                }
+                $terms = count($schedule);
+                $dueBefore = 0.0;
+                $dueBeforeCount = 0;
+                $todayAmount = 0.0;
+                foreach ($schedule as $index => $item) {
+                    $itemDate = $item['due_date']->toDateString();
+                    if ($itemDate < $date) {
+                        $dueBefore = round($dueBefore + $item['amount'], 2);
+                        $dueBeforeCount++;
+                    } elseif ($itemDate === $date) {
+                        $todayAmount = round($todayAmount + $item['amount'], 2);
+                        $installmentNo = $index + 1;
+                    } elseif ($nextDue === null) {
+                        $nextDue = $itemDate;
+                    }
+                }
+                $earlier = $dueBeforeCount >= $terms
+                    ? $owed
+                    : round(min($dueBefore - $paidBefore, $owed), 2);
+                $due = $installmentNo !== null;
+                $todayInstallment = $due ? round(min($todayAmount, $owed), 2) : 0.0;
+                $installmentAmount = round(max((float) ($finance->installment_amount ?? 0), 0), 2);
+                $dueDate = $due ? $date : null;
+                $toCollect = round(min(max($todayInstallment + $earlier, 0), $owed), 2);
+                $stillOwedAfter = round(max($owed - $paidToday, 0), 2);
+            }
+
+            if (!$due && !($includeArrears && $earlier > 0.009)) {
+                continue;
+            }
+
+            $stillToCollect = round(max($toCollect - $paidToday, 0), 2);
+            $state = match (true) {
+                $toCollect <= 0.009 => 'covered',
+                $paidToday <= 0.009 => 'not_paid',
+                $stillToCollect <= 0.009 => 'paid',
+                default => 'part_paid',
+            };
+            $customer = $finance->customer;
+            $vehicle = is_array($finance->vehicle_details) ? $finance->vehicle_details : [];
+            $officerId = (int) ($finance->responsible_officer_employee_id ?? 0);
+
+            $rows[] = [
+                'id' => (int) $finance->id,
+                'customer_id' => (int) $finance->customer_id,
+                'customer_code' => (string) ($customer?->customer_code ?? ''),
+                'customer_name' => trim(((string) ($customer?->first_name ?? '')) . ' ' . ((string) ($customer?->last_name ?? ''))),
+                'phone' => (string) ($customer?->phone ?? ''),
+                'branch' => (string) ($branchNames[(int) $finance->branch_id] ?? ''),
+                'officer_employee_id' => $officerId > 0 ? $officerId : null,
+                'officer' => (string) ($officerNames[$officerId] ?? '') ?: 'Unassigned',
+                'type' => $isDraft ? 'speed_draft' : 'leasing',
+                'product' => (string) ($finance->product_type ?: $finance->finance_type ?: ''),
+                'vehicle_no' => (string) ($vehicle['vehicle_no'] ?? $finance->asset_reference ?? ''),
+                'frequency' => $isDraft ? 'monthly' : (string) ($finance->installment_frequency ?? ''),
+                'status' => (string) $finance->status,
+                'due_today' => $due,
+                'due_date' => $dueDate,
+                'installment_no' => $installmentNo,
+                'terms_count' => $terms,
+                'installment_amount' => $installmentAmount,
+                'today_installment' => $todayInstallment,
+                'earlier_unpaid' => $earlier,
+                'to_collect' => $toCollect,
+                'paid_today' => $paidToday,
+                'still_to_collect' => $stillToCollect,
+                'still_owed' => $stillOwedAfter,
+                'last_paid_date' => $lastPaid ? $dayOf($lastPaid) : null,
+                'next_due_date' => $nextDue,
+                'state' => $state,
+            ];
+        }
+
+        usort($rows, static fn ($a, $b) => [$a['officer'], -$a['still_to_collect'], $a['id']] <=> [$b['officer'], -$b['still_to_collect'], $b['id']]);
+
+        $officers = $officerNames
+            ->map(fn ($name, $id) => ['id' => (int) $id, 'name' => $name !== '' ? $name : 'Employee #' . $id])
+            ->sortBy('name')
+            ->values();
+
+        return response()->json([
+            'date' => $date,
+            'today' => $today,
+            'scope' => $seeAll ? 'all' : 'mine',
+            'viewer' => [
+                'name' => trim((string) ($user?->name ?? '')),
+                'employee_id' => $employeeId > 0 ? $employeeId : null,
+            ],
+            'officers' => $seeAll ? $officers : [],
+            'rows' => $rows,
+        ]);
+    }
+
+    /**
      * Disbursement report for finance / leasing.
      * - Finances started (start_date) in the period. Status "issued" (default) = active + settled, same as the
      *   Charges report; rejected finances were never paid out.
@@ -2229,6 +2490,16 @@ class FinanceController extends Controller
         $viewer = $request->user();
         $viewerUser = $viewer instanceof User ? $viewer : null;
 
+        // Collection screen: an officer sees only the finances assigned to them.
+        // The server decides who may see all; the request can only ask for the scope, never widen it.
+        $collectorScope = null;
+        if (filter_var($request->get('collector_scope', false), FILTER_VALIDATE_BOOLEAN)) {
+            $collectorScope = $this->canSeeAllFinanceCollections($viewerUser) ? 'all' : 'mine';
+            if ($collectorScope === 'mine') {
+                $this->applyAssignedFinanceScope($query, $viewerUser);
+            }
+        }
+
         $data = $query->paginate($perPage);
         // Arrears are not re-calculated here any more (a list request must not write to the database).
         // They are kept up to date by the night job finance:recalculate-arrears (00:15 Asia/Colombo),
@@ -2242,6 +2513,13 @@ class FinanceController extends Controller
 
             return $finance;
         });
+
+        if ($collectorScope !== null) {
+            $payload = $data->toArray();
+            $payload['collector_scope'] = $collectorScope;
+
+            return response()->json($payload);
+        }
 
         return response()->json($data);
     }

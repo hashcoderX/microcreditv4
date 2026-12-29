@@ -390,6 +390,7 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::get('finances/reports/par', [FinanceController::class, 'parReport']);
     Route::get('finances/reports/active-members', [FinanceController::class, 'activeMembersReport']);
     Route::get('finances/reports/not-paid', [FinanceController::class, 'notPaidReport']);
+    Route::get('finances/reports/due-today', [FinanceController::class, 'dueTodayReport']);
     Route::get('finances/reports/disbursements', [FinanceController::class, 'disbursementReport']);
     Route::get('finances/reports/repayment', [FinanceController::class, 'repaymentReport']);
     Route::get('finances/reports/customer-history', [FinanceController::class, 'customerHistoryReport']);

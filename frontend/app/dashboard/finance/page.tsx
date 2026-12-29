@@ -8,7 +8,7 @@ import axios from 'axios';
 import { getApiBaseUrl } from '@/lib/api';
 import { logoutUser } from '@/lib/logout';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
-import { Banknote, ClipboardCheck, FileBarChart2, HandCoins, House, Receipt, ReceiptText, ShieldAlert, UserCog, UserX, Users, Wallet, TrendingUp, History, Scale, type LucideIcon } from 'lucide-react';
+import { Banknote, ClipboardCheck, FileBarChart2, HandCoins, House, Receipt, ReceiptText, ShieldAlert, UserCog, UserX, Users, Wallet, TrendingUp, History, Scale, Hourglass, type LucideIcon } from 'lucide-react';
 
 type AuthUser = {
   name?: string;
@@ -67,6 +67,13 @@ const operationItems: OperationItem[] = [
 
 // Reports section (after Charges Taken). Add more reports here.
 const reportItems: OperationItem[] = [
+  {
+    key: 'leasing_due_today',
+    title: 'Finance / Lease Amount To Be Collected Today',
+    description: 'Finances due today: amount to collect, paid today and still to collect. Staff see only finances assigned to their account.',
+    path: '/dashboard/finance/reports/leasing-due-today',
+    icon: Hourglass,
+  },
   {
     key: 'leasing_collection',
     title: 'Finance / Leasing Collection Report',

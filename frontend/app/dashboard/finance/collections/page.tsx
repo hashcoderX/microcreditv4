@@ -363,6 +363,8 @@ export default function FinanceCollectionsPage() {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<FinanceRow[]>([]);
   const [loadError, setLoadError] = useState('');
+  // 'mine' = the server shows only the finances assigned to this account (field officer).
+  const [collectorScope, setCollectorScope] = useState<'all' | 'mine' | ''>('');
   const [reloadingRows, setReloadingRows] = useState(false);
   const [hiddenWidgetKeys, setHiddenWidgetKeys] = useState<string[]>([]);
   const [widgetNotice, setWidgetNotice] = useState('');
@@ -575,7 +577,7 @@ export default function FinanceCollectionsPage() {
       let lastPage = 1;
 
       do {
-        const response = await fetch(`/api/finances?per_page=${perPage}&page=${currentPage}`, {
+        const response = await fetch(`/api/finances?per_page=${perPage}&page=${currentPage}&collector_scope=1`, {
           headers: {
             Authorization: `Bearer ${authToken}`,
             Accept: 'application/json',
@@ -591,6 +593,9 @@ export default function FinanceCollectionsPage() {
             ? payload
             : [];
         allRows.push(...(data as FinanceRow[]));
+        if (currentPage === 1) {
+          setCollectorScope(payload?.collector_scope === 'mine' ? 'mine' : payload?.collector_scope === 'all' ? 'all' : '');
+        }
 
         lastPage = Number.isFinite(Number(payload?.last_page)) ? Number(payload.last_page) : 1;
         currentPage += 1;
@@ -1479,6 +1484,12 @@ export default function FinanceCollectionsPage() {
           </div>
         ) : null}
 
+        {collectorScope === 'mine' ? (
+          <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-2 text-sm font-medium text-cyan-900">
+            Showing only the finances assigned to your account ({displayName}) as responsible officer or branch manager.
+          </div>
+        ) : null}
+
         {!showAnyWidget ? (
           <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-5 text-sm font-semibold text-cyan-900">
             All widgets are currently hidden. Use `Restore Hidden Widgets` from the main dashboard to show them again.
@@ -1632,7 +1643,11 @@ export default function FinanceCollectionsPage() {
             <div className="rounded-lg border border-cyan-100 bg-cyan-50/35 p-8 text-center">
               <HandCoins className="h-10 w-10 text-cyan-700 mx-auto" />
               <p className="mt-3 text-lg font-bold text-slate-900">No collection records found</p>
-              <p className="mt-1 text-sm text-slate-600">Adjust your search or filter to view finance collection accounts.</p>
+              <p className="mt-1 text-sm text-slate-600">
+                {collectorScope === 'mine' && rows.length === 0
+                  ? 'No finances are assigned to your account yet. Ask your manager to set you as the responsible officer.'
+                  : 'Adjust your search or filter to view finance collection accounts.'}
+              </p>
             </div>
           ) : visibleTableColumns.length === 0 ? (
             <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-4 text-sm font-medium text-cyan-900">

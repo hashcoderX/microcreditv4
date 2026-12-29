@@ -421,7 +421,7 @@ export default function MortgagesDashboard() {
           label: 'Total Outstanding Amount',
           value: lkr(snapshotData.total_outstanding),
           tone: 'bg-amber-500',
-          note: `${snapshotData.active_mortgages} running · amount to settle today (capital + interest due)`,
+          note: `${snapshotData.active_mortgages} running · still owed (capital + interest)`,
         },
         {
           key: 'today_collection',

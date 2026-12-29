@@ -11,6 +11,114 @@ Each update says:
 
 ---
 
+## 2026-12-29 – Mortgage profit follows the Interest Type (Fixed / Reducing Balance)
+
+**Problem**
+- Mortgage #6: the payment of 20,500.00 on 2026-12-25 showed profit 166.45. It should be 11,745.00.
+- Since 2026-11-22 the code reads the mortgage rate as a yearly rate (4.5 → 0.375% a month). The 4 mortgages were entered with a monthly rate (4.5% a month), so the next interest was about 12 times too small.
+- All payments were split by "interest on the capital left", even when the mortgage Interest Type is **Fixed**. So the profit, the balance and the settle amount did not follow the contract. Example #6: the system would settle for 24,143.00, but the contract says 244,350.00 is still owed.
+
+**What we changed**
+- **Fixed** mortgages now use the contract interest (the schedule). Each payment takes interest first, up to one installment's interest, and the rest is capital (same rule as microfinance loans). Anything more goes to interest only when the capital is fully paid.
+- Fixed: what the customer owes = contract total − paid. A payment more than that is refused. The mortgage is settled when the whole contract is paid.
+- Fixed: "Due amount" = capital still owed, "Interest due" = contract interest still owed. So the Outstanding totals on the reports = contract balance.
+- Fixed: status follows the contract arrears (arrears / active).
+- **Reducing Balance** mortgages work as before (interest on the capital left).
+- New repair command `php artisan mortgage:repair-fixed-interest` (dry run; `--details` lists every payment; `--apply` saves). It re-splits all payments of Fixed mortgages by the same rule and fixes the stored balances. Running it twice changes nothing.
+
+**Files**
+- `backend/app/Http/Controllers/Api/MortgageController.php`
+- `backend/app/Console/Commands/RepairMortgageFixedInterest.php`
+
+- Mortgages page Summary: the "Total outstanding" note now says "still owed (capital + interest)".
+- Applied on this database 2026-12-29 (backup `backend/storage/app/backups/mortgage_fixed_interest_20261229_183129.sql`): 35 payments and 4 mortgages fixed; a second run changed nothing. Payment of #6 on 2026-12-25 is now profit 11,745.00 + capital 8,755.00. Month profit (December) 166.45 → 11,745.00.
+
+**Files (also)**
+- `frontend/app/dashboard/mortgages/page.tsx`
+
+**You need to do**
+- On the live server: back up `mortgage_payments` and `mortgages`, then run `php artisan mortgage:repair-fixed-interest` (check), then with `--apply`, then `php artisan cache:clear`.
+- Past months' mortgage profit in reports will go up (about +87,000 in total for these 4 mortgages). If staff commission is based on company profit, payroll worked out for those months may change if it is recalculated.
+
+## 2026-12-29 – Finance collections: officers see only their own finances
+
+**Problem**
+- On Finance → Collections every user saw every finance. A field officer had to search the whole list to find their own customers.
+
+**What we changed**
+- The Collections page now asks the server for the logged-in user's finances. The server decides; the browser cannot widen it.
+- Who sees **all** finances (of their branch): admins and directors, and office staff who collect at the counter – Cashier, Accountant, Branch Manager (role or designation).
+- **Everyone else** (for example Field Collection Officers) sees only finances where they are the **responsible officer** or the **branch manager**. A blue note at the top says so. If nothing is assigned, the page says to ask the manager.
+- The "Amount To Be Collected Today" report uses the same rule, so Cashier and Accountant now see all finances there too.
+- Other pages that list finances (approvals, customers, reports) are not changed.
+- Posting a payment is not blocked by this rule (Office Collections still works for everyone as before).
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php`
+- `frontend/app/dashboard/finance/collections/page.tsx`
+
+**You need to do**
+- Set the **Responsible officer** on each finance (Issue Finance, or edit the finance). Today all 75 active finances have the same officer (EMP0013), so field officers will see an empty list until finances are assigned to them.
+
+## 2026-12-29 – New report: Finance / Lease Amount To Be Collected Today
+
+**Problem**
+- Microfinance had a "Loan Amount To Be Collected Today" report, but Finance / Leasing did not.
+- Staff need to see only the finances that are theirs.
+
+**What we changed**
+- New report page: Finance → Reports → "Finance / Lease Amount To Be Collected Today".
+- **Who sees what (checked on the server, the browser cannot change it):**
+  - Admins and directors see every finance, with an "Officer" filter.
+  - Everyone else sees only the finances assigned to their own account: they are the responsible officer, or the branch manager of the finance. A user with no assigned finances sees an empty list.
+- **How the amounts are worked out (position at the start of the day):**
+  - Leasing: from the contract schedule. Installment due today + earlier unpaid installments (minus money paid ahead), never more than the customer still owes.
+  - Speed Draft: due when its due date has come. The month's interest + unpaid interest that was added to the draft value.
+  - Paid today = payments on that date. Still to collect = to collect − paid today.
+- Filters: date, officer (admins), type, product, status, search. Option to also show finances that have arrears but nothing due on the date.
+- CSV and PDF download.
+- Read-only report. No data changed.
+
+**Files**
+- `backend/app/Http/Controllers/Api/FinanceController.php` (new `dueTodayReport`)
+- `backend/routes/api.php` (new route `GET /api/finances/reports/due-today`)
+- `frontend/app/dashboard/finance/reports/leasing-due-today/page.tsx` (new)
+- `frontend/app/dashboard/finance/page.tsx` (new card in Reports)
+
+---
+
+## 2026-12-29 – Due Today report: filter by loan product
+
+**Problem**
+- The Due Today report could filter by loan type, but not by loan product.
+
+**What we changed**
+- Added a "Loan Product" filter next to "Loan Type".
+- The product list shows only products in the report. When a loan type is picked, it shows only that type's products.
+- Changing the loan type, or pressing Reset, sets the product back to "All Products".
+- The chosen product is printed on the CSV and PDF downloads.
+- Totals and the "by officer" table follow the filter. No numbers or data changed.
+
+**Files**
+- `frontend/app/dashboard/microfinance/reports/due-today/page.tsx`
+
+---
+
+## 2026-12-29 – New document: software overview and features
+
+**Problem**
+- There was no single document that explains what the software is and what it can do.
+
+**What we changed**
+- Added a new document with an overview, who uses the system, every module and its features, the night jobs, safety rules and the technology used.
+- The document calls the software a "fintech solution". It does not use the word "microfinance". The loan module is called "Loans".
+- No code or data changed.
+
+**Files**
+- `document/SOFTWARE_OVERVIEW.md`
+
+---
+
 ## 2026-12-28 – Repayment report: 5 empty rows under each center
 
 **Problem**
