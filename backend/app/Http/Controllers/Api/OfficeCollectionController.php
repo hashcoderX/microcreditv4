@@ -356,7 +356,11 @@ class OfficeCollectionController extends Controller
         $like = '%' . $q . '%';
         $query->where(function ($builder) use ($like, $columns) {
             foreach ($columns as $index => $column) {
-                if ($index === 0) {
+                // 'relation.column' searches a related table (for example loanProduct.name).
+                if (str_contains($column, '.')) {
+                    [$relation, $relatedColumn] = explode('.', $column, 2);
+                    $builder->orWhereHas($relation, fn ($related) => $related->where($relatedColumn, 'like', $like));
+                } elseif ($index === 0) {
                     $builder->where($column, 'like', $like);
                 } else {
                     $builder->orWhere($column, 'like', $like);
@@ -427,125 +431,6 @@ class OfficeCollectionController extends Controller
         }
 
         return $cursor;
-    }
-
-    private function resolveMicrofinanceScheduleCursor(MicrofinanceLoanRequest $loan, string $refundOption, int $termCount): ?Carbon
-    {
-        if (!empty($loan->due_date)) {
-            try {
-                return Carbon::parse((string) $loan->due_date)->startOfDay();
-            } catch (\Throwable) {
-                // fallthrough
-            }
-        }
-
-        if (!empty($loan->next_payment_date)) {
-            try {
-                return Carbon::parse((string) $loan->next_payment_date)->startOfDay();
-            } catch (\Throwable) {
-                // fallthrough
-            }
-        }
-
-        if (!empty($loan->loan_request_date)) {
-            try {
-                $startDate = Carbon::parse((string) $loan->loan_request_date)->startOfDay();
-                return $this->shiftMicrofinanceDueDate($startDate, $refundOption, 1);
-            } catch (\Throwable) {
-                // fallthrough
-            }
-        }
-
-        if (!empty($loan->loan_end_date)) {
-            try {
-                $loanEndDate = Carbon::parse((string) $loan->loan_end_date)->startOfDay();
-                if ($termCount <= 1) {
-                    return $loanEndDate;
-                }
-
-                return $this->shiftMicrofinanceDueDate($loanEndDate, $refundOption, 0 - ($termCount - 1));
-            } catch (\Throwable) {
-                return null;
-            }
-        }
-
-        return null;
-    }
-
-    private function applyAutomaticMicrofinanceArrearsAccrual(MicrofinanceLoanRequest $loan, ?Carbon $asOfDate = null): void
-    {
-        if (!in_array((string) ($loan->status ?? ''), ['approved', 'released'], true)) {
-            return;
-        }
-
-        if (!empty($loan->hold_at) || !empty($loan->closed_at)) {
-            return;
-        }
-
-        $installmentAmount = (float) ($loan->installment_amount ?? 0);
-        if ($installmentAmount <= 0) {
-            return;
-        }
-
-        $asOf = $asOfDate ? $asOfDate->copy()->startOfDay() : Carbon::today();
-        $refundOption = (string) ($loan->refund_option ?: 'month');
-        $termCount = max((int) ($loan->terms_count ?? 1), 1);
-
-        $dueCursor = $this->resolveMicrofinanceScheduleCursor($loan, $refundOption, $termCount);
-        if (!$dueCursor) {
-            return;
-        }
-
-        $capDate = $asOf->copy();
-        if (!empty($loan->loan_end_date)) {
-            try {
-                $loanEndDate = Carbon::parse((string) $loan->loan_end_date)->startOfDay();
-                if ($loanEndDate->lt($capDate)) {
-                    $capDate = $loanEndDate;
-                }
-            } catch (\Throwable) {
-                // keep current cap
-            }
-        }
-
-        $newArrears = max((float) ($loan->arrears_balance ?? 0), 0);
-        $accruedInstallments = 0;
-        $graceDays = max((int) ($loan->penalty_grace_days ?? 2), 0);
-
-        while (true) {
-            $graceEnd = $dueCursor->copy()->addDays($graceDays);
-            if ($graceEnd->gt($capDate)) {
-                break;
-            }
-
-            $newArrears += $installmentAmount;
-            $dueCursor = $this->shiftMicrofinanceDueDate($dueCursor, $refundOption, 1);
-            $accruedInstallments++;
-
-            if ($accruedInstallments > 5000) {
-                break;
-            }
-        }
-
-        $nextDueDate = $dueCursor->toDateString();
-        $penaltyStartsOn = $dueCursor->copy()->addDays($graceDays + 1)->toDateString();
-
-        $shouldPersist = $accruedInstallments > 0
-            || empty($loan->due_date)
-            || empty($loan->next_payment_date)
-            || empty($loan->penalty_starts_on)
-            || (string) ($loan->due_date ?? '') !== $nextDueDate
-            || (string) ($loan->next_payment_date ?? '') !== $nextDueDate;
-
-        if (!$shouldPersist) {
-            return;
-        }
-
-        $loan->arrears_balance = round($newArrears, 2);
-        $loan->setAttribute('due_date', $nextDueDate);
-        $loan->next_payment_date = $nextDueDate;
-        $loan->penalty_starts_on = $penaltyStartsOn;
-        $loan->save();
     }
 
     /**
@@ -683,7 +568,7 @@ class OfficeCollectionController extends Controller
     private function searchMicrofinanceAccounts(string $q, ?int $branchId, bool $includeCompletedPreview): array
     {
         $mfQuery = MicrofinanceLoanRequest::query()
-            ->with(['route:id,name', 'center:id,name', 'group:id,name'])
+            ->with(['route:id,name', 'center:id,name', 'group:id,name', 'loanProduct:id,name'])
             ->withSum('collections as total_collected_sum', 'collected_amount')
             ->orderByDesc('id');
 
@@ -697,19 +582,20 @@ class OfficeCollectionController extends Controller
             $mfQuery->where('branch_id', $branchId);
         }
 
+        // mf_loan_requests has no loan_product column (searching it broke every typed search):
+        // the product name comes from the loan product table.
         $this->applySearchFilter($mfQuery, $q, [
             'loan_code',
             'customer_no',
             'customer_name',
-            'loan_product',
+            'loanProduct.name',
             'nic',
         ]);
 
+        // Read-only: searching never changes a loan. Arrears are added only by the night job
+        // (microfinance:recalculate-arrears) and by posting a payment. The old code saved arrears
+        // here on every search, which added arrears to paid-off loans and wiped paid-ahead credit.
         return $mfQuery->get()->map(function ($loan) {
-            if ($loan instanceof MicrofinanceLoanRequest) {
-                $this->applyAutomaticMicrofinanceArrearsAccrual($loan);
-            }
-
             $refundable = (float) ($loan->refundable_amount ?? 0);
             $collected = (float) ($loan->total_collected_sum ?? 0);
             $balance = max($refundable - $collected, 0);
@@ -753,7 +639,7 @@ class OfficeCollectionController extends Controller
                 'route_name' => $loan->route?->name,
                 'center_name' => $loan->center?->name,
                 'group_name' => $loan->group?->name,
-                'product' => (string) ($loan->loan_product ?: 'Micro Loan'),
+                'product' => (string) ($loan->loanProduct?->name ?: 'Micro Loan'),
                 'installment_amount' => $installmentAmount,
                 'due_amount' => $dueAmount,
                 'paid_amount' => $collected,
@@ -1176,7 +1062,7 @@ class OfficeCollectionController extends Controller
             $referenceCode = (string) (optional($loan)->loan_code ?: ('MF-' . $sourceId));
             $customerName = (string) (optional($loan)->customer_name ?: '');
             $customerNo = optional($loan)->customer_no;
-            $loanProduct = (string) (optional($loan)->loan_product ?: 'Micro Loan');
+            $loanProduct = (string) ($loan?->loanProduct?->name ?: 'Micro Loan');
             $installmentAmount = (float) (optional($loan)->installment_amount ?? 0);
             $principalPaid = (float) ($breakdown['capital_amount'] ?? data_get($collection, 'capital_amount') ?? 0);
             $interestPaid = (float) ($breakdown['interest_amount'] ?? data_get($collection, 'interest_amount') ?? 0);

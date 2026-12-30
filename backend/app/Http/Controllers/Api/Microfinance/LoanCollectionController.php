@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\ActivityLog\ActivityLogger;
 use App\Services\Microfinance\LoanScheduleCalendar;
 use App\Services\Microfinance\DueTodayReport;
+use App\Services\Microfinance\LoanDetailReport;
 use App\Services\Microfinance\ParReport;
 use App\Services\Microfinance\PenaltyRuleResolver;
 use App\Services\Penalty\PenaltyFormula;
@@ -582,6 +583,22 @@ class LoanCollectionController extends Controller
             $this->scopedBranchId($request),
             filter_var($validated['include_arrears'] ?? false, FILTER_VALIDATE_BOOLEAN)
         ) + ['today' => $today]);
+    }
+
+    /** Loan & Microfinance Detailed Report: one row per loan, product preview, date / officer / product filters. */
+    public function loanDetailReport(Request $request, LoanDetailReport $report)
+    {
+        $validated = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'date_basis' => ['nullable', 'in:loan_date,payment_date'],
+            'officer' => ['nullable', 'string', 'max:191'],
+            'status' => ['nullable', 'in:' . implode(',', array_keys(LoanDetailReport::STATUS_GROUPS))],
+            'product_ids' => ['nullable', 'array'],
+            'product_ids.*' => ['integer', 'min:0'],
+        ]);
+
+        return response()->json($report->build($validated, $this->scopedBranchId($request)));
     }
 
     public function index(Request $request)

@@ -212,6 +212,7 @@ There are more than 60 reports. Most can be filtered by date, branch, product or
 
 **Loan reports**
 - Today collection, collection, center collection, field officer collection
+- **Loan & Microfinance Detailed Report**: every loan with product, officer, amounts, payments and still owed; tick loan products, filter by loan or payment date (single date or range), officer and status
 - Due today, arrears, not-paid customers, outstanding customers
 - Repayment sheet (center based, with empty rows for hand writing)
 - **PAR** (portfolio at risk), recovery, loan disbursement, charges

@@ -510,6 +510,16 @@ export default function MicrofinanceDashboard() {
       permissionTokens: ['due today report', 'loan amount to be collected today', '/dashboard/microfinance/reports/due-today'],
     },
     {
+      key: 'mf_widget_report_loan_detail',
+      name: 'Loan & Microfinance Detailed Report',
+      icon: BookOpen,
+      color: 'bg-sky-600',
+      bgColor: 'bg-sky-50',
+      description: 'Every loan with product, officer, amounts, payments and what is still owed. Tick loan products, pick a date or date range and an officer.',
+      path: '/dashboard/microfinance/reports/loan-detail',
+      permissionTokens: ['loan detail report', 'microfinance detailed report', 'loan detailed report', '/dashboard/microfinance/reports/loan-detail'],
+    },
+    {
       key: 'mf_widget_report_loan_disbursement',
       name: 'Micro Finance Loan Disbursement Report',
       icon: Wallet,

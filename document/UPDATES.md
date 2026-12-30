@@ -11,6 +11,98 @@ Each update says:
 
 ---
 
+## 2026-12-30 – Profit snapshot and hide/show widgets on the Loan & Microfinance Detailed Report
+
+**Problem**
+- The detailed report showed loans and money collected, but no profit.
+- Its parts could not be hidden like on the other report pages.
+
+**What we changed**
+- New **Profit snapshot** section. It follows every filter and the ticked loan products.
+  - **Profit earned** = interest + penalty collected (all time).
+  - **Profit in the period** = interest + penalty collected inside the chosen dates (only when a date is chosen).
+  - **Contract interest** = refundable − loan amount, with the % already collected.
+  - **Profit to come (active)** = contract interest not yet collected, active (`approved`) loans only.
+  - **Profit on loan amount** = profit earned ÷ loan amount.
+  - **Charges taken** (document, stamp, insurance) are shown on their own and are **not** counted in profit.
+  - Charts: contract interest (collected / to come / not collected), money collected (interest / capital / penalty), daily profit (when dates are chosen, up to 400 days), profit by loan product, profit by field officer.
+- New **Profit** column in the loan list, the officer table, CSV and PDF.
+- **Widgets**: every card, chart and section has a × button to hide it (saved per user, same system as the other reports). Hidden items come back with "Restore Hidden Widgets" on the main dashboard (admin approval).
+- Small fix: the server product filter now also accepts "No product" (id 0).
+- Checked against direct SQL on the local database (all matched):
+
+| Number | Report | SQL |
+|---|---|---|
+| Contract interest (issued loans) | 7,385,838.40 | 7,385,838.40 |
+| Interest collected | 3,165,306.06 | 3,165,306.06 |
+| Penalty collected | 984,887.47 | 984,887.47 |
+| Profit to come (active) | 4,005,226.67 | 4,005,226.67 |
+| 2026-12-01 to 2026-12-29: collected / capital / interest | 2,041,320.00 / 1,568,579.78 / 472,740.22 | same |
+
+**Files**
+- `backend/app/Services/Microfinance/LoanDetailReport.php`
+- `frontend/app/dashboard/microfinance/reports/loan-detail/page.tsx`
+
+## 2026-12-30 – New Loan & Microfinance Detailed Report
+
+**Problem**
+- There was no single report that shows every loan with its product, officer, amounts, payments and what is still owed, with loan product, date and officer filters.
+
+**What we changed**
+- New report: **Microfinance → Reports → Loan & Microfinance Detailed Report**.
+- **Loan products preview**: one card per product (type, rate, terms, loans, active loans, loan amount, still owed) with a **check box**. Tick one or more products to show only their loans. Nothing ticked = all products. Buttons: "Tick all with loans" and "Clear". Old loans saved without a product are shown as "No product".
+- **Date filter**: All dates, Single date, or Date range. You choose whether the date means the **loan date** (loans given in that time) or the **payment date** (loans that paid in that time, with "Collected in the period").
+- **Officer filter** (field officer) and **Status filter** (default: issued = active + paid off).
+- Summary cards, a "By field officer" table (click a row to filter by that officer), a loan list with search, totals and pages, and **CSV / PDF** download.
+- Money rules: still owed = refundable − collected, only for active (`approved`) loans; paid off loans owe 0. Arrears total counts only active loans that are behind. Cancelled payments are left out.
+- Checked against direct SQL on the local database (all matched):
+
+| Filter | Loans | Collected | Still owed |
+|---|---|---|---|
+| None (issued) | 281 | 14,866,380.46 | 13,595,289.40 |
+| Payment date 2026-12-01 to 2026-12-29 | 136 | 2,041,320.00 in the period | 4,696,910.00 |
+| Loan date 2026-12-01 to 2026-12-29 | 41 | loan amount 1,867,000.00 | 2,088,340.00 |
+
+**Files**
+- `backend/app/Services/Microfinance/LoanDetailReport.php` (new – all report numbers)
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php` (`loanDetailReport`)
+- `backend/routes/api.php` (`GET /api/microfinance/collections/loan-detail-report`)
+- `frontend/app/dashboard/microfinance/reports/loan-detail/page.tsx` (new)
+- `frontend/app/dashboard/microfinance/page.tsx` (report card)
+- `document/SOFTWARE_OVERVIEW.md`
+
+**You need to do**
+- Some officer names are saved in two ways (for example "K.A. Rusiru Hashan Chandrasiri" and "Rusiru Hashan Chandrasiri"), so they show as two officers. Tell us if you want them joined.
+- If staff do not see the new card, allow "Loan & Microfinance Detailed Report" in their role permissions / Widget Controls.
+
+## 2026-12-30 – Office Collections search no longer changes loans
+
+**Problem**
+- Every Office Collections search (also opening the page or changing a filter) saved new arrears on every microfinance loan it found:
+  - paid-off (`released`) loans got arrears again (admins and managers see paid-off loans in the search);
+  - paid-ahead credit (negative arrears) was set back to 0;
+  - installments were added with simple date steps (no holiday skip, no cap at what is owed).
+- Evidence: all 17 paid-off loans with arrears were saved in the same second (2026-12-26 07:47), and many active loans in the same second today (2026-12-30 06:21). The night job never touches paid-off loans.
+- A second bug: typing anything in the search failed, because it searched a column `loan_product` that microfinance loans do not have.
+
+**What we changed**
+- The search is now **read-only**. Arrears are added only by the night job (`microfinance:recalculate-arrears`) and by posting a payment. The old saving code was removed.
+- Typed search works again. It searches the real loan product name, and the product shown (and on the receipt) is the real product.
+- Test: three searches as admin (empty, "RL", "DL-L00") changed 0 of 287 loans.
+- Data repair (local database, owner chose "all fixable"): `php artisan arrears:check --module=microfinance --apply`
+  - 63 loans set to the value from their schedule and payment history (all 17 paid-off loans back to 0; paid-ahead credit back on 6 active loans, for example RL-TDM-DL-002-L0085 = -9,100).
+  - Stored arrears total 585,542.82 -> 386,181.22 + 3 unchanged loans. Each change is in the activity log (`arrears_corrected`).
+  - Second run: 0 loans to fix.
+  - Backups: `backend/storage/app/backups/office_search_arrears_mf_loan_requests_20261230_121544.sql` and `backend/storage/app/backups/arrears_checker_microfinance_20261230_064554.json`.
+- Not changed, waiting for the owner: RL-TDM-DL-001-L0091 (paid 7,000 ahead but shows 0; its loan end date looks wrong), and two loans with 0.30 / 0.02 rounding differences.
+
+**Files**
+- `backend/app/Http/Controllers/Api/OfficeCollectionController.php`
+
+**You need to do**
+- Live server: deploy, then run `php artisan arrears:check --module=microfinance` (dry run), check the list, then run it again with `--apply`.
+- Check the night job on each computer that runs the system: the local log shows its last run for 2026-11-27.
+
 ## 2026-12-30 – Collection report: filter by loan product
 
 **Problem**
