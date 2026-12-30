@@ -472,6 +472,96 @@ const compressImageIfNeeded = async (file: File, maxBytes = CUSTOMER_PHOTO_MAX_B
   return bestFile;
 };
 
+const formatFileSize = (bytes: number) => {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
+};
+
+/** Same file picked twice (name + size + last change) is kept only once. */
+const appendUniqueFiles = (current: File[], added: File[]) => {
+  const keyOf = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
+  const seen = new Set(current.map(keyOf));
+  return [...current, ...added.filter((file) => !seen.has(keyOf(file)))];
+};
+
+/** What the server's document reader found (Request Loan → Documents). */
+type IdDocumentData = {
+  nic: { value: string; format: 'old' | 'new'; birth_date: string | null; gender: 'male' | 'female' | null; valid: boolean } | null;
+  birth_date: string | null;
+  gender: 'male' | 'female' | null;
+  other_nics: string[];
+  name: string | null;
+  address: string | null;
+  passport_no: string | null;
+  warnings: string[];
+  raw_text: string;
+};
+
+/** New customer prepared from the documents (staff check it, add the phone and save). */
+type DocumentCustomerDraft = {
+  full_name_with_initials: string;
+  nic_passport: string;
+  passport_no: string;
+  date_of_birth: string;
+  gender: string;
+  permanent_address: string;
+  phone: string;
+};
+
+type IdDocumentReading = {
+  file: File;
+  status: 'reading' | 'done' | 'error';
+  data?: IdDocumentData;
+  error?: string;
+};
+
+/** Documents the reader runs on (ID documents with name / address / NIC). */
+const READABLE_ID_DOCUMENTS = ['National ID', 'Passport', 'Driving License'];
+
+/** NIC in one form for comparing: old 9 digits + V/X becomes the new 12-digit number (19 + YY + DDD + 0 + last 4). */
+const normalizeNic = (value: string | null | undefined) => {
+  const nic = String(value || '').toUpperCase().replace(/[^0-9VX]/g, '');
+  const old = nic.match(/^(\d{2})(\d{3})(\d{4})[VX]$/);
+  return old ? `19${old[1]}${old[2]}0${old[3]}` : nic;
+};
+
+/** Files picked in the Documents step (not uploaded yet): name, size, Preview and Remove. */
+function PickedFileList({ files, onPreview, onRemove }: { files: File[]; onPreview: (file: File) => void; onRemove: (index: number) => void }) {
+  if (files.length === 0) return null;
+
+  return (
+    <ul className="mt-2 space-y-1.5">
+      {files.map((file, index) => (
+        <li
+          key={`${file.name}-${file.size}-${file.lastModified}`}
+          className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+        >
+          <span className="min-w-0 truncate font-semibold text-slate-700" title={file.name}>
+            {file.name} <span className="font-normal text-slate-500">· {formatFileSize(file.size)}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onPreview(file)}
+              className="rounded-md border border-cyan-200 bg-cyan-50 px-2 py-0.5 font-semibold text-cyan-700 hover:bg-cyan-100"
+            >
+              Preview
+            </button>
+            <button
+              type="button"
+              onClick={() => onRemove(index)}
+              className="rounded-md border border-rose-200 bg-white px-2 py-0.5 font-semibold text-rose-600 hover:bg-rose-50"
+            >
+              Remove
+            </button>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function RequestLoanPage() {
   const router = useRouter();
   const [token, setToken] = useState('');
@@ -635,7 +725,16 @@ export default function RequestLoanPage() {
   const [customerLookupLoading, setCustomerLookupLoading] = useState(false);
   const [remoteCustomerMatches, setRemoteCustomerMatches] = useState<ExistingCustomer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number>(0);
-  const [activeStep, setActiveStep] = useState(1);
+  const [activeStep, setActiveStep] = useState(5); // Documents is the first step
+  // Documents step: file shown in the preview pop-up, and a key to empty the file boxes after each pick.
+  const [documentPreview, setDocumentPreview] = useState<{ file: File; url: string } | null>(null);
+  const [documentInputKey, setDocumentInputKey] = useState(0);
+  // Data read from ID documents on the server (shown in the Collected Data card), by document type.
+  const [idDocumentReadings, setIdDocumentReadings] = useState<Record<string, IdDocumentReading>>({});
+  // Customer Details: new customer filled from the documents, and a note about what was done automatically.
+  const [documentCustomerDraft, setDocumentCustomerDraft] = useState<DocumentCustomerDraft | null>(null);
+  const [documentCustomerSaving, setDocumentCustomerSaving] = useState(false);
+  const [documentCustomerNotice, setDocumentCustomerNotice] = useState<{ tone: 'ok' | 'info' | 'error'; text: string } | null>(null);
   // Loan Details: use a loan product (terms from settings) or issue without a product (all terms typed in).
   const [loanSetupMode, setLoanSetupMode] = useState<'product' | 'custom'>('product');
 
@@ -765,14 +864,53 @@ export default function RequestLoanPage() {
     }),
     [token]
   );
+  // The preview link points at the picked file in the browser; it is freed when the pop-up closes.
+  const openDocumentPreview = (file: File) => {
+    if (documentPreview) URL.revokeObjectURL(documentPreview.url);
+    setDocumentPreview({ file, url: URL.createObjectURL(file) });
+  };
+  // Read name / address / NIC from an ID document on this server (no outside service). Nothing is saved.
+  const readIdDocument = async (documentType: string, file: File) => {
+    setIdDocumentReadings((prev) => ({ ...prev, [documentType]: { file, status: 'reading' } }));
+    const formData = new FormData();
+    formData.append('document_type', documentType);
+    formData.append('file', file);
+    try {
+      const response = await axios.post(`${API_BASE}/documents/read-id`, formData, {
+        headers: { ...headers, 'Content-Type': 'multipart/form-data' },
+      });
+      const data = response.data as IdDocumentData;
+      setIdDocumentReadings((prev) => (prev[documentType]?.file === file ? { ...prev, [documentType]: { file, status: 'done', data } } : prev));
+    } catch (error) {
+      const message = axios.isAxiosError(error) && typeof error.response?.data?.message === 'string'
+        ? error.response.data.message
+        : 'The document could not be read.';
+      setIdDocumentReadings((prev) => (prev[documentType]?.file === file ? { ...prev, [documentType]: { file, status: 'error', error: message } } : prev));
+    }
+  };
+  const forgetIdDocumentReading = (documentType: string) => {
+    setIdDocumentReadings((prev) => {
+      const next = { ...prev };
+      delete next[documentType];
+      return next;
+    });
+  };
+
+  const closeDocumentPreview = () => {
+    if (documentPreview) URL.revokeObjectURL(documentPreview.url);
+    setDocumentPreview(null);
+  };
+
   const loanCodeMetaKey = `${form.loan_scope}|${form.mf_route_id}|${form.mf_center_id}`;
   const steps = useMemo(
     () => [
+      // Shown in this order (Documents first). The id stays the step's own number: the step content,
+      // validation and widget keys use the id, so moving a step only changes this list.
+      { id: 5, title: 'Documents', hint: 'Upload customer support documents' },
       { id: 1, title: 'Location Mapping', hint: 'Scope, route, center, group' },
       { id: 2, title: 'Officer & Team', hint: 'Manager and field team details' },
       { id: 3, title: 'Customer Details', hint: 'Reference no, customer profile, NIC' },
       { id: 4, title: 'Family & Financial', hint: 'Family, financial behaviour, banking, credit' },
-      { id: 5, title: 'Documents', hint: 'Upload customer support documents' },
       { id: 6, title: 'Residence Images', hint: 'Residence environment photos' },
       { id: 7, title: 'Evaluation', hint: 'Income, assets, liabilities, and cash flow' },
       { id: 8, title: 'Guarantors', hint: 'Guarantor information' },
@@ -780,7 +918,12 @@ export default function RequestLoanPage() {
     ],
     []
   );
-  const progressPercent = (activeStep / steps.length) * 100;
+  // Position of a step in the shown order (0 = first).
+  const stepPosition = (stepId: number) => Math.max(steps.findIndex((step) => step.id === stepId), 0);
+  const activeStepPosition = stepPosition(activeStep);
+  const firstStepId = steps[0].id;
+  const isLastStep = activeStepPosition >= steps.length - 1;
+  const progressPercent = ((activeStepPosition + 1) / steps.length) * 100;
 
   const incomeGenerationActivityOptions = [
     'Trading',
@@ -2456,12 +2599,8 @@ export default function RequestLoanPage() {
           : String(evaluation.business_monthly_income),
     }));
 
-    setCustomerRegisterDocuments({});
-    setCustomerBankStatementFiles([]);
-    setCustomerEpfReportFiles([]);
-    setCustomerTaxReturnFiles([]);
-    setCustomerPaysheetFiles([]);
-    setCustomerBusinessDocumentFiles([]);
+    // Documents (step shown first) are picked before the customer, so they are kept here.
+    // They are uploaded to the selected customer when the request is submitted.
     setCustomerResidenceEnvironmentFiles([]);
   }, [selectedCustomer, familyExpenseRows, businessExpenseRows, businessExpenseTotal, businessIncomeTotal]);
 
@@ -3098,6 +3237,114 @@ export default function RequestLoanPage() {
     return null;
   };
 
+  // Everything the documents gave, merged (National ID first, then Passport, then Driving License).
+  const collectedDocumentData = useMemo(() => {
+    const readings = READABLE_ID_DOCUMENTS.map((type) => idDocumentReadings[type]?.data).filter((data): data is IdDocumentData => Boolean(data));
+    const validNic = readings.map((data) => data.nic).find((nic) => nic?.valid) || readings.map((data) => data.nic).find(Boolean) || null;
+    return {
+      hasData: readings.length > 0,
+      stillReading: READABLE_ID_DOCUMENTS.some((type) => idDocumentReadings[type]?.status === 'reading'),
+      nic: validNic?.value || '',
+      name: readings.map((data) => data.name).find(Boolean) || '',
+      address: readings.map((data) => data.address).find(Boolean) || '',
+      passportNo: readings.map((data) => data.passport_no).find(Boolean) || '',
+      birthDate: (validNic?.valid ? validNic.birth_date : null) || readings.map((data) => data.birth_date).find(Boolean) || '',
+      gender: (validNic?.valid ? validNic.gender : null) || readings.map((data) => data.gender).find(Boolean) || '',
+    };
+  }, [idDocumentReadings]);
+
+  // After Documents: find the customer by the NIC read; if not in the system, prepare a new customer from the documents.
+  const applyDocumentDataToCustomer = async () => {
+    if (selectedCustomerId > 0 || !collectedDocumentData.hasData) return;
+
+    if (collectedDocumentData.nic) {
+      try {
+        const response = await axios.get(`${API_BASE}/customers/find-by-nic`, { headers, params: { nic: collectedDocumentData.nic } });
+        const found = response.data?.found ? (response.data.data as ExistingCustomer) : null;
+        if (found) {
+          fillCustomerFromRecord(found);
+          setDocumentCustomerDraft(null);
+          setDocumentCustomerNotice({ tone: 'ok', text: `Customer ${found.customer_code || ''} was found by the NIC on the document and selected.` });
+          return;
+        }
+      } catch {
+        // Lookup failed: fall through and offer the new-customer form.
+      }
+    }
+
+    setDocumentCustomerDraft({
+      full_name_with_initials: collectedDocumentData.name,
+      nic_passport: collectedDocumentData.nic,
+      passport_no: collectedDocumentData.passportNo,
+      date_of_birth: collectedDocumentData.birthDate,
+      gender: collectedDocumentData.gender,
+      permanent_address: collectedDocumentData.address,
+      phone: '',
+    });
+    setDocumentCustomerNotice({
+      tone: 'info',
+      text: collectedDocumentData.nic
+        ? 'This NIC is not in the system yet. A new customer is filled in below from the documents: check it, add the phone number and save.'
+        : 'No NIC was read from the documents. Fill in the new customer below, or search an existing customer.',
+    });
+  };
+
+  // Required field of the new-customer form: pulses red while it is empty.
+  const requiredDraftClass = (value: string) => (String(value).trim() ? 'input' : 'input inputRequiredEmpty');
+
+  const saveDocumentCustomer = async () => {
+    if (!documentCustomerDraft) return;
+    const draft = documentCustomerDraft;
+    const missing = [
+      ['Full name', draft.full_name_with_initials],
+      ['NIC', draft.nic_passport],
+      ['Birth date', draft.date_of_birth],
+      ['Gender', draft.gender],
+      ['Permanent address', draft.permanent_address],
+      ['Phone', draft.phone],
+    ].filter(([, value]) => !String(value).trim()).map(([label]) => label);
+    if (missing.length > 0) {
+      setDocumentCustomerNotice({ tone: 'error', text: `Please fill: ${missing.join(', ')}.` });
+      const firstEmpty = (['full_name_with_initials', 'nic_passport', 'date_of_birth', 'gender', 'phone', 'permanent_address'] as const)
+        .find((key) => !String(draft[key]).trim());
+      if (firstEmpty) document.getElementById(`doc-customer-${firstEmpty}`)?.focus();
+      return;
+    }
+
+    setDocumentCustomerSaving(true);
+    try {
+      const nameParts = draft.full_name_with_initials.trim().split(/\s+/);
+      const response = await axios.post(
+        `${API_BASE}/customers`,
+        {
+          full_name_with_initials: draft.full_name_with_initials.trim(),
+          first_name: nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : nameParts[0],
+          last_name: nameParts.length > 1 ? nameParts[nameParts.length - 1] : null,
+          nic_passport: draft.nic_passport.trim().toUpperCase(),
+          passport_no: draft.passport_no.trim() || null,
+          date_of_birth: draft.date_of_birth,
+          gender: draft.gender,
+          permanent_address: draft.permanent_address.trim(),
+          phone: draft.phone.trim(),
+        },
+        { headers }
+      );
+      const created = response.data as ExistingCustomer;
+      fillCustomerFromRecord(created);
+      setDocumentCustomerDraft(null);
+      setDocumentCustomerNotice({ tone: 'ok', text: `New customer ${created.customer_code || ''} was saved from the documents and selected.` });
+    } catch (error) {
+      let message = 'The customer could not be saved.';
+      if (axios.isAxiosError(error)) {
+        const errors = error.response?.data?.errors as Record<string, string[]> | undefined;
+        message = errors ? Object.values(errors).flat().join(' ') : (error.response?.data?.message || message);
+      }
+      setDocumentCustomerNotice({ tone: 'error', text: message });
+    } finally {
+      setDocumentCustomerSaving(false);
+    }
+  };
+
   const handleNextStep = () => {
     const error = validateStep(activeStep);
     if (error) {
@@ -3105,11 +3352,16 @@ export default function RequestLoanPage() {
       return;
     }
 
-    setActiveStep((prev) => Math.min(prev + 1, steps.length));
+    if (activeStep === 5) {
+      // Leaving Documents: use what was read to find or prepare the customer.
+      void applyDocumentDataToCustomer();
+    }
+
+    setActiveStep(steps[Math.min(activeStepPosition + 1, steps.length - 1)].id);
   };
 
   const handleStepClick = (stepId: number) => {
-    if (stepId <= activeStep) {
+    if (stepPosition(stepId) <= activeStepPosition) {
       setActiveStep(stepId);
       return;
     }
@@ -3124,10 +3376,10 @@ export default function RequestLoanPage() {
   };
 
   const validateBeforeSubmit = () => {
-    for (let i = 1; i <= steps.length; i += 1) {
-      const error = validateStep(i);
+    for (const step of steps) {
+      const error = validateStep(step.id);
       if (error) {
-        setActiveStep(i);
+        setActiveStep(step.id);
         openModal(error, 'Validation');
         return false;
       }
@@ -3661,9 +3913,9 @@ export default function RequestLoanPage() {
                       key={step.id}
                       type="button"
                       onClick={() => handleStepClick(step.id)}
-                      className={`stepTab ${activeStep === step.id ? 'active' : ''} ${step.id < activeStep ? 'done' : ''}`}
+                      className={`stepTab ${activeStep === step.id ? 'active' : ''} ${stepPosition(step.id) < activeStepPosition ? 'done' : ''}`}
                     >
-                      <span className="stepNumber">{step.id}</span>
+                      <span className="stepNumber">{stepPosition(step.id) + 1}</span>
                       <span className="stepText">
                         <span className="stepTitle">{step.title}</span>
                         <span className="stepHint">{step.hint}</span>
@@ -3855,6 +4107,84 @@ export default function RequestLoanPage() {
                   </button>
                 </WidgetCloseGate>
                 <h2 className="sectionTitle">Customer Details</h2>
+                {documentCustomerNotice && (
+                  <div className={`mt-3 rounded-lg border px-3 py-2 text-sm font-medium ${documentCustomerNotice.tone === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : documentCustomerNotice.tone === 'error' ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-cyan-200 bg-cyan-50 text-cyan-900'}`}>
+                    {documentCustomerNotice.text}
+                  </div>
+                )}
+                {!selectedCustomer && !documentCustomerDraft && collectedDocumentData.hasData && (
+                  <button
+                    type="button"
+                    onClick={() => void applyDocumentDataToCustomer()}
+                    className="mt-3 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
+                  >
+                    Use data from documents
+                  </button>
+                )}
+                {!selectedCustomer && documentCustomerDraft && (
+                  <div className="mt-3 rounded-lg border border-cyan-200 bg-white p-4">
+                    <p className="text-sm font-bold text-slate-900">New customer from documents</p>
+                    <p className="text-xs text-slate-500">Filled from the documents. Check every field against the document and add the phone number.</p>
+                    <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+                      <div className="md:col-span-2">
+                        <label className="fieldLabel">Full Name With Initials *</label>
+                        <input id="doc-customer-full_name_with_initials" className={requiredDraftClass(documentCustomerDraft.full_name_with_initials)} aria-required="true" value={documentCustomerDraft.full_name_with_initials} onChange={(e) => setDocumentCustomerDraft((p) => (p ? { ...p, full_name_with_initials: e.target.value } : p))} />
+                        {!String(documentCustomerDraft.full_name_with_initials).trim() && <p className="requiredNote">Required</p>}
+                      </div>
+                      <div>
+                        <label className="fieldLabel">NIC No *</label>
+                        <input id="doc-customer-nic_passport" className={requiredDraftClass(documentCustomerDraft.nic_passport)} aria-required="true" value={documentCustomerDraft.nic_passport} onChange={(e) => setDocumentCustomerDraft((p) => (p ? { ...p, nic_passport: e.target.value } : p))} />
+                        {!String(documentCustomerDraft.nic_passport).trim() && <p className="requiredNote">Required</p>}
+                      </div>
+                      <div>
+                        <label className="fieldLabel">Birth Date *</label>
+                        <input id="doc-customer-date_of_birth" className={requiredDraftClass(documentCustomerDraft.date_of_birth)} type="date" aria-required="true" value={documentCustomerDraft.date_of_birth} onChange={(e) => setDocumentCustomerDraft((p) => (p ? { ...p, date_of_birth: e.target.value } : p))} />
+                        {!String(documentCustomerDraft.date_of_birth).trim() && <p className="requiredNote">Required</p>}
+                      </div>
+                      <div>
+                        <label className="fieldLabel">Gender *</label>
+                        <select id="doc-customer-gender" className={requiredDraftClass(documentCustomerDraft.gender)} aria-required="true" value={documentCustomerDraft.gender} onChange={(e) => setDocumentCustomerDraft((p) => (p ? { ...p, gender: e.target.value } : p))}>
+                          <option value="">Select</option>
+                          <option value="male">Male</option>
+                          <option value="female">Female</option>
+                          <option value="other">Other</option>
+                        </select>
+                        {!String(documentCustomerDraft.gender).trim() && <p className="requiredNote">Required</p>}
+                      </div>
+                      <div>
+                        <label className="fieldLabel">Phone *</label>
+                        <input id="doc-customer-phone" className={requiredDraftClass(documentCustomerDraft.phone)} aria-required="true" value={documentCustomerDraft.phone} onChange={(e) => setDocumentCustomerDraft((p) => (p ? { ...p, phone: e.target.value } : p))} />
+                        {!String(documentCustomerDraft.phone).trim() && <p className="requiredNote">Required</p>}
+                      </div>
+                      <div>
+                        <label className="fieldLabel">Passport No</label>
+                        <input className="input" value={documentCustomerDraft.passport_no} onChange={(e) => setDocumentCustomerDraft((p) => (p ? { ...p, passport_no: e.target.value } : p))} />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="fieldLabel">Permanent Address *</label>
+                        <input id="doc-customer-permanent_address" className={requiredDraftClass(documentCustomerDraft.permanent_address)} aria-required="true" value={documentCustomerDraft.permanent_address} onChange={(e) => setDocumentCustomerDraft((p) => (p ? { ...p, permanent_address: e.target.value } : p))} />
+                        {!String(documentCustomerDraft.permanent_address).trim() && <p className="requiredNote">Required</p>}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => { setDocumentCustomerDraft(null); setDocumentCustomerNotice(null); }}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={documentCustomerSaving}
+                        onClick={() => void saveDocumentCustomer()}
+                        className="rounded-lg bg-emerald-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        {documentCustomerSaving ? 'Saving...' : 'Save customer'}
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
                   <div>
                     <label className="fieldLabel">Reference No</label>
@@ -3906,7 +4236,7 @@ export default function RequestLoanPage() {
                   {selectedCustomer ? (
                     <div className="md:col-span-3 space-y-3">
                       <div className={`rounded-lg border p-3 text-sm ${customerProfileCompletionScore >= minProfileCompletionPercent ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
-                        <p className="font-semibold uppercase tracking-wide">Step 3 Attention</p>
+                        <p className="font-semibold uppercase tracking-wide">Customer Details Attention</p>
                         <p className="mt-1">
                           Profile completion: <span className="font-bold">{customerProfileCompletionScore}%</span>
                         </p>
@@ -3965,7 +4295,7 @@ export default function RequestLoanPage() {
                 <h2 className="sectionTitle">Family, Financial Behaviour, Banking, Existing Loans & Credit</h2>
                 {!selectedCustomer ? (
                   <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                    Select a registered customer in Step 3 before continuing.
+                    Select a registered customer in Customer Details before continuing.
                   </div>
                 ) : (
                   <>
@@ -4186,46 +4516,188 @@ export default function RequestLoanPage() {
                   </button>
                 </WidgetCloseGate>
                 <h2 className="sectionTitle">Documents</h2>
-                {!selectedCustomer ? (
-                  <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                    Select a registered customer in Step 3 before continuing.
+                <p className="mt-1 text-sm text-slate-600">
+                  Pick the customer&apos;s documents now. They are saved to the customer you select in Customer Details when you submit the request.
+                </p>
+                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div>
+                    <label className="fieldLabel">National ID</label>
+                    <input
+                      key={`doc-National ID-${documentInputKey}`}
+                      className="input"
+                      type="file"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        if (file) {
+                          setCustomerRegisterDocuments((prev) => ({ ...prev, ['National ID']: file }));
+                          setDocumentInputKey((value) => value + 1);
+                          void readIdDocument('National ID', file);
+                        }
+                      }}
+                    />
+                    <PickedFileList
+                      files={customerRegisterDocuments['National ID'] ? [customerRegisterDocuments['National ID'] as File] : []}
+                      onPreview={openDocumentPreview}
+                      onRemove={() => {
+                        setCustomerRegisterDocuments((prev) => ({ ...prev, ['National ID']: null }));
+                        forgetIdDocumentReading('National ID');
+                      }}
+                    />
                   </div>
-                ) : (
-                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div>
-                      <label className="fieldLabel">National ID</label>
-                      <input className="input" type="file" onChange={(e) => setCustomerRegisterDocuments((prev) => ({ ...prev, 'National ID': e.target.files?.[0] || null }))} />
-                    </div>
-                    <div>
-                      <label className="fieldLabel">Passport</label>
-                      <input className="input" type="file" onChange={(e) => setCustomerRegisterDocuments((prev) => ({ ...prev, Passport: e.target.files?.[0] || null }))} />
-                    </div>
-                    <div>
-                      <label className="fieldLabel">Driving License</label>
-                      <input className="input" type="file" onChange={(e) => setCustomerRegisterDocuments((prev) => ({ ...prev, 'Driving License': e.target.files?.[0] || null }))} />
-                    </div>
-                    <div>
-                      <label className="fieldLabel">Bank Statements</label>
-                      <input className="input" type="file" multiple onChange={(e) => setCustomerBankStatementFiles(Array.from(e.target.files || []))} />
-                    </div>
-                    <div>
-                      <label className="fieldLabel">EPF Reports</label>
-                      <input className="input" type="file" multiple onChange={(e) => setCustomerEpfReportFiles(Array.from(e.target.files || []))} />
-                    </div>
-                    <div>
-                      <label className="fieldLabel">Tax Returns</label>
-                      <input className="input" type="file" multiple onChange={(e) => setCustomerTaxReturnFiles(Array.from(e.target.files || []))} />
-                    </div>
-                    <div>
-                      <label className="fieldLabel">Paysheets</label>
-                      <input className="input" type="file" multiple onChange={(e) => setCustomerPaysheetFiles(Array.from(e.target.files || []))} />
-                    </div>
-                    <div>
-                      <label className="fieldLabel">Business Documents</label>
-                      <input className="input" type="file" multiple onChange={(e) => setCustomerBusinessDocumentFiles(Array.from(e.target.files || []))} />
-                    </div>
+                  <div>
+                    <label className="fieldLabel">Passport</label>
+                    <input
+                      key={`doc-Passport-${documentInputKey}`}
+                      className="input"
+                      type="file"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        if (file) {
+                          setCustomerRegisterDocuments((prev) => ({ ...prev, ['Passport']: file }));
+                          setDocumentInputKey((value) => value + 1);
+                          void readIdDocument('Passport', file);
+                        }
+                      }}
+                    />
+                    <PickedFileList
+                      files={customerRegisterDocuments['Passport'] ? [customerRegisterDocuments['Passport'] as File] : []}
+                      onPreview={openDocumentPreview}
+                      onRemove={() => {
+                        setCustomerRegisterDocuments((prev) => ({ ...prev, ['Passport']: null }));
+                        forgetIdDocumentReading('Passport');
+                      }}
+                    />
                   </div>
-                )}
+                  <div>
+                    <label className="fieldLabel">Driving License</label>
+                    <input
+                      key={`doc-Driving License-${documentInputKey}`}
+                      className="input"
+                      type="file"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        if (file) {
+                          setCustomerRegisterDocuments((prev) => ({ ...prev, ['Driving License']: file }));
+                          setDocumentInputKey((value) => value + 1);
+                          void readIdDocument('Driving License', file);
+                        }
+                      }}
+                    />
+                    <PickedFileList
+                      files={customerRegisterDocuments['Driving License'] ? [customerRegisterDocuments['Driving License'] as File] : []}
+                      onPreview={openDocumentPreview}
+                      onRemove={() => {
+                        setCustomerRegisterDocuments((prev) => ({ ...prev, ['Driving License']: null }));
+                        forgetIdDocumentReading('Driving License');
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="fieldLabel">Bank Statements</label>
+                    <input
+                      key={`doc-Bank Statements-${documentInputKey}`}
+                      className="input"
+                      type="file"
+                      multiple
+                      onChange={(e) => {
+                        const added = Array.from(e.target.files || []);
+                        if (added.length > 0) {
+                          setCustomerBankStatementFiles((prev) => appendUniqueFiles(prev, added));
+                          setDocumentInputKey((value) => value + 1);
+                        }
+                      }}
+                    />
+                    <PickedFileList
+                      files={customerBankStatementFiles}
+                      onPreview={openDocumentPreview}
+                      onRemove={(index) => setCustomerBankStatementFiles((prev) => prev.filter((_, i) => i !== index))}
+                    />
+                  </div>
+                  <div>
+                    <label className="fieldLabel">EPF Reports</label>
+                    <input
+                      key={`doc-EPF Reports-${documentInputKey}`}
+                      className="input"
+                      type="file"
+                      multiple
+                      onChange={(e) => {
+                        const added = Array.from(e.target.files || []);
+                        if (added.length > 0) {
+                          setCustomerEpfReportFiles((prev) => appendUniqueFiles(prev, added));
+                          setDocumentInputKey((value) => value + 1);
+                        }
+                      }}
+                    />
+                    <PickedFileList
+                      files={customerEpfReportFiles}
+                      onPreview={openDocumentPreview}
+                      onRemove={(index) => setCustomerEpfReportFiles((prev) => prev.filter((_, i) => i !== index))}
+                    />
+                  </div>
+                  <div>
+                    <label className="fieldLabel">Tax Returns</label>
+                    <input
+                      key={`doc-Tax Returns-${documentInputKey}`}
+                      className="input"
+                      type="file"
+                      multiple
+                      onChange={(e) => {
+                        const added = Array.from(e.target.files || []);
+                        if (added.length > 0) {
+                          setCustomerTaxReturnFiles((prev) => appendUniqueFiles(prev, added));
+                          setDocumentInputKey((value) => value + 1);
+                        }
+                      }}
+                    />
+                    <PickedFileList
+                      files={customerTaxReturnFiles}
+                      onPreview={openDocumentPreview}
+                      onRemove={(index) => setCustomerTaxReturnFiles((prev) => prev.filter((_, i) => i !== index))}
+                    />
+                  </div>
+                  <div>
+                    <label className="fieldLabel">Paysheets</label>
+                    <input
+                      key={`doc-Paysheets-${documentInputKey}`}
+                      className="input"
+                      type="file"
+                      multiple
+                      onChange={(e) => {
+                        const added = Array.from(e.target.files || []);
+                        if (added.length > 0) {
+                          setCustomerPaysheetFiles((prev) => appendUniqueFiles(prev, added));
+                          setDocumentInputKey((value) => value + 1);
+                        }
+                      }}
+                    />
+                    <PickedFileList
+                      files={customerPaysheetFiles}
+                      onPreview={openDocumentPreview}
+                      onRemove={(index) => setCustomerPaysheetFiles((prev) => prev.filter((_, i) => i !== index))}
+                    />
+                  </div>
+                  <div>
+                    <label className="fieldLabel">Business Documents</label>
+                    <input
+                      key={`doc-Business Documents-${documentInputKey}`}
+                      className="input"
+                      type="file"
+                      multiple
+                      onChange={(e) => {
+                        const added = Array.from(e.target.files || []);
+                        if (added.length > 0) {
+                          setCustomerBusinessDocumentFiles((prev) => appendUniqueFiles(prev, added));
+                          setDocumentInputKey((value) => value + 1);
+                        }
+                      }}
+                    />
+                    <PickedFileList
+                      files={customerBusinessDocumentFiles}
+                      onPreview={openDocumentPreview}
+                      onRemove={(index) => setCustomerBusinessDocumentFiles((prev) => prev.filter((_, i) => i !== index))}
+                    />
+                  </div>
+                </div>
               </div>
               )}
 
@@ -4244,7 +4716,7 @@ export default function RequestLoanPage() {
                 <h2 className="sectionTitle">Residence Environment Images</h2>
                 {!selectedCustomer ? (
                   <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                    Select a registered customer in Step 3 before continuing.
+                    Select a registered customer in Customer Details before continuing.
                   </div>
                 ) : (
                   <div className="mt-3">
@@ -4269,7 +4741,7 @@ export default function RequestLoanPage() {
                 <h2 className="sectionTitle">Evaluation</h2>
                 {!selectedCustomer ? (
                   <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                    Select a registered customer in Step 3 before continuing.
+                    Select a registered customer in Customer Details before continuing.
                   </div>
                 ) : (
                   <div className="mt-3 space-y-4">
@@ -5324,14 +5796,14 @@ export default function RequestLoanPage() {
                 <div className="w-full flex items-center justify-between gap-3">
                   <button
                     type="button"
-                    onClick={() => setActiveStep((prev) => Math.max(prev - 1, 1))}
-                    disabled={activeStep === 1}
+                    onClick={() => setActiveStep(steps[Math.max(activeStepPosition - 1, 0)].id)}
+                    disabled={activeStep === firstStepId}
                     className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Back Step
                   </button>
 
-                  {activeStep < steps.length ? (
+                  {!isLastStep ? (
                     <button
                       type="button"
                       onClick={handleNextStep}
@@ -5351,8 +5823,9 @@ export default function RequestLoanPage() {
             </div>
 
             <div className="xl:col-span-1">
+              <div className="sticky top-6 space-y-4 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
               {showLiveSummary && (
-              <div className="sticky top-6 relative rounded-lg border border-emerald-100 bg-white shadow-sm p-5 space-y-4">
+              <div className="relative rounded-lg border border-emerald-100 bg-white shadow-sm p-5 space-y-4">
                 <WidgetCloseGate>
                   <button
                     type="button"
@@ -5413,6 +5886,85 @@ export default function RequestLoanPage() {
                 </p>
               </div>
               )}
+
+              {READABLE_ID_DOCUMENTS.some((type) => idDocumentReadings[type]) && (
+              <div className="rounded-lg border border-cyan-100 bg-white p-5 shadow-sm space-y-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Collected Data</h3>
+                  <p className="text-xs text-slate-500">Read from the uploaded documents on this server. Please check it against the document.</p>
+                </div>
+                {READABLE_ID_DOCUMENTS.filter((type) => idDocumentReadings[type]).map((type) => {
+                  const reading = idDocumentReadings[type];
+                  const data = reading.data;
+                  const customerNics = [selectedCustomer?.nic_passport, selectedCustomer?.old_nic].map(normalizeNic).filter(Boolean);
+                  const readNic = data?.nic ? normalizeNic(data.nic.value) : '';
+                  const nicMatch = !readNic || !selectedCustomer ? null : customerNics.includes(readNic);
+                  const fields: Array<[string, string | null | undefined]> = data
+                    ? [
+                        ['NIC No', data.nic ? `${data.nic.value} (${data.nic.format === 'new' ? 'new' : 'old'} format)` : null],
+                        ['Birth Date', data.nic?.birth_date],
+                        ['Gender', data.nic?.gender ? (data.nic.gender === 'female' ? 'Female' : 'Male') : null],
+                        ['Name', data.name],
+                        ['Address', data.address],
+                        ['Passport No', data.passport_no],
+                      ]
+                    : [];
+                  return (
+                    <div key={type} className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-slate-800">{type}</p>
+                        <p className="truncate text-xs text-slate-500" title={reading.file.name}>{reading.file.name}</p>
+                      </div>
+                      {reading.status === 'reading' && (
+                        <p className="mt-2 flex items-center gap-2 text-xs text-cyan-700">
+                          <span className="h-3 w-3 rounded-full border-2 border-cyan-200 border-t-cyan-700 animate-spin"></span>
+                          Reading the document...
+                        </p>
+                      )}
+                      {reading.status === 'error' && (
+                        <p className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs font-medium text-rose-700">{reading.error}</p>
+                      )}
+                      {data && (
+                        <>
+                          <dl className="mt-2 grid grid-cols-[6.5rem_1fr] gap-x-2 gap-y-1 text-xs">
+                            {fields.filter(([, value]) => value).map(([label, value]) => (
+                              <div key={label} className="contents">
+                                <dt className="font-semibold text-slate-500">{label}</dt>
+                                <dd className="break-words font-semibold text-slate-900">{value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                          {data.nic && !data.nic.valid && (
+                            <p className="mt-2 text-xs font-semibold text-amber-700">This NIC number does not look valid.</p>
+                          )}
+                          {nicMatch === true && (
+                            <p className="mt-2 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">NIC matches the selected customer.</p>
+                          )}
+                          {nicMatch === false && (
+                            <p className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700">
+                              NIC does not match the selected customer ({selectedCustomer?.nic_passport || selectedCustomer?.old_nic || '-'}).
+                            </p>
+                          )}
+                          {nicMatch === null && readNic && (
+                            <p className="mt-2 text-xs text-slate-500">Select the customer in Customer Details to compare the NIC.</p>
+                          )}
+                          {data.warnings.map((warning) => (
+                            <p key={warning} className="mt-1 text-xs text-amber-700">{warning}</p>
+                          ))}
+                          {data.raw_text && (
+                            <details className="mt-2">
+                              <summary className="cursor-pointer text-xs font-semibold text-cyan-700">Show text read</summary>
+                              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-slate-200 bg-white p-2 text-[11px] text-slate-700">{data.raw_text}</pre>
+                            </details>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              )}
+              </div>
             </div>
           </div>
         </form>
@@ -5521,6 +6073,28 @@ export default function RequestLoanPage() {
         .input:focus {
           border-color: #10b981;
           box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+        }
+        /* Required field still empty: soft red pulse until it is filled. */
+        .inputRequiredEmpty {
+          border-color: #fb7185;
+          background: #fff1f2;
+          animation: requiredPulse 1.6s ease-in-out infinite;
+        }
+        .inputRequiredEmpty:focus {
+          border-color: #f43f5e;
+        }
+        @keyframes requiredPulse {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.35); }
+          50% { box-shadow: 0 0 0 5px rgba(244, 63, 94, 0.12); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .inputRequiredEmpty { animation: none; box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.2); }
+        }
+        .requiredNote {
+          margin-top: 0.25rem;
+          color: #e11d48;
+          font-size: 0.72rem;
+          font-weight: 600;
         }
         .customerPhotoInput {
           width: 100%;
@@ -5948,6 +6522,54 @@ export default function RequestLoanPage() {
               >
                 Cancel
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {documentPreview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4 py-6"
+          onClick={closeDocumentPreview}
+        >
+          <div
+            className="flex max-h-full w-full max-w-4xl flex-col rounded-lg border border-cyan-100 bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+              <div className="min-w-0">
+                <h3 className="truncate text-base font-bold text-slate-900" title={documentPreview.file.name}>{documentPreview.file.name}</h3>
+                <p className="text-xs text-slate-500">{formatFileSize(documentPreview.file.size)} · not uploaded yet (saved when the request is submitted)</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <a
+                  href={documentPreview.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Open in new tab
+                </a>
+                <button
+                  type="button"
+                  onClick={closeDocumentPreview}
+                  className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-auto bg-slate-50 p-3">
+              {documentPreview.file.type.startsWith('image/') ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={documentPreview.url} alt={documentPreview.file.name} className="mx-auto max-h-[75vh] w-auto rounded-md object-contain" />
+              ) : documentPreview.file.type === 'application/pdf' || documentPreview.file.name.toLowerCase().endsWith('.pdf') ? (
+                <iframe src={documentPreview.url} title={documentPreview.file.name} className="h-[75vh] w-full rounded-md border border-slate-200 bg-white" />
+              ) : (
+                <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                  This file type cannot be shown here. Use &quot;Open in new tab&quot; to view or download it.
+                </div>
+              )}
             </div>
           </div>
         </div>

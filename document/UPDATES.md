@@ -11,6 +11,219 @@ Each update says:
 
 ---
 
+## 2026-12-30 – Collection report: filter by loan product
+
+**Problem**
+- The microfinance Collection Report could not be filtered by loan product.
+- The "Product" column showed the loan scope (for example "Center Loan"), not the real loan product.
+
+**What we changed**
+- New **Loan Product** filter on the Collection Report, next to Officer. The Reset button clears it too.
+- The "Product" column (screen, mobile cards, PDF and Excel) now shows the real loan product name (for example "TD Daily Flex"). Older loans with no product still show their loan scope.
+- The collections API now also sends each loan's product id and name.
+
+**Files**
+- `frontend/app/dashboard/microfinance/reports/collection/page.tsx`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanCollectionController.php`
+
+## 2026-12-29 – Saara AI learned the software overview
+
+**Problem**
+- Saara AI did not know the features and pages of the system. For "how do I…" questions it gave general answers or said it did not know the screen.
+
+**What we changed**
+- Saara now reads `document/SOFTWARE_OVERVIEW.md` in every mode. It uses it to explain features, pages and the steps to follow.
+- Saara is told not to invent pages, buttons or menus. If a feature does not exist, it says so and gives the closest way to do it.
+- One source of truth: when the overview file is updated, Saara knows the change straight away. If the file is missing on a server, Saara still works without it.
+- The overview itself was brought up to date:
+  - Request Loan: documents first, preview, ID reading on our server, find or create the customer by NIC, required-field highlight.
+  - Finance: officers see only their own finances in collections, plus the "Amount To Be Collected Today" report.
+  - Mortgages: Fixed vs Reducing Balance interest.
+  - Saara AI: Claude AI, the floating button, and the Database mode.
+  - Technology: Claude AI and the local Tesseract reader. Other documents: the ER diagram files.
+- Privacy: the overview describes the software only. It has no customer data.
+
+**Files**
+- `backend/app/Services/AI/SoftwareOverviewKnowledge.php` (new)
+- `backend/app/Http/Controllers/Api/AiAssistantController.php`
+- `document/SOFTWARE_OVERVIEW.md`
+
+**You need to do**
+- Live server: make sure the `document` folder is deployed next to `backend` (Saara reads `document/SOFTWARE_OVERVIEW.md`).
+- When a feature changes, update `document/SOFTWARE_OVERVIEW.md` too, so Saara stays correct.
+
+## 2026-12-29 – Saara AI learned the database (ER diagram skill)
+
+**Problem**
+- Saara AI did not know the tables, columns and links of the system, so it could not explain the database or help write reports.
+
+**What we changed**
+- New **Database** mode in Saara AI (on the Saara AI page and in the floating chat), plus a "Database Map" quick starter.
+- Saara now gets a database map: every table, its columns, enum values (for example loan status values), and every link. Links with no database foreign key are marked.
+- The map follows the same rules as the ER diagram (`document/ER_DIAGRAM.md`). It also has key business notes: `approved` = active loan, `released` = paid off, customer owes = refundable − collected, cancelled payments have `deleted_at`, branches are rows in `companies`.
+- The map is built from the live database **structure** and the models, so it is always up to date on each server. It is kept for one day and rebuilt after a new migration.
+- Saara can draw an ER diagram for only the tables you ask about.
+- Saara gives **read-only SELECT** queries only, never queries that change data.
+- In other modes, questions that mention tables, columns, schema, SQL or the ER diagram also get the map.
+- Privacy: the map has only table and column names. No customer rows are read or sent.
+
+**Files**
+- `backend/app/Services/AI/DatabaseSchemaKnowledge.php` (new)
+- `backend/app/Http/Controllers/Api/AiAssistantController.php`
+- `frontend/app/components/saara/saaraChat.tsx`
+- `frontend/app/components/saara/SaaraChatWidget.tsx`
+- `frontend/app/dashboard/assistant/page.tsx`
+
+## 2026-12-29 – Database ER diagram added
+
+**Problem**
+- There was no picture of the database tables and how they link.
+
+**What we changed**
+- New ER diagram, made from the models, the migrations and the local database they built (83 tables, 169 links).
+- It has one overview of how the modules connect, one diagram of the main business tables, and one diagram for each module (Core, Customers, Microfinance, General loans, Finance, Mortgages, Savings, Accounting & Wallets, HR & Payroll, Recruitment).
+- Solid line = protected by a database foreign key. Dotted line = not protected in the database.
+- A full list of every table and column is in a second file.
+- It also lists things found on the way, for later: 41 links with no database foreign key, 4 columns that can point to different tables, 3 old model links to a removed column, and 1 migration that has not run locally yet.
+- No code or data was changed.
+
+**Files**
+- `document/ER_DIAGRAM.md` (diagrams and relationship tables)
+- `document/ER_TABLES.md` (all tables and columns)
+- `document/ER_DIAGRAM.html` (open in a browser to see the diagrams as pictures)
+
+## 2026-12-29 – All AI now uses Claude (OpenAI removed)
+
+**Problem**
+- Saara AI chat and the loan agreement PDF used OpenAI. The owner wants every AI feature to use Claude (Anthropic) only.
+- The agreement PDF sent the customer's name, NIC and address to the AI. This broke our privacy rule.
+
+**What we changed**
+- **Saara AI chat** (page and floating button) now uses Claude (`claude-opus-5-5`). Help mode answers fast; Document, Graph and Detail Finder modes think a little more. Clear messages if the key is wrong, the limit is reached or the internet is down.
+- **Loan agreement PDF** (confirm document verification step) now uses Claude, and it is private:
+  - Claude sees only the blank company template, with each blank marked by a field name (for example `{{borrower_name}}`), and the list of field names. It never sees customer names, NIC, phone, address or amounts.
+  - Our server fills in the real values after Claude answers.
+  - If Claude's layout lost any value, the PDF uses our own plain layout, so nothing is ever missing.
+  - Claude's answer is kept for 30 days per template, so most downloads do not call Claude at all (faster, lower cost).
+- No code uses OpenAI any more.
+
+**Files**
+- `backend/app/Services/Documents/AgreementAiFormatter.php` (new)
+- `backend/app/Http/Controllers/Api/AiAssistantController.php`
+- `backend/app/Http/Controllers/Api/Microfinance/LoanRequestController.php`
+- `backend/app/Http/Controllers/Api/LoanRequestController.php` (old copy, same change)
+
+**You need to do**
+- Live server: put `ANTHROPIC_API_KEY=...` in `backend/.env`, then run `php artisan config:clear` and `php artisan ai:test`.
+- `OPENAI_API_KEY` and `OPENAI_MODEL` in `.env` are not used any more. You can delete them.
+
+## 2026-12-29 – Floating Saara AI chat button
+
+**Problem**
+- To ask Saara AI, staff had to leave their work and open the Saara AI page.
+
+**What we changed**
+- A round Saara AI button now floats on every dashboard page, just above the WhatsApp button. It is always on top of everything.
+- Click it and a chat panel slides in from the left side of the screen. Staff can chat while the page stays open.
+- Same modes as the Saara AI page (Help, Document, Graph, Detail Finder). Enter sends, Shift + Enter makes a new line, Esc closes.
+- The panel and the Saara AI page share the same chat (saved in this browser only). A button opens the full page.
+- The button is hidden on the Saara AI page itself and when printing.
+- Privacy is the same as before: names, NIC, phone and email are removed on the server before anything goes to the AI.
+- The chat parts used by both the page and the panel are now in one shared file, so they always work the same way.
+
+**Files**
+- `frontend/app/components/saara/SaaraChatWidget.tsx` (new)
+- `frontend/app/components/saara/saaraChat.tsx` (new, shared chat parts)
+- `frontend/app/dashboard/assistant/page.tsx`
+- `frontend/app/dashboard/layout.tsx`
+
+## 2026-12-29 – Request Loan: empty required fields are highlighted
+
+**Problem**
+- In "New customer from documents" it was easy to miss an empty required field (for example NIC No when the document did not show it).
+
+**What we changed**
+- Every required field that is still empty (Full name, NIC No, Birth date, Gender, Phone, Permanent address) has a soft red pulsing border and a small "Required" note. It stops as soon as the field is filled.
+- Pressing **Save customer** with an empty required field puts the cursor in the first empty one.
+- Users who turn off animations in their computer settings see a still red border instead of the pulse.
+
+**Files**
+- `frontend/app/dashboard/microfinance/loans/request/page.tsx`
+
+## 2026-12-29 – Request Loan: customer found or filled in from the documents
+
+**Problem**
+- After reading the documents, staff still had to search the customer, or create a new customer on another page and type everything again.
+
+**What we changed**
+- When staff press **Continue** on the Documents step, the system looks up the NIC that was read (old and new NIC forms count as the same number, both NIC fields are checked). If the customer exists, it is **selected automatically** and the customer fields fill in.
+- If the NIC is not in the system, **Customer Details** shows a **New customer from documents** form, already filled with name, NIC, birth date, gender, address and passport number. Staff check it, add the **phone number** (it is never on an ID document and is required) and press **Save customer**. The new customer is saved and selected.
+- A customer is never saved without staff pressing Save: a misread NIC must not create a wrong customer. A NIC that already exists is refused.
+- Saving works like the normal customer form: a customer code is made and the default savings account is opened.
+- "Use data from documents" button in Customer Details runs the same steps again (for example when the documents were still being read).
+- Passport reading fixed: works for any issuing country, and also reads birth date and gender from the passport.
+- New: `GET /api/customers/find-by-nic` (exact NIC lookup, branch access applies).
+
+**Files**
+- `frontend/app/dashboard/microfinance/loans/request/page.tsx`
+- `backend/app/Http/Controllers/Api/CustomerController.php` (`findByNic`)
+- `backend/routes/api.php`
+- `backend/app/Services/Documents/IdDocumentReader.php`
+- `backend/app/Http/Controllers/Api/IdDocumentReadController.php`
+
+## 2026-12-29 – Request Loan: read name, address and NIC from ID documents
+
+**Problem**
+- Staff had to read the customer's ID documents by eye and compare the NIC with the customer record.
+
+**What we changed**
+- When a **National ID**, **Passport** or **Driving License** is picked in the Documents step, the server reads it with Tesseract OCR.
+- A new **Collected Data** card under the Live Summary card shows what was read: NIC number (old or new format), birth date and gender (worked out from the NIC), name, address, passport number. "Show text read" shows the full text.
+- The card says whether the NIC **matches the selected customer** (old and new NIC formats are compared correctly).
+- Privacy (owner decision 2026-12-29, rule 9): the document is read **on our own server only**. Nothing is sent to an outside service, the file is not stored, and the text is not logged. The data is only shown; it does not change the customer record.
+- Only photos and scans (JPG, PNG, BMP, TIFF, WEBP) can be read. A PDF shows a clear message.
+- Only English text is read today. Sinhala / Tamil names are not read yet.
+
+**Files**
+- `backend/app/Services/Documents/IdDocumentReader.php` (new)
+- `backend/app/Http/Controllers/Api/IdDocumentReadController.php` (new)
+- `backend/routes/api.php` (`POST /api/documents/read-id`)
+- `backend/config/services.php` (`TESSERACT_PATH`)
+- `frontend/app/dashboard/microfinance/loans/request/page.tsx`
+
+**You need to do**
+- Live server: install Tesseract OCR (Windows: `C:\Program Files\Tesseract-OCR`; Linux: `apt install tesseract-ocr`). If it is in another place, set `TESSERACT_PATH` in `.env`, then `php artisan config:clear`.
+- Optional: add the Sinhala (`sin`) and Tamil (`tam`) language files to Tesseract so names in those languages can be read later.
+
+## 2026-12-29 – Request Loan: preview the picked documents
+
+**Problem**
+- In the Documents step, after picking a file, staff could only see the file name. There was no way to check the file before submitting.
+
+**What we changed**
+- Under each document box there is now a list of the picked files (name and size) with **Preview** and **Remove**.
+- Preview opens a pop-up: pictures and PDF files are shown inside the page; other file types have "Open in new tab".
+- Boxes with many files (Bank Statements, EPF Reports, Tax Returns, Paysheets, Business Documents) now **add** files to the list, so staff can pick files in more than one go. The same file is not added twice.
+- Files are still uploaded only when the request is submitted. Nothing is sent to the server for the preview.
+
+**Files**
+- `frontend/app/dashboard/microfinance/loans/request/page.tsx`
+
+## 2026-12-29 – Request Loan: Documents is now step 1
+
+**Problem**
+- Staff wanted to collect the customer's documents first. On Request Loan, Documents was step 5.
+
+**What we changed**
+- Steps are now shown in this order: 1 Documents, 2 Location Mapping, 3 Officer & Team, 4 Customer Details, 5 Family & Financial, 6 Residence Images, 7 Evaluation, 8 Guarantors, 9 Loan Details. The page opens on Documents.
+- Back / Continue, the step tabs and the progress bar follow the new order. The checks of each step are the same as before.
+- Documents can be picked before a customer is chosen. Choosing the customer no longer clears the picked documents. They are still saved to the selected customer when the request is submitted.
+- Messages that said "Step 3" now say "Customer Details".
+- The "edit requested loan" pop-up is not changed (it has no Documents step).
+
+**Files**
+- `frontend/app/dashboard/microfinance/loans/request/page.tsx`
+
 ## 2026-12-29 – Mortgage profit follows the Interest Type (Fixed / Reducing Balance)
 
 **Problem**

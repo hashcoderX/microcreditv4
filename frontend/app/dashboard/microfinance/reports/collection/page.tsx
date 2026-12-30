@@ -18,6 +18,11 @@ type LoanRow = {
   field_officer?: string | null;
   installment_amount?: number | string | null;
   loan_scope?: string | null;
+  mf_loan_product_id?: number | string | null;
+  loan_product?: {
+    id?: number | string;
+    name?: string | null;
+  } | null;
   refund_option?: string | null;
   status?: string | null;
   route?: {
@@ -101,6 +106,7 @@ export default function MicrofinanceCollectionReportPage() {
   const [centerFilter, setCenterFilter] = useState('all');
   const [officerFilter, setOfficerFilter] = useState('all');
   const [paymentTypeFilter, setPaymentTypeFilter] = useState('all');
+  const [productFilter, setProductFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [selectedBranchScopeId, setSelectedBranchScopeId] = useState('');
@@ -226,7 +232,9 @@ export default function MicrofinanceCollectionReportPage() {
             const centerName = String(loan?.center?.name || 'Unassigned Center');
             const groupName = String(loan?.group?.name || 'Unassigned Group');
             const loanScope = String(loan?.loan_scope || '').trim().toLowerCase();
-            const productName = loanScope ? loanScope.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()) : 'Center Loan';
+            const scopeLabel = loanScope ? loanScope.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()) : 'Center Loan';
+            // The real loan product; older loans without a product show their loan scope.
+            const productName = String(loan?.loan_product?.name || '').trim() || scopeLabel;
             const collected = Number(collection.collected_amount || 0);
             const capital = Number(collection.capital_amount || 0);
             const interest = Number(collection.interest_amount || 0);
@@ -279,6 +287,7 @@ export default function MicrofinanceCollectionReportPage() {
   const routeOptions = useMemo(() => Array.from(new Set(rows.map((row) => row.routeName))).sort((a, b) => a.localeCompare(b)), [rows]);
   const centerOptions = useMemo(() => Array.from(new Set(rows.map((row) => row.centerName))).sort((a, b) => a.localeCompare(b)), [rows]);
   const officerOptions = useMemo(() => Array.from(new Set(rows.map((row) => row.fieldOfficer))).sort((a, b) => a.localeCompare(b)), [rows]);
+  const productOptions = useMemo(() => Array.from(new Set(rows.map((row) => row.productName))).sort((a, b) => a.localeCompare(b)), [rows]);
   const paymentTypeOptions = useMemo(() => Array.from(new Set(rows.map((row) => row.paymentType))).sort((a, b) => a.localeCompare(b)), [rows]);
 
   const filteredRows = useMemo(() => {
@@ -312,13 +321,17 @@ export default function MicrofinanceCollectionReportPage() {
         return false;
       }
 
+      if (productFilter !== 'all' && row.productName !== productFilter) {
+        return false;
+      }
+
       return true;
     });
-  }, [rows, fromDate, toDate, routeFilter, centerFilter, officerFilter, paymentTypeFilter]);
+  }, [rows, fromDate, toDate, routeFilter, centerFilter, officerFilter, paymentTypeFilter, productFilter]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [fromDate, toDate, routeFilter, centerFilter, officerFilter, paymentTypeFilter, rows.length, pageSize]);
+  }, [fromDate, toDate, routeFilter, centerFilter, officerFilter, paymentTypeFilter, productFilter, rows.length, pageSize]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -797,6 +810,19 @@ export default function MicrofinanceCollectionReportPage() {
                   </select>
                 </div>
                 <div>
+                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Loan Product</label>
+                  <select
+                    value={productFilter}
+                    onChange={(e) => setProductFilter(e.target.value)}
+                    className="mt-1 w-full px-3 py-2.5 rounded-lg border border-cyan-100 bg-white text-sm text-slate-900"
+                  >
+                    <option value="all">All Loan Products</option>
+                    {productOptions.map((option) => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
                   <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Payment Type</label>
                   <select
                     value={paymentTypeFilter}
@@ -821,6 +847,7 @@ export default function MicrofinanceCollectionReportPage() {
                     setCenterFilter('all');
                     setOfficerFilter('all');
                     setPaymentTypeFilter('all');
+                    setProductFilter('all');
                   }}
                   className="px-3 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold"
                 >

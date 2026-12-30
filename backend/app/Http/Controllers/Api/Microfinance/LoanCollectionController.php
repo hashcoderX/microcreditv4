@@ -639,8 +639,9 @@ class LoanCollectionController extends Controller
                 $query->select(['id', 'mf_loan_request_id', 'collected_amount', 'collection_date']);
             } else {
                 $query->with([
-                    'loanRequest:id,branch_id,customer_no,customer_name,nic,field_officer,loan_code,mf_route_id,mf_center_id,mf_group_id,loan_scope,refund_option,status,loan_amount,net_disbursed_amount,loan_request_date,created_at,installment_amount,terms_count,refundable_amount',
+                    'loanRequest:id,branch_id,customer_no,customer_name,nic,field_officer,loan_code,mf_route_id,mf_center_id,mf_group_id,mf_loan_product_id,loan_scope,refund_option,status,loan_amount,net_disbursed_amount,loan_request_date,created_at,installment_amount,terms_count,refundable_amount',
                     'loanRequest.route:id,name,code',
+                    'loanRequest.loanProduct:id,name',
                     'loanRequest.center:id,name,code,meeting_day,mf_route_id',
                     'loanRequest.group:id,name,code,mf_center_id,mf_route_id',
                     'deletedByUser:id,name,email',

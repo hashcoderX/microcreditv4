@@ -168,6 +168,8 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::patch('notifications/read-all', [UserNotificationController::class, 'markAllRead']);
     Route::delete('notifications/read', [UserNotificationController::class, 'clearRead']);
     Route::post('ai/assistant/chat', [AiAssistantController::class, 'chat']);
+    // Request Loan → Documents: read name / address / NIC from an ID document on this server (no outside service).
+    Route::post('documents/read-id', [\App\Http\Controllers\Api\IdDocumentReadController::class, 'read'])->middleware('throttle:30,1');
 
     // Activity log (read-only, Super Admin only – checked in the controller).
     Route::get('activity-logs', [ActivityLogController::class, 'index']);
@@ -450,6 +452,7 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     // Customers
     Route::get('customers/generate-code', [CustomerController::class, 'generateCode']);
     Route::get('customers/finance-lookup', [CustomerController::class, 'financeLookup']);
+    Route::get('customers/find-by-nic', [CustomerController::class, 'findByNic']);
     Route::get('customers/finance-search', [CustomerController::class, 'financeSearch']);
     Route::get('customers/by-code/{customerCode}', [CustomerController::class, 'findByCode']);
     Route::get('customers/by-code/{customerCode}/photo', [CustomerController::class, 'photoByCode']);

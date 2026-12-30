@@ -311,6 +311,45 @@ class CustomerController extends Controller
         ]);
     }
 
+    /**
+     * Exact customer lookup by NIC (Request Loan → Documents). Old (9 digits + V/X) and new (12 digits)
+     * forms of the same NIC are treated as one number. Checks nic_passport and old_nic. Branch access applies.
+     */
+    public function findByNic(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'nic' => ['required', 'string', 'max:30'],
+        ]);
+
+        $nic = strtoupper((string) preg_replace('/[^0-9VvXx]/', '', (string) $validated['nic']));
+        $forms = [$nic];
+        if (preg_match('/^(\d{2})(\d{3})(\d{4})[VX]$/', $nic, $m)) {
+            $forms[] = '19' . $m[1] . $m[2] . '0' . $m[3];
+        }
+        if (preg_match('/^19(\d{2})(\d{3})0(\d{4})$/', $nic, $m)) {
+            $forms[] = $m[1] . $m[2] . $m[3] . 'V';
+            $forms[] = $m[1] . $m[2] . $m[3] . 'X';
+        }
+        if (!preg_match('/^(\d{9}[VX]|\d{12})$/', $nic)) {
+            return response()->json(['found' => false, 'data' => null]);
+        }
+
+        $query = Customer::query();
+        $this->applyCustomerAccessScope($query, $request);
+        $customer = $query
+            ->where(function ($q) use ($forms) {
+                $q->whereIn(DB::raw("UPPER(REPLACE(COALESCE(nic_passport, ''), ' ', ''))"), $forms)
+                    ->orWhereIn(DB::raw("UPPER(REPLACE(COALESCE(old_nic, ''), ' ', ''))"), $forms);
+            })
+            ->orderBy('id')
+            ->first();
+
+        return response()->json([
+            'found' => $customer !== null,
+            'data' => $customer,
+        ]);
+    }
+
     public function financeLookup(Request $request): JsonResponse
     {
         $validated = $request->validate([

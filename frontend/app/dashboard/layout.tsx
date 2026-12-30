@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { getApiBaseUrl } from '@/lib/api';
 import DashboardSidebar from '@/app/components/DashboardSidebar';
+import SaaraChatWidget from '@/app/components/saara/SaaraChatWidget';
 import {
   findBlockingHiddenWidget,
   readWidgetPreferenceCache,
@@ -110,5 +111,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  return <DashboardSidebar>{children}</DashboardSidebar>;
+  return (
+    <>
+      <DashboardSidebar>{children}</DashboardSidebar>
+      {/* Floating Saara AI chat button, above everything on every dashboard page. */}
+      <SaaraChatWidget />
+    </>
+  );
 }

@@ -42,6 +42,11 @@ return [
         'timeout' => (float) env('ANTHROPIC_TIMEOUT', 120),
     ],
 
+    // ID document reader (Request Loan → Documents). Runs on this server; empty = Windows default path or `tesseract` in PATH.
+    'tesseract' => [
+        'path' => env('TESSERACT_PATH'),
+    ],
+
     // Agreement PDF: LibreOffice (path to soffice.exe) if set, else Microsoft Word on Windows.
     'documents' => [
         'libreoffice_path' => env('DOCUMENT_PDF_LIBREOFFICE_PATH'),

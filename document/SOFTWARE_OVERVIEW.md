@@ -90,7 +90,11 @@ This is the main loan module.
 - **Loan hold / close control** – pause or close loans when needed.
 
 **Loan life cycle**
-1. **New loan request** – pick the customer, product, amount and guarantors. Upload documents.
+1. **New loan request** – pick the customer, product, amount and guarantors.
+   - **Documents come first** (step 1). Each file can be previewed or removed before saving.
+   - A NIC, passport or driving licence image is **read by our own server** (not sent outside). The name, NIC, birth date, gender and address are shown in a "Collected Data" card.
+   - On Continue the system finds the customer by NIC and fills the form. If the customer is new, a ready-filled "New customer" form saves them in one click.
+   - Empty required fields (for example NIC No) are highlighted with a soft red pulse.
 2. **Approvals** – the request moves through approval steps. Each step can be given to a role.
 3. **Active loan** – money is given and the customer starts paying.
 4. **Paid-off loans** – when everything is paid, the loan closes by itself.
@@ -129,6 +133,8 @@ For vehicle leasing and **Speed Draft** loans.
 - **Issue finance** – step-by-step form with customer, guarantor, vehicle or asset details and documents. Drafts can be saved and finished later.
 - **Approvals** – finance requests go through approval before release.
 - **Collections** – take leasing and speed draft payments, print receipts.
+  - A field officer sees only the finances given to them (as branch manager or responsible officer). Cashiers, accountants, branch managers and admins see all.
+- **Amount To Be Collected Today** report – what each officer must collect today.
 - **Speed Draft** – interest-only installments. Unpaid interest is added after the grace period by a night job (00:20).
 - **Leasing arrears** – brought up to date every night (00:15).
 - **Charges summary** – shows all charges taken.
@@ -143,6 +149,9 @@ For loans given against property.
 - **Approvals** before release.
 - **Payment schedule** for each mortgage.
 - **Collections** and payment history.
+- **Interest follows the interest type:**
+  - **Fixed** – interest comes from the contract schedule. Each payment pays that installment's interest first, the rest is capital.
+  - **Reducing balance** – interest is worked out on the capital still owed.
 - **Portfolio** view of all mortgages.
 - Arrears follow the contract dates.
 
@@ -236,14 +245,17 @@ There are more than 60 reports. Most can be filtered by date, branch, product or
 
 ### 4.13 Saara AI (built-in assistant)
 
-A built-in AI helper that answers questions about the business.
+A built-in AI helper that answers questions about the business. It uses **Claude AI** (Anthropic).
 
-- **Modes:** Help, Document, Graph and Detail Finder.
-- **Help** – ask questions, for example about arrears follow-up.
-- **Document** – draft letters, notes and summaries.
+- **Where:** the Saara AI page, or the round Saara button on every page (above the WhatsApp button). The button opens a chat on the left side, so you can keep working.
+- **Modes:** Help, Document, Graph, Detail Finder and Database.
+- **Help** – ask how to do something in the system, for example arrears follow-up.
+- **Document** – draft SOPs, letters, notes and summaries.
 - **Graph** – draws simple flow charts and diagrams.
 - **Detail Finder** – look up a loan, customer or employee by their code.
-- Answers can be copied. The chat is kept in your browser.
+- **Database** – explains tables, columns and how they link, draws an ER diagram, and gives read-only report queries.
+- **What Saara knows:** this software overview (all features and pages) and the database map (same as the ER diagram).
+- Answers can be copied. The chat is kept in your browser and shared between the page and the button.
 
 **Privacy:** customer and staff names, NIC numbers, phone numbers and emails are **removed** before anything is sent to the AI service. People are referred to by their codes only.
 
@@ -322,6 +334,8 @@ All business dates use **Sri Lanka time** (Asia/Colombo).
 | PDF and Excel | jsPDF, AutoTable, CSV export |
 | Documents | Word (.docx) templates filled by the system, converted to PDF |
 | Graphs in Saara AI | Mermaid |
+| AI (Saara AI, agreement layout) | Claude AI by Anthropic (`ANTHROPIC_API_KEY` in `backend/.env`) |
+| Reading NIC / passport images | Tesseract, installed on our own server (images never leave the server) |
 | Server | Windows with XAMPP |
 
 ---
@@ -331,6 +345,8 @@ All business dates use **Sri Lanka time** (Asia/Colombo).
 | File | About |
 |---|---|
 | `document/UPDATES.md` | Every change made to the system, newest first |
+| `document/ER_DIAGRAM.md` / `ER_DIAGRAM.html` | Database ER diagram: tables and how they link |
+| `document/ER_TABLES.md` | Every table and column |
 | `document/WIDGETS_AND_PAGE_ACCESS.md` | How hiding widgets and blocking pages works |
 | `document/DELETE_FUNCTIONS_AND_ACTIVITY_LOG.md` | How delete and the activity log work |
 | `document/FINANCE_ISSUES.md` | Finance module notes |

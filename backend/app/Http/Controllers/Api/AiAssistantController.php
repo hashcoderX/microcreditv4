@@ -5,17 +5,24 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AccountingExpense;
 use App\Models\Company;
+use App\Services\AI\ClaudeClient;
+use App\Services\AI\DatabaseSchemaKnowledge;
+use App\Services\AI\SoftwareOverviewKnowledge;
+use Anthropic\Core\Exceptions\APIConnectionException;
+use Anthropic\Core\Exceptions\APIStatusException;
+use Anthropic\Core\Exceptions\AuthenticationException;
+use Anthropic\Core\Exceptions\PermissionDeniedException;
+use Anthropic\Core\Exceptions\RateLimitException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 class AiAssistantController extends Controller
 {
     /**
-     * Saara AI modes. The first four are the modes on the screen; the old skill names are
+     * Saara AI modes. The first five are the modes on the screen; the old skill names are
      * still accepted so older saved chats keep working.
      */
     private const MODE_INSTRUCTIONS = [
@@ -23,6 +30,7 @@ class AiAssistantController extends Controller
         'document' => 'Document mode: write a ready-to-use document (SOP, memo, notice or user instructions) in Markdown with a title, short purpose, numbered steps and a checklist.',
         'graph' => 'Graph mode: return a process flow as one Mermaid code block (```mermaid, flowchart TD) followed by a short explanation of each step. Keep node labels short.',
         'detail_finder' => 'Detail Finder mode: from the question and system_context, list key details, risks, missing checks and next actions as short bullet lists under those four headings.',
+        'database' => 'Database mode: answer questions about tables, columns and how they link, using the DATABASE MAP. Use exact table and column names. When a picture helps, return one Mermaid code block (```mermaid, erDiagram) with only the tables involved and their key columns. If asked for SQL, give read-only SELECT queries only (never INSERT, UPDATE, DELETE, DROP, TRUNCATE or ALTER) and leave out cancelled payments (deleted_at IS NULL). If something is not in the map, say so.',
         'overview' => 'Cross-module high-level system overview.',
         'hr' => 'Employee and organization related insights.',
         'finance' => 'Accounting and finance related insights.',
@@ -64,23 +72,25 @@ class AiAssistantController extends Controller
         return $data;
     }
 
-    public function chat(Request $request): JsonResponse
+    /** Questions about the database itself also get the database map, in any mode. */
+    private const DATABASE_QUESTION = '/\b(tables?|columns?|database|schema|relationships?|foreign keys?|er diagram|erd|sql)\b/i';
+
+    public function chat(Request $request, ClaudeClient $claude, DatabaseSchemaKnowledge $schema, SoftwareOverviewKnowledge $overview): JsonResponse
     {
         $validated = $request->validate([
             'message' => 'required|string|max:2000',
             'skill' => 'nullable|string|in:' . implode(',', array_keys(self::MODE_INSTRUCTIONS)),
         ]);
 
-        $apiKey = trim((string) env('OPENAI_API_KEY', ''));
-        if ($apiKey === '') {
+        if (!$claude->isConfigured()) {
             return response()->json([
-                'message' => 'AI assistant is not configured. Add OPENAI_API_KEY in backend .env file.',
+                'message' => 'AI assistant is not configured. Add ANTHROPIC_API_KEY in backend .env file.',
             ], 503);
         }
 
         $skill = (string) ($validated['skill'] ?? 'overview');
         $question = (string) $validated['message'];
-        $model = trim((string) env('OPENAI_MODEL', 'gpt-4o-mini'));
+        $model = $claude->model();
         $user = $request->user();
 
         $expenseCreation = $this->tryCreateExpenseFromPrompt($request, $question);
@@ -95,59 +105,31 @@ class AiAssistantController extends Controller
             'branch_id' => $user->branch_id ? (int) $user->branch_id : null,
         ] : null, $question));
 
-        $payload = [
-            'model' => $model,
-            'temperature' => 0.2,
-            'messages' => [
-                [
-                    'role' => 'system',
-                    'content' => 'You are Saara AI, the internal assistant of a microfinance company in Sri Lanka. Use only provided system_context for factual claims. If data is missing, say so clearly. Customer and employee names, NIC numbers, phone numbers and emails are removed on purpose for privacy: refer to people by their code (customer_code, employee_code, loan_code) and tell the user to open that record in the system for personal details. Never reveal secrets, API keys, tokens, or credentials. Keep responses practical and concise. ' . (self::MODE_INSTRUCTIONS[$skill] ?? self::MODE_INSTRUCTIONS['help']),
-                ],
-                [
-                    'role' => 'user',
-                    'content' => json_encode([
-                        'mode' => $skill,
-                        'system_context' => $systemContext,
-                        'question' => $this->redactPersonalText($question),
-                    ], JSON_UNESCAPED_UNICODE),
-                ],
-            ],
-        ];
+        $systemPrompt = 'You are Saara AI, the internal assistant of a microfinance company in Sri Lanka. Use only provided system_context for factual claims. If data is missing, say so clearly. Customer and employee names, NIC numbers, phone numbers and emails are removed on purpose for privacy: refer to people by their code (customer_code, employee_code, loan_code) and tell the user to open that record in the system for personal details. Never reveal secrets, API keys, tokens, or credentials. Keep responses practical and concise. ' . (self::MODE_INSTRUCTIONS[$skill] ?? self::MODE_INSTRUCTIONS['help']);
+        // Every mode: the software overview (features, pages, rules) from document/SOFTWARE_OVERVIEW.md.
+        $overviewText = $overview->text();
+        if ($overviewText !== '') {
+            $systemPrompt .= "\n\nSOFTWARE OVERVIEW of this system. Use it to explain features, pages and how things work. Use the page and menu names written in it. Do not invent pages, buttons or menus that are not in it: if you are not sure where something is, say so.\n\n" . $overviewText;
+        }
+
+        // Database skill: the map of tables and links (structure only, no customer rows).
+        $needsDatabaseMap = $skill === 'database' || preg_match(self::DATABASE_QUESTION, $question) === 1;
+        $databaseMap = $needsDatabaseMap ? $schema->text() : '';
+        if ($databaseMap !== '') {
+            $systemPrompt .= "\n\n" . $databaseMap;
+        }
+        $userContent = (string) json_encode([
+            'mode' => $skill,
+            'system_context' => $systemContext,
+            'question' => $this->redactPersonalText($question),
+        ], JSON_UNESCAPED_UNICODE);
+        // Quick answers in Help mode; documents, graphs and checks get a little more thinking.
+        $effort = $skill === 'help' && $databaseMap === '' ? 'low' : 'medium';
 
         try {
-            $response = Http::withToken($apiKey)
-                ->timeout(40)
-                ->post('https://api.openai.com/v1/chat/completions', $payload);
+            $result = $claude->ask($userContent, $systemPrompt, 8000, $effort);
 
-            if (!$response->successful()) {
-                $providerError = (string) data_get($response->json(), 'error.message', '');
-                $providerCode = (string) data_get($response->json(), 'error.code', '');
-                $status = (int) $response->status();
-
-                $userMessage = 'AI provider request failed. Please try again.';
-                if ($status === 401) {
-                    $userMessage = 'AI provider authentication failed. Please verify OPENAI_API_KEY.';
-                } elseif ($status === 429 || $providerCode === 'insufficient_quota') {
-                    $userMessage = 'AI provider quota exceeded. Please check OpenAI billing and usage limits.';
-                } elseif ($status >= 500) {
-                    $userMessage = 'AI provider is temporarily unavailable. Please try again shortly.';
-                } elseif ($providerError !== '') {
-                    $userMessage = $providerError;
-                }
-
-                Log::warning('AI assistant request failed', [
-                    'status' => $status,
-                    'provider_code' => $providerCode,
-                    'provider_message' => $providerError,
-                    'body' => mb_substr((string) $response->body(), 0, 500),
-                ]);
-
-                return response()->json([
-                    'message' => $userMessage,
-                ], 502);
-            }
-
-            $answer = trim((string) data_get($response->json(), 'choices.0.message.content', ''));
+            $answer = trim((string) $result['text']);
             if ($answer === '') {
                 return response()->json([
                     'message' => 'AI provider returned an empty response. Please try again.',
@@ -157,12 +139,32 @@ class AiAssistantController extends Controller
             return response()->json([
                 'answer' => $answer,
                 'skill' => $skill,
-                'model' => $model,
+                'model' => (string) ($result['model'] ?: $model),
                 'context_snapshot' => [
                     'generated_at' => now()->toIso8601String(),
                     'counts' => data_get($systemContext, 'counts', []),
                 ],
             ]);
+        } catch (AuthenticationException $e) {
+            Log::warning('AI assistant: Claude refused the API key', ['message' => $e->getMessage()]);
+
+            return response()->json(['message' => 'AI provider authentication failed. Please verify ANTHROPIC_API_KEY.'], 502);
+        } catch (PermissionDeniedException $e) {
+            Log::warning('AI assistant: Claude permission denied', ['message' => $e->getMessage()]);
+
+            return response()->json(['message' => 'This API key may not use the selected Claude model. Please check ANTHROPIC_MODEL.'], 502);
+        } catch (RateLimitException $e) {
+            Log::warning('AI assistant: Claude rate limit', ['message' => $e->getMessage()]);
+
+            return response()->json(['message' => 'AI provider is busy or the usage limit is reached. Please try again shortly.'], 502);
+        } catch (APIConnectionException $e) {
+            Log::warning('AI assistant: Claude not reachable', ['message' => $e->getMessage()]);
+
+            return response()->json(['message' => 'AI provider could not be reached. Please check the internet connection and try again.'], 502);
+        } catch (APIStatusException $e) {
+            Log::warning('AI assistant: Claude API error', ['message' => $e->getMessage()]);
+
+            return response()->json(['message' => 'AI provider is temporarily unavailable. Please try again shortly.'], 502);
         } catch (\Throwable $e) {
             Log::error('AI assistant chat failed', [
                 'message' => $e->getMessage(),

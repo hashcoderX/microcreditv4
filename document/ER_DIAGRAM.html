@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MicroCredit – ER Diagram</title>
+<style>
+  body { font-family: system-ui, Segoe UI, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
+  header { padding: 16px 24px; background: #0f172a; color: #fff; }
+  header p { margin: 4px 0 0; color: #cbd5e1; font-size: 14px; }
+  nav { padding: 12px 24px; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; gap: 8px; }
+  nav a { font-size: 13px; color: #0369a1; text-decoration: none; padding: 4px 8px; border: 1px solid #e2e8f0; border-radius: 6px; }
+  section { margin: 20px 24px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; overflow-x: auto; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  .note { font-size: 13px; color: #475569; }
+  pre.mermaid { background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1 style="margin:0;font-size:22px">MicroCredit System – Database ER Diagram</h1>
+  <p>Made on 2026-12-29 from the models and migrations. Solid line = database foreign key. Dotted line = not enforced in the database. Column details: ER_TABLES.md</p>
+</header>
+<nav><a href="#d0">Overview – how the modules connect</a><a href="#d1">Main business tables</a><a href="#d2">3. Core, Users &amp; Security</a><a href="#d3">4. Customers &amp; Document Templates</a><a href="#d4">5. Microfinance Loans</a><a href="#d5">6. General Loan Requests (older module)</a><a href="#d6">7. Finance (Vehicle Leasing / Speed Draft)</a><a href="#d7">8. Mortgages</a><a href="#d8">9. Savings</a><a href="#d9">10. Accounting &amp; Wallets</a><a href="#d10">11. HR &amp; Payroll</a><a href="#d11">12. Recruitment (Candidates)</a></nav>
+<p class="note" id="nomermaid" style="margin:12px 24px;display:none">The drawing library was not found (frontend/node_modules/mermaid). The diagram code is shown instead. Run "npm install" in the frontend folder.</p>
+<section id="d0"><h2>Overview – how the modules connect</h2><pre class="mermaid">flowchart LR
+    core["Core, Users &amp; Security&lt;br/&gt;11 tables"]
+    customers["Customers &amp; Document Templates&lt;br/&gt;4 tables"]
+    microfinance["Microfinance Loans&lt;br/&gt;13 tables"]
+    loans["General Loan Requests (older module)&lt;br/&gt;5 tables"]
+    finance["Finance (Vehicle Leasing / Speed Draft)&lt;br/&gt;5 tables"]
+    mortgage["Mortgages&lt;br/&gt;7 tables"]
+    savings["Savings&lt;br/&gt;2 tables"]
+    accounting["Accounting &amp; Wallets&lt;br/&gt;7 tables"]
+    hr["HR &amp; Payroll&lt;br/&gt;12 tables"]
+    recruitment["Recruitment (Candidates)&lt;br/&gt;7 tables"]
+    accounting --&gt;|17| core
+    accounting --&gt;|4| hr
+    accounting --&gt;|1| microfinance
+    core --&gt;|2| hr
+    customers --&gt;|7| core
+    finance --&gt;|9| core
+    finance --&gt;|1| customers
+    finance --&gt;|1| hr
+    hr --&gt;|18| core
+    loans --&gt;|11| core
+    loans --&gt;|1| customers
+    loans --&gt;|1| finance
+    microfinance --&gt;|7| core
+    microfinance --&gt;|1| hr
+    mortgage --&gt;|10| core
+    mortgage --&gt;|1| customers
+    recruitment --&gt;|2| core
+    recruitment --&gt;|2| hr
+    savings --&gt;|4| core
+    savings --&gt;|1| customers</pre></section>
+<section id="d1"><h2>Main business tables</h2><pre class="mermaid">erDiagram
+    companies {
+        bigint id PK
+        bigint manager_user_id FK
+        bigint business_owner_user_id FK
+        bigint ceo_user_id FK
+        bigint regional_manager_user_id FK
+    }
+    users {
+        bigint id PK
+        bigint employee_id FK
+        bigint branch_id FK
+    }
+    employees {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint resigned_by FK
+    }
+    customers {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint created_by FK
+        bigint user_id FK
+    }
+    mf_routes {
+        bigint id PK
+    }
+    mf_centers {
+        bigint id PK
+        bigint mf_route_id FK
+    }
+    mf_groups {
+        bigint id PK
+        bigint mf_route_id FK
+        bigint mf_center_id FK
+    }
+    mf_loan_products {
+        bigint id PK
+    }
+    mf_loan_requests {
+        bigint id PK
+        bigint branch_id FK
+        bigint mf_loan_product_id FK
+        bigint mf_route_id FK
+        bigint mf_center_id FK
+        bigint mf_group_id FK
+        bigint approval_employee_id FK
+        bigint created_by FK
+    }
+    mf_loan_collections {
+        bigint id PK
+        bigint mf_loan_request_id FK
+        bigint created_by FK
+        bigint deleted_by FK
+    }
+    finances {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint customer_id FK
+        bigint branch_manager_user_id FK
+        bigint responsible_officer_employee_id FK
+        bigint created_by FK
+    }
+    finance_collections {
+        bigint id PK
+        bigint finance_id FK
+        bigint branch_id FK
+        bigint collector_id FK
+        bigint created_by FK
+    }
+    mortgages {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint customer_id FK
+        bigint approved_by FK
+        bigint responsible_manager_user_id FK
+        bigint created_by FK
+    }
+    mortgage_payments {
+        bigint id PK
+        bigint mortgage_id FK
+        bigint branch_id FK
+        bigint user_id FK
+        bigint collected_by FK
+    }
+    savings_accounts {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint customer_id FK
+        bigint created_by FK
+    }
+    savings_account_transactions {
+        bigint id PK
+        bigint savings_account_id FK
+        bigint created_by FK
+    }
+    users |o--o{ companies : "business_owner_user_id, ceo_user_id, manager_user_id, regional_manager_user_id"
+    companies ||--o{ customers : "branch_id, tenant_id"
+    users ||--o{ customers : "created_by"
+    users |o--o{ customers : "user_id"
+    companies ||--o{ employees : "branch_id, tenant_id"
+    users |o--o{ employees : "resigned_by"
+    companies |o..o{ finance_collections : "branch_id"
+    users |o..o{ finance_collections : "collector_id, created_by"
+    finances ||--o{ finance_collections : "finance_id"
+    companies |o..o{ finances : "branch_id"
+    users |o..o{ finances : "branch_manager_user_id, created_by"
+    customers ||--o{ finances : "customer_id"
+    employees |o..o{ finances : "responsible_officer_employee_id"
+    companies ||..o{ finances : "tenant_id"
+    mf_routes ||--o{ mf_centers : "mf_route_id"
+    mf_centers |o--o{ mf_groups : "mf_center_id"
+    mf_routes ||--o{ mf_groups : "mf_route_id"
+    users |o--o{ mf_loan_collections : "created_by, deleted_by"
+    mf_loan_requests ||--o{ mf_loan_collections : "mf_loan_request_id"
+    employees |o--o{ mf_loan_requests : "approval_employee_id"
+    companies |o--o{ mf_loan_requests : "branch_id"
+    users |o--o{ mf_loan_requests : "created_by"
+    mf_centers |o--o{ mf_loan_requests : "mf_center_id"
+    mf_groups |o--o{ mf_loan_requests : "mf_group_id"
+    mf_loan_products |o..o{ mf_loan_requests : "mf_loan_product_id"
+    mf_routes |o--o{ mf_loan_requests : "mf_route_id"
+    companies |o..o{ mortgage_payments : "branch_id"
+    users ||--o{ mortgage_payments : "collected_by"
+    mortgages ||--o{ mortgage_payments : "mortgage_id"
+    users |o..o{ mortgage_payments : "user_id"
+    users |o--o{ mortgages : "approved_by, responsible_manager_user_id"
+    companies ||--o{ mortgages : "branch_id, tenant_id"
+    users ||--o{ mortgages : "created_by"
+    customers ||..o{ mortgages : "customer_id"
+    users |o..o{ savings_account_transactions : "created_by"
+    savings_accounts ||--o{ savings_account_transactions : "savings_account_id"
+    companies |o..o{ savings_accounts : "branch_id"
+    users |o..o{ savings_accounts : "created_by"
+    customers ||--o{ savings_accounts : "customer_id"
+    companies ||..o{ savings_accounts : "tenant_id"
+    companies |o--o{ users : "branch_id"
+    employees |o--o| users : "employee_id"</pre></section>
+<section id="d2"><h2>3. Core, Users &amp; Security</h2><pre class="mermaid">erDiagram
+    activity_logs {
+        bigint id PK
+        char uuid UK
+        date business_date
+        bigint actor_user_id FK
+        varchar actor_name
+        bigint actor_branch_id FK
+        varchar subject_type
+        bigint branch_id FK
+        bigint restores_log_id FK
+        smallint status_code
+        etc more_columns "24 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        varchar name
+        varchar email UK
+        varchar whatsapp_no
+        bigint manager_user_id FK
+        bigint business_owner_user_id FK
+        bigint ceo_user_id FK
+        bigint regional_manager_user_id FK
+        etc more_columns "11 more in ER_TABLES.md"
+    }
+    permissions {
+        bigint id PK
+        varchar name UK
+        bool is_active
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    role_permissions {
+        bigint id PK
+        bigint role_id FK
+        bigint permission_id FK
+        etc more_columns "2 more in ER_TABLES.md"
+    }
+    roles {
+        bigint id PK
+        varchar name UK
+        bool is_active
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    sms_message_logs {
+        bigint id PK
+        bigint branch_id FK
+        bigint user_id FK
+        varchar customer_name
+        varchar status
+        int provider_status_code
+        etc more_columns "9 more in ER_TABLES.md"
+    }
+    system_settings {
+        bigint id PK
+        varchar key UK
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    user_dashboard_widgets {
+        bigint id PK
+        bigint user_id FK
+        etc more_columns "6 more in ER_TABLES.md"
+    }
+    user_notifications {
+        bigint id PK
+        bigint user_id FK
+        varchar title
+        varchar type
+        etc more_columns "8 more in ER_TABLES.md"
+    }
+    user_roles {
+        bigint id PK
+        bigint user_id FK
+        bigint role_id FK
+        bigint assigned_by FK
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    users {
+        bigint id PK
+        varchar name
+        varchar email UK
+        bigint employee_id FK
+        bigint branch_id FK
+        bigint designation_id FK
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    designations {
+        bigint id PK
+        etc other_module "HR &amp; Payroll"
+    }
+    employees {
+        bigint id PK
+        etc other_module "HR &amp; Payroll"
+    }
+    companies |o..o{ activity_logs : "actor_branch_id, branch_id"
+    users |o..o{ activity_logs : "actor_user_id"
+    activity_logs |o..o{ activity_logs : "restores_log_id"
+    users |o--o{ companies : "business_owner_user_id, ceo_user_id, manager_user_id, regional_manager_user_id"
+    permissions ||--o{ role_permissions : "permission_id"
+    roles ||--o{ role_permissions : "role_id"
+    companies |o..o{ sms_message_logs : "branch_id"
+    users |o..o{ sms_message_logs : "user_id"
+    users ||--o{ user_dashboard_widgets : "user_id"
+    users ||--o{ user_notifications : "user_id"
+    users ||--o{ user_roles : "assigned_by, user_id"
+    roles ||--o{ user_roles : "role_id"
+    companies |o--o{ users : "branch_id"
+    designations |o--o{ users : "designation_id"
+    employees |o--o| users : "employee_id"</pre></section>
+<section id="d3"><h2>4. Customers &amp; Document Templates</h2><pre class="mermaid">erDiagram
+    company_document_templates {
+        bigint id PK
+        bigint company_id FK
+        varchar template_type
+        varchar original_name
+        bigint uploaded_by FK
+        bool is_active
+        varchar analysis_status
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    customer_documents {
+        bigint id PK
+        bigint customer_id FK
+        varchar document_type
+        varchar original_name
+        bigint uploaded_by FK
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    customers {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        varchar customer_code UK
+        varchar email UK
+        varchar nic_passport UK
+        varchar old_nic UK
+        varchar passport_no UK
+        varchar driving_license_no UK
+        varchar tax_identification_no UK
+        varchar employment_type
+        enum marital_status
+        enum customer_type
+        enum status
+        bigint created_by FK
+        bigint user_id FK
+        etc more_columns "24 more in ER_TABLES.md"
+    }
+    document_template_fields {
+        bigint id PK
+        bigint company_document_template_id FK
+        int slot_no
+        int table_no
+        int row_no
+        int column_no
+        int paragraph_no
+        etc more_columns "6 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    users {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    companies ||--o{ company_document_templates : "company_id"
+    users |o--o{ company_document_templates : "uploaded_by"
+    customers ||--o{ customer_documents : "customer_id"
+    users ||--o{ customer_documents : "uploaded_by"
+    companies ||--o{ customers : "branch_id, tenant_id"
+    users ||--o{ customers : "created_by"
+    users |o--o{ customers : "user_id"
+    company_document_templates ||--o{ document_template_fields : "company_document_template_id"</pre></section>
+<section id="d4"><h2>5. Microfinance Loans</h2><pre class="mermaid">erDiagram
+    loan_penalty_rules {
+        bigint id PK
+        varchar penalty_type
+        decimal amount_or_rate
+        bool is_active
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    mf_action_center_step_roles {
+        bigint id PK
+        tinyint workflow_step UK
+        bigint updated_by_user_id FK
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    mf_centers {
+        bigint id PK
+        bigint mf_route_id FK
+        varchar name
+        varchar code UK
+        bool is_active
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    mf_groups {
+        bigint id PK
+        bigint mf_route_id FK
+        bigint mf_center_id FK
+        varchar name
+        varchar code UK
+        bool is_active
+        etc more_columns "2 more in ER_TABLES.md"
+    }
+    mf_holiday_loan_date_shifts {
+        bigint id PK
+        bigint mf_holiday_id FK
+        varchar loan_type
+        varchar field_name
+        date original_date
+        date shifted_date
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    mf_holidays {
+        bigint id PK
+        date holiday_date UK
+        varchar name
+        bool is_active
+        bigint created_by FK
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    mf_loan_collections {
+        bigint id PK
+        bigint mf_loan_request_id FK
+        date collection_date
+        decimal collected_amount
+        decimal correction_amount
+        decimal capital_amount
+        decimal interest_amount
+        decimal penalty_amount
+        decimal settlement_discount_amount
+        varchar payment_type
+        varchar client_reference UK
+        bigint created_by FK
+        bigint deleted_by FK
+        etc more_columns "6 more in ER_TABLES.md"
+    }
+    mf_loan_guarantors {
+        bigint id PK
+        bigint mf_loan_request_id FK
+        varchar name
+        varchar contact_no
+        varchar image_original_name
+        varchar signature_original_name
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    mf_loan_products {
+        bigint id PK
+        varchar name UK
+        decimal min_loan_amount
+        decimal max_loan_amount
+        decimal interest_rate
+        enum interest_type
+        int terms_count
+        enum refund_option
+        bool is_active
+        etc more_columns "10 more in ER_TABLES.md"
+    }
+    mf_loan_request_documents {
+        bigint id PK
+        bigint mf_loan_request_id FK
+        varchar document_type
+        varchar original_name
+        bigint uploaded_by FK
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    mf_loan_requests {
+        bigint id PK
+        bigint branch_id FK
+        bigint mf_loan_product_id FK
+        bigint mf_route_id FK
+        bigint mf_center_id FK
+        bigint mf_group_id FK
+        bigint approval_employee_id FK
+        varchar loan_code
+        decimal loan_amount
+        decimal refundable_amount
+        decimal original_refundable_amount
+        decimal settlement_discount_amount
+        decimal installment_amount
+        varchar charges_collection_status
+        enum status
+        bigint created_by FK
+        etc more_columns "63 more in ER_TABLES.md"
+    }
+    mf_penalty_settings {
+        bigint id PK
+        decimal penalty_rate
+        bool is_active
+        etc more_columns "2 more in ER_TABLES.md"
+    }
+    mf_routes {
+        bigint id PK
+        varchar name
+        varchar code UK
+        bool is_active
+        etc more_columns "2 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    employees {
+        bigint id PK
+        etc other_module "HR &amp; Payroll"
+    }
+    users {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    users |o..o{ mf_action_center_step_roles : "updated_by_user_id"
+    mf_routes ||--o{ mf_centers : "mf_route_id"
+    mf_centers |o--o{ mf_groups : "mf_center_id"
+    mf_routes ||--o{ mf_groups : "mf_route_id"
+    mf_holidays ||--o{ mf_holiday_loan_date_shifts : "mf_holiday_id"
+    users |o..o{ mf_holidays : "created_by"
+    users |o--o{ mf_loan_collections : "created_by, deleted_by"
+    mf_loan_requests ||--o{ mf_loan_collections : "mf_loan_request_id"
+    mf_loan_requests ||--o{ mf_loan_guarantors : "mf_loan_request_id"
+    mf_loan_requests ||--o{ mf_loan_request_documents : "mf_loan_request_id"
+    users |o--o{ mf_loan_request_documents : "uploaded_by"
+    employees |o--o{ mf_loan_requests : "approval_employee_id"
+    companies |o--o{ mf_loan_requests : "branch_id"
+    users |o--o{ mf_loan_requests : "created_by"
+    mf_centers |o--o{ mf_loan_requests : "mf_center_id"
+    mf_groups |o--o{ mf_loan_requests : "mf_group_id"
+    mf_loan_products |o..o{ mf_loan_requests : "mf_loan_product_id"
+    mf_routes |o--o{ mf_loan_requests : "mf_route_id"</pre></section>
+<section id="d5"><h2>6. General Loan Requests (older module)</h2><pre class="mermaid">erDiagram
+    draft_loans {
+        bigint id PK
+        bigint finance_id FK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint customer_id FK
+        decimal amount
+        decimal interest_rate
+        decimal interest_amount
+        date start_date
+        decimal due_amount
+        decimal total_paid_amount
+        decimal balance_amount
+        varchar status
+        bigint created_by FK
+        etc more_columns "13 more in ER_TABLES.md"
+    }
+    loan_products {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        varchar name
+        decimal interest_rate
+        bool is_active
+        bigint created_by FK
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    loan_request_collections {
+        bigint id PK
+        bigint loan_request_id FK
+        date collection_date
+        decimal collected_amount
+        varchar payment_type
+        bigint created_by FK
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    loan_request_documents {
+        bigint id PK
+        bigint loan_request_id FK
+        varchar document_type
+        varchar original_name
+        bigint uploaded_by FK
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    loan_requests {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        varchar request_no UK
+        varchar customer_no
+        varchar customer_full_name
+        enum interest_rate_type
+        decimal installment_amount
+        date due_date
+        date next_due_date
+        varchar status
+        bigint created_by FK
+        etc more_columns "21 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    customers {
+        bigint id PK
+        etc other_module "Customers &amp; Document Templates"
+    }
+    finances {
+        bigint id PK
+        etc other_module "Finance (Vehicle Leasing / Speed Draft)"
+    }
+    users {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    companies |o..o{ draft_loans : "branch_id"
+    users |o..o{ draft_loans : "created_by"
+    customers ||--o{ draft_loans : "customer_id"
+    finances |o--o| draft_loans : "finance_id"
+    companies ||..o{ draft_loans : "tenant_id"
+    companies |o..o{ loan_products : "branch_id"
+    users |o..o{ loan_products : "created_by"
+    companies ||..o{ loan_products : "tenant_id"
+    users |o..o{ loan_request_collections : "created_by"
+    loan_requests ||--o{ loan_request_collections : "loan_request_id"
+    loan_requests ||--o{ loan_request_documents : "loan_request_id"
+    users |o--o{ loan_request_documents : "uploaded_by"
+    companies |o..o{ loan_requests : "branch_id"
+    users |o..o{ loan_requests : "created_by"
+    companies ||..o{ loan_requests : "tenant_id"</pre></section>
+<section id="d6"><h2>7. Finance (Vehicle Leasing / Speed Draft)</h2><pre class="mermaid">erDiagram
+    finance_collections {
+        bigint id PK
+        bigint finance_id FK
+        bigint branch_id FK
+        bigint collector_id FK
+        date payment_date
+        decimal payment_amount
+        decimal refund_amount
+        varchar pay_type
+        varchar reference_no
+        varchar cheque_no
+        date cheque_date
+        bigint created_by FK
+        timestamp deleted_at
+        etc more_columns "10 more in ER_TABLES.md"
+    }
+    finance_documents {
+        bigint id PK
+        bigint finance_id FK
+        varchar document_type
+        varchar original_name
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    finance_product_types {
+        bigint id PK
+        varchar name UK
+        varchar code UK
+        decimal interest_rate
+        varchar interest_type
+        bool is_active
+        bigint created_by FK
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    finance_workflow_events {
+        bigint id PK
+        bigint finance_id FK
+        varchar event_type
+        varchar step_title
+        bigint actor_user_id FK
+        varchar status
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    finances {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint customer_id FK
+        decimal amount
+        decimal financed_amount
+        decimal installment_amount
+        decimal refund_amount
+        decimal total_paid_amount
+        decimal balance_amount
+        decimal due_amount
+        varchar status
+        bigint branch_manager_user_id FK
+        bigint responsible_officer_employee_id FK
+        bigint created_by FK
+        etc more_columns "32 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    customers {
+        bigint id PK
+        etc other_module "Customers &amp; Document Templates"
+    }
+    employees {
+        bigint id PK
+        etc other_module "HR &amp; Payroll"
+    }
+    users {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    companies |o..o{ finance_collections : "branch_id"
+    users |o..o{ finance_collections : "collector_id, created_by"
+    finances ||--o{ finance_collections : "finance_id"
+    finances ||--o{ finance_documents : "finance_id"
+    users |o..o{ finance_product_types : "created_by"
+    users |o--o{ finance_workflow_events : "actor_user_id"
+    finances ||--o{ finance_workflow_events : "finance_id"
+    companies |o..o{ finances : "branch_id"
+    users |o..o{ finances : "branch_manager_user_id, created_by"
+    customers ||--o{ finances : "customer_id"
+    employees |o..o{ finances : "responsible_officer_employee_id"
+    companies ||..o{ finances : "tenant_id"</pre></section>
+<section id="d7"><h2>8. Mortgages</h2><pre class="mermaid">erDiagram
+    mortgage_assets {
+        bigint id PK
+        bigint mortgage_id FK
+        enum asset_type
+        enum ownership_type
+        varchar deed_number
+        date deed_date
+        varchar survey_plan_number
+        varchar vehicle_reg_no
+        varchar engine_no
+        varchar chassis_no
+        bigint created_by FK
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    mortgage_documents {
+        bigint id PK
+        bigint mortgage_id FK
+        enum document_type
+        varchar original_name
+        bigint uploaded_by FK
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    mortgage_guarantors {
+        bigint id PK
+        bigint mortgage_id FK
+        varchar name
+        varchar contact_number
+        etc more_columns "6 more in ER_TABLES.md"
+    }
+    mortgage_payments {
+        bigint id PK
+        bigint mortgage_id FK
+        bigint branch_id FK
+        bigint user_id FK
+        bigint schedule_id FK
+        date paid_date
+        decimal amount
+        decimal interest_amount
+        decimal principal_amount
+        decimal profit_amount
+        bigint collected_by FK
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    mortgage_schedules {
+        bigint id PK
+        bigint mortgage_id FK
+        int installment_no
+        date due_date
+        decimal total_amount
+        decimal paid_amount
+        enum status
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    mortgage_valuations {
+        bigint id PK
+        bigint mortgage_id FK
+        date valuation_date
+        varchar valuer_name
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    mortgages {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint customer_id FK
+        decimal requested_amount
+        decimal approved_amount
+        decimal installment_amount
+        enum status
+        bigint approved_by FK
+        bigint responsible_manager_user_id FK
+        varchar mortgage_qr_code UK
+        decimal arrears_amount
+        decimal due_amount
+        decimal due_interest_amount
+        bigint created_by FK
+        etc more_columns "23 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    customers {
+        bigint id PK
+        etc other_module "Customers &amp; Document Templates"
+    }
+    users {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    users ||--o{ mortgage_assets : "created_by"
+    mortgages ||--o| mortgage_assets : "mortgage_id"
+    mortgages ||--o{ mortgage_documents : "mortgage_id"
+    users ||--o{ mortgage_documents : "uploaded_by"
+    mortgages ||--o{ mortgage_guarantors : "mortgage_id"
+    companies |o..o{ mortgage_payments : "branch_id"
+    users ||--o{ mortgage_payments : "collected_by"
+    mortgages ||--o{ mortgage_payments : "mortgage_id"
+    mortgage_schedules |o--o{ mortgage_payments : "schedule_id"
+    users |o..o{ mortgage_payments : "user_id"
+    mortgages ||--o{ mortgage_schedules : "mortgage_id"
+    mortgages ||--o| mortgage_valuations : "mortgage_id"
+    users |o--o{ mortgages : "approved_by, responsible_manager_user_id"
+    companies ||--o{ mortgages : "branch_id, tenant_id"
+    users ||--o{ mortgages : "created_by"
+    customers ||..o{ mortgages : "customer_id"</pre></section>
+<section id="d8"><h2>9. Savings</h2><pre class="mermaid">erDiagram
+    savings_account_transactions {
+        bigint id PK
+        bigint savings_account_id FK
+        enum transaction_type
+        decimal amount
+        date transaction_date
+        varchar reference_no
+        bigint created_by FK
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    savings_accounts {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint customer_id FK
+        varchar account_number UK
+        enum account_type
+        decimal balance
+        decimal interest_rate
+        varchar interest_type
+        enum status
+        bigint created_by FK
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    customers {
+        bigint id PK
+        etc other_module "Customers &amp; Document Templates"
+    }
+    users {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    users |o..o{ savings_account_transactions : "created_by"
+    savings_accounts ||--o{ savings_account_transactions : "savings_account_id"
+    companies |o..o{ savings_accounts : "branch_id"
+    users |o..o{ savings_accounts : "created_by"
+    customers ||--o{ savings_accounts : "customer_id"
+    companies ||..o{ savings_accounts : "tenant_id"</pre></section>
+<section id="d9"><h2>10. Accounting &amp; Wallets</h2><pre class="mermaid">erDiagram
+    accounting_expenses {
+        bigint id PK
+        bigint company_id FK
+        date expense_date
+        varchar title
+        decimal amount
+        varchar reference_no
+        bigint created_by FK
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    accounting_loan_extra_charges {
+        bigint id PK
+        bigint company_id FK
+        bigint mf_loan_request_id FK
+        varchar product_type
+        date charge_date
+        varchar charge_type
+        varchar title
+        decimal amount
+        bool apply_to_loan_balance
+        varchar reference_no
+        bigint created_by FK
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    accounting_refunds {
+        bigint id PK
+        bigint company_id FK
+        date refund_date
+        varchar title
+        decimal amount
+        varchar reference_no
+        bigint created_by FK
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    company_accounts {
+        bigint id PK
+        bigint company_id FK
+        enum account_type
+        varchar account_name
+        varchar account_code
+        varchar bank_name
+        varchar account_number
+        decimal opening_balance
+        decimal current_balance
+        bool is_active
+        bigint created_by FK
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    employee_wallet_bank_deposits {
+        bigint id PK
+        bigint employee_wallet_id FK
+        bigint employee_id FK
+        bigint branch_id FK
+        bigint bank_account_id FK
+        decimal amount
+        date deposit_date
+        varchar status
+        bigint approved_by FK
+        bigint created_by FK
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    employee_wallet_cash_handovers {
+        bigint id PK
+        bigint employee_wallet_id FK
+        bigint employee_id FK
+        bigint branch_id FK
+        bigint cash_account_id FK
+        bigint manager_employee_id FK
+        decimal amount
+        date handover_date
+        varchar status
+        bigint approved_by FK
+        bigint branch_cash_transferred_by FK
+        bigint created_by FK
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    employee_wallets {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint employee_id FK, UK
+        varchar wallet_no UK
+        decimal opening_balance
+        decimal current_balance
+        enum status
+        etc more_columns "2 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    employees {
+        bigint id PK
+        etc other_module "HR &amp; Payroll"
+    }
+    mf_loan_requests {
+        bigint id PK
+        etc other_module "Microfinance Loans"
+    }
+    users {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    companies ||--o{ accounting_expenses : "company_id"
+    users |o..o{ accounting_expenses : "created_by"
+    companies ||--o{ accounting_loan_extra_charges : "company_id"
+    users |o..o{ accounting_loan_extra_charges : "created_by"
+    mf_loan_requests |o--o{ accounting_loan_extra_charges : "mf_loan_request_id"
+    companies ||--o{ accounting_refunds : "company_id"
+    users |o..o{ accounting_refunds : "created_by"
+    companies ||--o{ company_accounts : "company_id"
+    users |o..o{ company_accounts : "created_by"
+    users |o--o{ employee_wallet_bank_deposits : "approved_by, created_by"
+    company_accounts ||--o{ employee_wallet_bank_deposits : "bank_account_id"
+    companies ||--o{ employee_wallet_bank_deposits : "branch_id"
+    employees ||--o{ employee_wallet_bank_deposits : "employee_id"
+    employee_wallets ||--o{ employee_wallet_bank_deposits : "employee_wallet_id"
+    users |o--o{ employee_wallet_cash_handovers : "approved_by, branch_cash_transferred_by, created_by"
+    companies ||--o{ employee_wallet_cash_handovers : "branch_id"
+    company_accounts |o--o{ employee_wallet_cash_handovers : "cash_account_id"
+    employees ||--o{ employee_wallet_cash_handovers : "employee_id"
+    employee_wallets ||--o{ employee_wallet_cash_handovers : "employee_wallet_id"
+    employees |o--o{ employee_wallet_cash_handovers : "manager_employee_id"
+    companies ||--o{ employee_wallets : "branch_id, tenant_id"
+    employees ||--o| employee_wallets : "employee_id"</pre></section>
+<section id="d10"><h2>11. HR &amp; Payroll</h2><pre class="mermaid">erDiagram
+    attendance {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint employee_id FK
+        date date
+        enum status
+        etc more_columns "6 more in ER_TABLES.md"
+    }
+    company_leadership_assignments {
+        bigint id PK
+        bigint company_id FK
+        varchar role_type
+        bigint user_id FK
+        etc more_columns "2 more in ER_TABLES.md"
+    }
+    departments {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        varchar name
+        bool is_active
+        etc more_columns "3 more in ER_TABLES.md"
+    }
+    designations {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        varchar name
+        bool is_active
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    employee_allowances_deductions {
+        bigint id PK
+        bigint employee_id FK
+        varchar name
+        decimal amount
+        enum type
+        enum amount_type
+        bool is_active
+        etc more_columns "2 more in ER_TABLES.md"
+    }
+    employee_documents {
+        bigint id PK
+        bigint employee_id FK
+        varchar type
+        varchar original_name
+        bigint branch_id FK
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    employee_educations {
+        bigint id PK
+        bigint employee_id FK
+        date start_date
+        date end_date
+        bigint branch_id FK
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    employee_experiences {
+        bigint id PK
+        bigint employee_id FK
+        date start_date
+        date end_date
+        bigint branch_id FK
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    employees {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        varchar employee_code UK
+        varchar first_name
+        varchar email UK
+        varchar nic_passport UK
+        bigint department_id FK
+        bigint designation_id FK
+        date join_date
+        enum employee_type
+        date contract_start_date
+        date contract_end_date
+        enum status
+        bigint resigned_by FK
+        decimal apit_tax_amount
+        etc more_columns "32 more in ER_TABLES.md"
+    }
+    leave_types {
+        bigint id PK
+        varchar name
+        varchar code UK
+        bool is_active
+        etc more_columns "5 more in ER_TABLES.md"
+    }
+    leaves {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint employee_id FK
+        enum leave_type FK
+        date start_date
+        date end_date
+        enum status
+        bigint approved_by FK
+        bigint section_head_approved_by FK
+        bigint hr_approved_by FK
+        etc more_columns "12 more in ER_TABLES.md"
+    }
+    payrolls {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        bigint employee_id FK
+        decimal pay_rate
+        decimal commission_amount
+        decimal overtime_amount
+        enum status
+        etc more_columns "18 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    users {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    companies ||--o{ attendance : "branch_id, tenant_id"
+    employees ||--o{ attendance : "employee_id"
+    companies ||--o{ company_leadership_assignments : "company_id"
+    users ||--o{ company_leadership_assignments : "user_id"
+    companies ||--o{ departments : "branch_id, tenant_id"
+    companies ||--o{ designations : "branch_id, tenant_id"
+    employees ||--o{ employee_allowances_deductions : "employee_id"
+    companies |o--o{ employee_documents : "branch_id"
+    employees ||--o{ employee_documents : "employee_id"
+    companies |o--o{ employee_educations : "branch_id"
+    employees ||--o{ employee_educations : "employee_id"
+    companies |o--o{ employee_experiences : "branch_id"
+    employees ||--o{ employee_experiences : "employee_id"
+    companies ||--o{ employees : "branch_id, tenant_id"
+    departments ||--o{ employees : "department_id"
+    designations ||--o{ employees : "designation_id"
+    users |o--o{ employees : "resigned_by"
+    employees |o--o{ leaves : "approved_by, hr_approved_by, section_head_approved_by"
+    companies ||--o{ leaves : "branch_id, tenant_id"
+    employees ||--o{ leaves : "employee_id"
+    leave_types ||..o{ leaves : "leave_type"
+    companies ||--o{ payrolls : "branch_id, tenant_id"
+    employees ||--o{ payrolls : "employee_id"</pre></section>
+<section id="d11"><h2>12. Recruitment (Candidates)</h2><pre class="mermaid">erDiagram
+    candidate_documents {
+        bigint id PK
+        bigint candidate_id FK
+        varchar type
+        varchar original_name
+        etc more_columns "4 more in ER_TABLES.md"
+    }
+    candidate_educations {
+        bigint id PK
+        bigint candidate_id FK
+        date start_date
+        date end_date
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    candidate_experiences {
+        bigint id PK
+        bigint candidate_id FK
+        date start_date
+        date end_date
+        etc more_columns "7 more in ER_TABLES.md"
+    }
+    candidate_interview_participants {
+        bigint id PK
+        bigint candidate_interview_id FK
+        bigint employee_id FK
+        etc more_columns "2 more in ER_TABLES.md"
+    }
+    candidate_interviewers {
+        bigint id PK
+        bigint candidate_id FK
+        bigint employee_id FK
+        etc more_columns "2 more in ER_TABLES.md"
+    }
+    candidate_interviews {
+        bigint id PK
+        bigint candidate_id FK
+        date interview_date
+        etc more_columns "6 more in ER_TABLES.md"
+    }
+    candidates {
+        bigint id PK
+        bigint tenant_id FK
+        bigint branch_id FK
+        varchar candidate_code UK
+        varchar first_name
+        varchar last_name
+        varchar email UK
+        enum status
+        date interview_date
+        date joining_date
+        timestamp deleted_at
+        etc more_columns "14 more in ER_TABLES.md"
+    }
+    companies {
+        bigint id PK
+        etc other_module "Core, Users &amp; Security"
+    }
+    employees {
+        bigint id PK
+        etc other_module "HR &amp; Payroll"
+    }
+    candidates ||--o{ candidate_documents : "candidate_id"
+    candidates ||--o{ candidate_educations : "candidate_id"
+    candidates ||--o{ candidate_experiences : "candidate_id"
+    candidate_interviews ||--o{ candidate_interview_participants : "candidate_interview_id"
+    employees ||--o{ candidate_interview_participants : "employee_id"
+    candidates ||--o{ candidate_interviewers : "candidate_id"
+    employees ||--o{ candidate_interviewers : "employee_id"
+    candidates ||--o{ candidate_interviews : "candidate_id"
+    companies ||--o{ candidates : "branch_id, tenant_id"</pre></section>
+<script src="../frontend/node_modules/mermaid/dist/mermaid.min.js"></script>
+<script>
+  if (window.mermaid) {
+    mermaid.initialize({ startOnLoad: true, securityLevel: 'strict', maxTextSize: 200000, er: { useMaxWidth: false }, flowchart: { useMaxWidth: false } });
+  } else {
+    document.getElementById('nomermaid').style.display = 'block';
+  }
+</script>
+</body>
+</html>

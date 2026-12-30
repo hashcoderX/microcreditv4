@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Microfinance;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Services\Documents\AgreementAiFormatter;
 use App\Models\CompanyAccount;
 use App\Models\CompanyDocumentTemplate;
 use App\Models\Customer;
@@ -1015,109 +1016,13 @@ class LoanRequestController extends Controller
         return trim(implode("\n\n", $textChunks));
     }
 
-    private function generateAgreementHtmlWithOpenAi(string $filledTemplateText, array $loanData, array $companyDetails = []): string
+    /**
+     * Claude AI makes print-ready HTML from the BLANK template only (no customer data is sent).
+     * The customer's values are filled in on our server afterwards (applyMappingToHtml).
+     */
+    private function generateAgreementHtmlWithClaude(string $templateText): string
     {
-        $apiKey = (string) env('OPENAI_API_KEY', '');
-        if ($apiKey === '') {
-            return '';
-        }
-
-        $templateExcerpt = mb_substr($filledTemplateText, 0, 15000);
-
-        $promptPayload = [
-            'task' => 'Convert the provided FILLED loan agreement text into print-ready HTML while preserving original sequence and wording.',
-            'rules' => [
-                'Return JSON only with one key: html.',
-                'Return only inner HTML fragments (no html/head/body tags).',
-                'Do not add new legal clauses, sections, or extra pages.',
-                'Keep the same order and wording from filled_template_text.',
-                'Keep all loan values exactly as provided in filled_template_text.',
-                'Use clean legal formatting with paragraphs, numbered lists, and spacing only.',
-            ],
-            'filled_template_text' => $templateExcerpt,
-            'loan_data' => $loanData,
-            'company_details' => $companyDetails,
-        ];
-
-        $requests = [
-            [
-                'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
-                'messages' => [
-                    [
-                        'role' => 'system',
-                        'content' => 'You produce strict JSON output and expert legal-document HTML formatting.',
-                    ],
-                    [
-                        'role' => 'user',
-                        'content' => json_encode($promptPayload, JSON_UNESCAPED_UNICODE),
-                    ],
-                ],
-                'temperature' => 0,
-                'response_format' => ['type' => 'json_object'],
-            ],
-            [
-                'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
-                'messages' => [
-                    [
-                        'role' => 'system',
-                        'content' => 'Return only JSON: {"html":"..."}. Do not include markdown fences.',
-                    ],
-                    [
-                        'role' => 'user',
-                        'content' => json_encode($promptPayload, JSON_UNESCAPED_UNICODE),
-                    ],
-                ],
-                'temperature' => 0,
-            ],
-        ];
-
-        foreach ($requests as $index => $payload) {
-            try {
-                $response = Http::withToken($apiKey)
-                    ->timeout(40)
-                    ->post('https://api.openai.com/v1/chat/completions', $payload);
-
-                if (!$response->successful()) {
-                    Log::warning('OpenAI agreement generation request failed', [
-                        'attempt' => $index + 1,
-                        'status' => $response->status(),
-                        'body' => mb_substr((string) $response->body(), 0, 500),
-                    ]);
-                    continue;
-                }
-
-                $content = (string) data_get($response->json(), 'choices.0.message.content', '');
-                if ($content === '') {
-                    continue;
-                }
-
-                $decoded = json_decode($content, true);
-                $html = '';
-
-                if (is_array($decoded) && array_key_exists('html', $decoded)) {
-                    $html = (string) $decoded['html'];
-                } elseif (str_contains($content, '<') && str_contains($content, '>')) {
-                    // Some models may return HTML directly.
-                    $html = $content;
-                }
-
-                $html = trim((string) $html);
-                $html = preg_replace('/^```(?:html|json)?\s*/i', '', $html);
-                $html = preg_replace('/\s*```$/', '', (string) $html);
-                $html = preg_replace('/<\/?(?:html|head|body)[^>]*>/i', '', (string) $html);
-
-                if (trim((string) $html) !== '') {
-                    return trim((string) $html);
-                }
-            } catch (\Throwable $e) {
-                Log::error('OpenAI agreement HTML generation failed', [
-                    'attempt' => $index + 1,
-                    'message' => $e->getMessage(),
-                ]);
-            }
-        }
-
-        return '';
+        return app(AgreementAiFormatter::class)->formatTemplateHtml($templateText);
     }
 
     private function applyMappingToTemplateText(string $templateText, array $mapping): string
@@ -1640,7 +1545,7 @@ class LoanRequestController extends Controller
         return $placeholders;
     }
 
-    private function mapPlaceholdersWithOpenAi(array $placeholders, array $loanData): array
+    private function mapPlaceholdersWithClaude(array $placeholders, array $loanData): array
     {
         $mapping = [];
 
@@ -1672,62 +1577,14 @@ class LoanRequestController extends Controller
             ? (string) $mapping['borrower_nic']
             : (string) ($loanData['nic'] ?? '');
 
-        $apiKey = (string) env('OPENAI_API_KEY', '');
-        if ($apiKey === '') {
-            return $mapping;
-        }
-
-        // Use OpenAI for any remaining standard placeholders
-        $standardPlaceholders = array_filter($placeholders, function($value) {
-            return is_bool($value);
-        });
-
-        if (count($standardPlaceholders) > 0) {
-            $prompt = [
-                'task' => 'Map document placeholder keys to values using provided loan data.',
-                'rules' => [
-                    'Return JSON object only, no markdown.',
-                    'Use only these placeholder keys.',
-                    'If value is missing, return empty string.',
-                ],
-                'placeholders' => array_keys($standardPlaceholders),
-                'loan_data' => $loanData,
-            ];
-
-            try {
-                $response = Http::withToken($apiKey)
-                    ->timeout(25)
-                    ->post('https://api.openai.com/v1/chat/completions', [
-                        'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
-                        'messages' => [
-                            [
-                                'role' => 'system',
-                                'content' => 'You are a strict JSON mapping assistant.',
-                            ],
-                            [
-                                'role' => 'user',
-                                'content' => json_encode($prompt, JSON_UNESCAPED_UNICODE),
-                            ],
-                        ],
-                        'temperature' => 0,
-                        'response_format' => ['type' => 'json_object'],
-                    ]);
-
-                if ($response->successful()) {
-                    $content = (string) data_get($response->json(), 'choices.0.message.content', '');
-                    if ($content !== '') {
-                        $decoded = json_decode($content, true);
-                        if (is_array($decoded)) {
-                            foreach ($standardPlaceholders as $placeholder => $value) {
-                                if (array_key_exists($placeholder, $decoded)) {
-                                    $mapping[$placeholder] = is_scalar($decoded[$placeholder]) ? (string) $decoded[$placeholder] : '';
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (\Throwable $e) {
-                // Keep existing mapping
+        // Claude AI matches the other placeholders to system fields. Only NAMES are sent,
+        // never the customer's values (project rule 9). The values are filled here.
+        $standardPlaceholders = array_map('strval', array_keys(array_filter($placeholders, fn ($value) => is_bool($value))));
+        $unfilled = array_values(array_filter($standardPlaceholders, fn ($key) => trim((string) ($mapping[$key] ?? '')) === ''));
+        if ($unfilled !== []) {
+            $fieldKeys = array_map('strval', array_keys(array_filter($loanData, fn ($value) => is_scalar($value))));
+            foreach (app(AgreementAiFormatter::class)->mapPlaceholderKeys($unfilled, $fieldKeys) as $placeholder => $field) {
+                $mapping[$placeholder] = (string) $loanData[$field];
             }
         }
 
@@ -6066,19 +5923,17 @@ class LoanRequestController extends Controller
             $loanData['company_currency'] = (string) ($company->currency ?? '');
         }
 
-        $companyDetails = [
-            'name' => (string) ($company?->name ?? ''),
-            'address' => (string) ($company?->address ?? ''),
-            'phone' => (string) ($company?->phone ?? ''),
-            'email' => (string) ($company?->email ?? ''),
-            'website' => (string) ($company?->website ?? ''),
-            'country' => (string) ($company?->country ?? ''),
-            'currency' => (string) ($company?->currency ?? ''),
-        ];
-
-        $mapping = $this->mapPlaceholdersWithOpenAi($placeholderKeys, $loanData);
+        $mapping = $this->mapPlaceholdersWithClaude($placeholderKeys, $loanData);
         $filledTemplateText = $this->applyMappingToTemplateText($templateText, $mapping);
-        $aiHtml = $this->generateAgreementHtmlWithOpenAi($filledTemplateText, $loanData, $companyDetails);
+        // Claude formats the template with every blank turned into a {{field}} token, so it sees
+        // the layout but no customer values. The real values are filled on our server below.
+        $tokenMapping = [];
+        foreach ($mapping as $key => $value) {
+            if (is_string($value)) {
+                $tokenMapping[(string) $key] = '{{' . $key . '}}';
+            }
+        }
+        $aiHtml = $this->generateAgreementHtmlWithClaude($this->applyMappingToTemplateText($templateText, $tokenMapping));
 
         if (trim($aiHtml) === '') {
             Log::warning('AI generation unavailable, falling back to deterministic filled content', [
@@ -6089,8 +5944,13 @@ class LoanRequestController extends Controller
             ]);
         }
 
-        $safeAiHtml = $this->applyMappingToHtml($aiHtml, $mapping);
+        $safeAiHtml = trim($aiHtml) !== '' ? $this->applyMappingToHtml($aiHtml, $mapping) : '';
         $safeFilledTemplateText = $this->applyMappingToTemplateText($filledTemplateText, $mapping);
+        if ($safeAiHtml !== '' && !AgreementAiFormatter::keepsAllValues($safeAiHtml, $safeFilledTemplateText, $mapping)) {
+            // A value could not be filled into the AI layout: use our own layout so nothing is missing.
+            Log::warning('AI agreement layout dropped a value, using the plain layout', ['loan_id' => $loanRequest->id]);
+            $safeAiHtml = '';
+        }
         $finalHtml = $this->buildTemplateFaithfulPdfHtml($safeFilledTemplateText, $safeAiHtml);
 
         Log::info('Loan document mapping completed', [
@@ -6098,7 +5958,7 @@ class LoanRequestController extends Controller
             'template_type' => $templateType,
             'mapping_count' => count($mapping),
             'sample_mapping' => array_slice($mapping, 0, 5),
-            'used_ai_html' => $aiHtml !== '',
+            'used_ai_html' => $safeAiHtml !== '',
             'filled_text_length' => strlen($safeFilledTemplateText),
             'filled_text_preview' => mb_substr(preg_replace('/\s+/', ' ', $safeFilledTemplateText), 0, 300),
             'final_html_length' => strlen($finalHtml),
