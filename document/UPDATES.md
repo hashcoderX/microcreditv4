@@ -11,6 +11,511 @@ Each update says:
 
 ---
 
+## 2026-12-31 – Register customers from images
+
+**Problem**
+- Staff had to type in each new customer one by one, even when they already had a printed customer list or ID cards.
+
+**What we changed**
+- New **Register from Image** button on Microfinance → Customers, next to Register Customer.
+- **How it works:**
+  1. Staff upload up to 10 photos at once: a customer list or register sheet, or ID cards.
+  2. Our own server reads the images with Tesseract. Nothing is sent outside and the images are not stored.
+  3. It finds the name, NIC and phone number for each customer. A name on the line above, or a phone on the line below, is joined to the row.
+  4. An ID card gives the name, NIC and address. Staff type the phone in.
+  5. Staff see a table, correct any mistakes, and can add rows by hand.
+  6. They press **Save** to register every row that is Ready.
+- **What a row needs to be saved:** a name, a valid NIC and a Sri Lankan phone number. The other details are not needed.
+  - Date of birth and gender come from the NIC.
+  - Address is saved if it was found. Otherwise it stays empty.
+  - Staff add the other details later with "Complete Customer Profile".
+- **Rows that are not saved:**
+  - the NIC is already registered (both old and new NIC forms are checked);
+  - the same NIC appears twice in the upload;
+  - the name, NIC or phone is missing or wrong.
+- Each saved customer gets a new customer number and a savings account, the same as with the normal form.
+- The normal form and the import share the same rule for which branch a new customer goes to.
+- The NIC finder is shared by the ID document reader and the image import.
+
+**Checked**
+- Made-up test list: 3 customers saved. The row without a phone and the repeated row were skipped.
+- This test ran inside a rolled-back transaction, so no real data changed (340 customers before and after).
+- Made-up ID card: name, NIC and address were read, and the missing phone was shown.
+- Old ID document reader: still works.
+
+**Found (not changed – needs your decision)**
+- 68 existing customers have a date of birth 1 day later than their NIC number gives.
+- The Register Customer form works out the birth date with a normal calendar. The NIC numbers count February as 29 days in every year.
+- The image import uses the correct NIC rule.
+
+**Files**
+- `backend/app/Services/Documents/CustomerListReader.php` (new)
+- `backend/app/Services/Customers/CustomerImportChecker.php` (new)
+- `backend/app/Http/Controllers/Api/CustomerImageImportController.php` (new)
+- `backend/app/Http/Controllers/Api/CustomerController.php`
+- `backend/app/Services/Documents/IdDocumentReader.php`
+- `backend/routes/api.php`
+- `frontend/app/components/microfinance/CustomerImageImport.tsx` (new)
+- `frontend/app/dashboard/microfinance/customers/page.tsx`
+- `document/SOFTWARE_OVERVIEW.md`
+
+**You need to do**
+- Live server: Tesseract must be installed, as it already is for the ID document reader.
+- Then run `php artisan route:clear` and `php artisan cache:clear`.
+
+---
+
+## 2026-12-31 – New layout for the Register Customer form
+
+**Problem**
+- The Register Customer form (Microfinance → Customers) was long and crowded.
+- Labels were all in capitals, and the step tabs looked like buttons.
+- The photo and signature uploads were mixed in with the identity fields.
+- There was no quick way to see which required fields were still empty.
+- If staff clicked the Step 2 tab, Step 1 was not checked, so a customer could be saved with missing required details.
+
+**What we changed**
+- New standard form layout:
+  - a clean header;
+  - a numbered step bar (1 → 2);
+  - grouped cards: Personal Details, Contact Details, Other Identity Documents, Residence, Employment and Business Information.
+- New side panel:
+  - a photo preview with Upload, Change and Remove;
+  - the signature upload;
+  - a "Required Details" checklist with a progress bar.
+- File uploads are now neat drop boxes with file chips you can remove.
+- Address has a "Same as permanent" button that copies the permanent address into Current Address.
+- Nationality now starts at "Select". Before, it showed "Sri Lankan" but saved nothing.
+- Header and buttons stay in place while the form scrolls.
+- Checks:
+  - Moving to Step 2 by clicking the step bar now checks Step 1 first.
+  - On save, both steps are checked. The form jumps to the step that has a missing field.
+- No change to the data saved or the API.
+
+**Files**
+- `frontend/app/dashboard/microfinance/customers/page.tsx`
+
+---
+
+## 2026-12-30 – Saara AI uses Claude Haiku 5.5 to save credit
+
+**Problem**
+- Saara AI and the document template reader used Claude Opus 5.5. It is the strongest model, but it costs much more per question.
+
+**What we changed**
+- The AI model is now **Claude Haiku 5.5** (`claude-haiku-5-5`). It costs $0.10 / $0.50 per million input / output tokens, against $4 / $20 for Opus 5.5, so about 40 times less.
+- The backup-model option is now sent only to models that support it. Haiku has no backup model. A refused request still shows a clear message.
+- The default in the code and in `.env.example` is now Haiku as well.
+
+**Checks**
+- `php artisan ai:test`: OK, model claude-haiku-5-5.
+- Saara chat (EPF question from a recovery officer): correct answer (Rs 9,000 company cost), and still refused staff data. 5.8 s instead of 8.7 s.
+- Document template mapping: all labels mapped correctly, including a misspelled one. 2.1 s.
+
+**Files**
+- `backend/.env` (`ANTHROPIC_MODEL=claude-haiku-5-5`, not in git)
+- `backend/.env.example`
+- `backend/config/services.php`
+- `backend/app/Services/AI/ClaudeClient.php`
+
+**You need to do**
+- On the live server, set `ANTHROPIC_MODEL=claude-haiku-5-5` in `backend/.env`, then run `php artisan config:clear`.
+- To go back to the strongest model later, set `ANTHROPIC_MODEL=claude-opus-5-5` and run `php artisan config:clear`.
+
+
+## 2026-12-30 – AI Mode (black screen agent view)
+
+**Problem**
+- There was no way to see Saara's agents and how they work together.
+
+**What we changed**
+- New **AI Mode** switch in the side menu, above Logout. It is hidden when the Saara AI menu is closed for the user.
+- Turning it on opens a new black full-screen page, **`/dashboard/ai-mode`**:
+  - Saara is the glowing core in the middle, and the 10 agents are around it, each with its own colour and icon. Your own role agent is marked "YOUR ROLE".
+  - Point at or click an agent to see its summary, topics ("Knows about"), example questions and roles.
+  - **Live routing:** while you type, the agent that will answer lights up, with a moving beam from Saara. This uses a new check, `GET ai/assistant/route`, which makes no AI call and sends no data.
+  - Ask from the bottom bar. The answer shows on the right and is also saved in the Saara chat.
+  - "Ask this agent" pins one agent; "Back to Auto" lets Saara choose.
+  - Your data access is shown at the top, and it is the same for every agent.
+  - Turn the switch off, click X or press Esc to go back to the page you were on.
+  - Animations stop when the computer is set to reduce motion.
+- The floating Saara and WhatsApp buttons are hidden in AI Mode.
+
+**Checks**
+- Type-check and lint clean. Page loads (200).
+- Screenshots with a test login: agents drawn correctly. Typing an EPF question lit up the Senior HR Manager.
+- The route check sends EPF to HR, and keeps a pinned agent. Customer Portal accounts get 403.
+- The temporary test login token was deleted.
+
+**Files**
+- `frontend/app/dashboard/ai-mode/page.tsx` (new)
+- `frontend/app/components/DashboardSidebar.tsx`
+- `frontend/app/components/saara/saaraChat.tsx`
+- `frontend/app/components/saara/SaaraChatWidget.tsx`
+- `backend/app/Http/Controllers/Api/AiAssistantController.php`
+- `backend/app/Services/AI/RoleAgentLibrary.php`
+- `backend/routes/api.php`
+- `document/SOFTWARE_OVERVIEW.md`
+
+
+## 2026-12-30 – Saara uses the specialist agents
+
+**Problem**
+- Saara used only one agent: the one for the user's role. A cashier asking about EPF, or a recovery officer asking about VAT, got an agent that did not know that subject well.
+
+**What we changed**
+- New **agent picker** in the Saara AI page and the floating chat:
+  - **Auto** (default): Saara reads each question and sends it to the best specialist, using a new `topics:` line in each agent file. For example, EPF/ETF goes to the Senior HR Manager, VAT to the Senior Accountant, and an audit program to Senior Risk & Audit.
+  - Or pick one agent by hand.
+  - The choice is saved in the browser and shared by the page and the floating chat.
+- An answer from a specialist shows the specialist's name.
+- **Data access does not change.** A specialist gives its skills, but only gets the data the user's own role may see. Example: a recovery officer asking an HR question gets HR advice, but no staff records.
+- A wrong agent key is refused (422). An unknown agent falls back to Auto.
+
+**Checks**
+- Routing tested with 12 questions for 5 users: each went to the right specialist, and the data always stayed the user's own.
+- Live test (recovery officer, EPF question): the Senior HR Manager answered correctly (Rs 9,000 company cost on Rs 60,000) and refused staff details.
+
+**Files**
+- `backend/app/Services/AI/RoleAgentLibrary.php`
+- `backend/app/Http/Controllers/Api/AiAssistantController.php`
+- `aiagents/*.md` (new `topics:` line), `aiagents/README.md`
+- `frontend/app/components/saara/saaraChat.tsx`
+- `frontend/app/components/saara/SaaraChatWidget.tsx`
+- `frontend/app/dashboard/assistant/page.tsx`
+- `document/SOFTWARE_OVERVIEW.md`
+- `document/agentskill_report.md`
+
+
+## 2026-12-30 – Credit agent upgraded to Senior Credit Manager
+
+**Problem**
+- The Credit & Loans agent in `aiagents/credit.md` was short. It had no appraisal method, no repayment-capacity check, no product-fit guide, no valuation rules and no credit memo format.
+
+**What we changed**
+- Rewrote `aiagents/credit.md` as the **Senior Credit Manager Agent** (same data: company, customers, loans). It now covers:
+  - its limits: it recommends and the approver decides; no promises; only the system's calculated figures;
+  - the loan request steps in this system (documents first, ID read on our server, approval steps, templates);
+  - the loan formulas, with two worked examples checked by calculation (flat daily Rs 50,000 → Rs 1,000 a day; reducing Rs 100,000 at 6.5% → Rs 12,256.82 a month), the 30-day month and charges;
+  - appraisal with the 5 Cs and a required field visit;
+  - repayment capacity: a cash-flow formula and guide limits;
+  - product fit, guarantors and groups;
+  - leasing, Speed Draft and mortgage checks (DMT papers, title report, independent valuer, forced-sale value, loan-to-value);
+  - red flags, a credit memo format, and portfolio quality (vintage, early defaults).
+- Added the roles Chief Credit Officer and Credit Analyst.
+- Updated `document/agentskill_report.md` and `aiagents/README.md`.
+
+**Files**
+- `aiagents/credit.md`
+- `document/agentskill_report.md`
+- `aiagents/README.md`
+
+**You need to do**
+- Check the guide limits in section 5 of `aiagents/credit.md` against your credit policy: new installment at most 50–60% of the surplus, all installments at most 30–40% of income, repeat loans +25–50%. Add your leasing and mortgage loan-to-value limits to section 8.
+
+
+## 2026-12-30 – Recovery agent upgraded to Senior Recovery Manager
+
+**Problem**
+- The Recovery agent in `aiagents/recovery.md` was short. It had no step-by-step recovery ladder, hardship options, repossession rules or legal hand-over checklist.
+
+**What we changed**
+- Rewrote `aiagents/recovery.md` as the **Senior Recovery Manager Agent** (same data: company, customers, loans). It now covers:
+  - its limits: fair collection only (no threats, shaming, night visits, taking IDs); the debt is discussed only with the customer and guarantors; no promises of waivers; legal steps confirmed with the Legal Officer;
+  - the system's arrears rules (never chase paid-off loans; 0% penalty today);
+  - a priority list and visit plans by route and center;
+  - a recovery ladder from day 1 to 90+ days, using the Arrears reminders SMS and letters;
+  - phone and visit scripts, including "I already paid" checks;
+  - hardship solutions (all need approval) and guarantor, group and blacklist rules;
+  - leasing repossession done lawfully, plus Speed Draft and mortgage rules;
+  - a legal hand-over file checklist and possible legal routes;
+  - weekly measures: cure rate, roll rate and promise-kept rate.
+- Added the roles Senior Recovery Manager and Collection Officer.
+- Updated `document/agentskill_report.md` and `aiagents/README.md`.
+
+**Files**
+- `aiagents/recovery.md`
+- `document/agentskill_report.md`
+- `aiagents/README.md`
+
+**You need to do**
+- Ask your Legal Officer to read sections 8 and 9 of `aiagents/recovery.md` (repossession and legal routes) once, and correct anything for your company.
+
+
+## 2026-12-30 – Risk & Audit agent upgraded to Senior Risk & Audit
+
+**Problem**
+- The Risk & Audit agent in `aiagents/risk-audit.md` was short. It had no audit method, no full audit programs, no risk register and no finding format.
+
+**What we changed**
+- Rewrote `aiagents/risk-audit.md` as the **Senior Risk & Audit Agent** (same data: company, accounting, customers, loans). It now covers:
+  - its limits: read only, evidence first, management decides, owner write-offs closed, fraud work kept confidential;
+  - a table of the system rules to audit against;
+  - a risk-based audit method: plan, scope, samples, tests, evidence and follow-up (IIA Global Internal Audit Standards);
+  - 8 audit programs: loan origination, collections, arrears and status, cash/wallet/bank, expenses and refunds, payroll, savings/finance/mortgages, IT and access;
+  - fraud red flags, each with a test;
+  - risk management: risk register, key risk indicators, credit risk, compliance (microfinance law 2026, anti-money laundering, data protection);
+  - the audit finding format (condition, criteria, cause, effect, recommendation, response) and ratings.
+- Added the roles Chief Risk Officer, Compliance Officer and Senior Internal Auditor.
+- Updated `document/agentskill_report.md` and `aiagents/README.md`.
+
+**Files**
+- `aiagents/risk-audit.md`
+- `document/agentskill_report.md`
+- `aiagents/README.md`
+
+
+## 2026-12-30 – Customer Service agent upgraded to Senior Customer Experience
+
+**Problem**
+- The Customer Service agent in `aiagents/customer-service.md` was short. It had no complaint process, no honest-selling rules, no scripts or SMS rules, and no marketing or deposit guidance.
+
+**What we changed**
+- Rewrote `aiagents/customer-service.md` as the **Senior Customer Experience Agent** (same data: company and customers). It now covers:
+  - its limits: no promises of approval, rate, discount or refund; account details only for the verified customer;
+  - a table of customer questions: where to check and what to say;
+  - honest product explanations with a worked example, and a "never say" list;
+  - a 7-step complaint process: acknowledge the same day, reply in writing within 7 working days (company standard), escalate, monthly summary;
+  - speaking with customers: language, vulnerable and angry customers, scam warnings;
+  - SMS length rules and a ready reminder template;
+  - marketing: honest adverts and consent for marketing SMS (data protection law);
+  - investor relations and deposits: written terms, 10% WHT on interest, large cash steps (FIU).
+- Added the roles Senior Customer Service Officer, Customer Relationship Officer and Call Center Officer.
+- Updated `document/agentskill_report.md` and `aiagents/README.md`.
+
+**Files**
+- `aiagents/customer-service.md`
+- `document/agentskill_report.md`
+- `aiagents/README.md`
+
+**You need to do**
+- Confirm the 7-working-day complaint reply time, or set your own in section 4 of `aiagents/customer-service.md`.
+
+
+## 2026-12-30 – Management agent upgraded to Senior Executive
+
+**Problem**
+- The Management agent in `aiagents/executive.md` was short. It had no dashboard measures, no strategy or compliance guidance, and no board reporting.
+
+**What we changed**
+- Rewrote `aiagents/executive.md` as the **Senior Executive Agent** (same data: all). It now covers:
+  - its limits: it advises and the board decides; it uses real numbers only; owner decisions stay closed;
+  - how to read the numbers correctly (still owed against the capital-only loan balance);
+  - an executive dashboard with formulas and guide targets (collection rate, PAR, write-offs, yield, cost-to-income, operational self-sufficiency, liquidity, funding);
+  - a business summary format;
+  - strategy, growth and pricing checks, and scenarios;
+  - compliance: the new microfinance law (Act No. 9 of 2026), anti-money laundering reports over Rs 1,000,000 to the FIU, data protection, directors' duties and tax;
+  - risk, a board report list, people and culture, and a 24-hour crisis playbook.
+- Added the roles Director and Area Manager.
+- Updated `document/agentskill_report.md` and `aiagents/README.md`.
+
+**Files**
+- `aiagents/executive.md`
+- `document/agentskill_report.md`
+- `aiagents/README.md`
+
+**You need to do**
+- Replace the guide targets in section 3 of `aiagents/executive.md` with your board-approved targets.
+
+
+## 2026-12-30 – Agent skills report
+
+**Problem**
+- There was no single document that explained what each Saara agent knows and who gets it.
+- The table in `aiagents/README.md` still showed the old agent names.
+
+**What we changed**
+- New report **`document/agentskill_report.md`**. It covers:
+  - how an agent is chosen;
+  - the rules every agent follows;
+  - a summary table (level, data access, users today);
+  - each of the 10 agents: roles, skills, limits and example questions;
+  - a list of recommended next actions.
+- Updated the agent names in `aiagents/README.md` and added a link to the report.
+
+**Files**
+- `document/agentskill_report.md`
+- `aiagents/README.md`
+
+
+## 2026-12-30 – Branch Manager agent upgraded to Senior Branch Manager
+
+**Problem**
+- The Branch Manager agent in `aiagents/branch-manager.md` was short. It had no daily routine, no full loan approval checklist, and no arrears steps, cash controls or staff guidance.
+
+**What we changed**
+- Rewrote `aiagents/branch-manager.md` as the **Senior Branch Manager Agent** (same data access). It now covers:
+  - its limits: it works within approval limits, uses real branch numbers only, uses codes not names, and never suggests unfair collection;
+  - loan status, money terms and holiday rules;
+  - a daily routine: morning lists and wallet check, approvals and spot visits, and an evening check of collections and cash;
+  - a loan approval checklist: customer and CRIB check, repayment capacity (installments about 30–40% of income at most), product fit, group and guarantors, documents, officer visit, repeat loans, conflict of interest;
+  - arrears and PAR: weekly measures, a follow-up ladder from 1 to 90+ days, hardship cases, officer transfer;
+  - cash and fraud controls with a red-flag list;
+  - customer care at centers: clear explanation, complaints in 2 working days, respect;
+  - managing the team: targets, coaching, leave cover, training;
+  - weekly and monthly review lists.
+- Added the role Senior Branch Manager.
+
+**Files**
+- `aiagents/branch-manager.md`
+
+**You need to do**
+- Check the guide numbers against your credit policy (collection rate ≥ 98%, PAR 30 ≤ 5%, installments at most 30–40% of income). Edit them if your policy is different.
+
+
+## 2026-12-30 – Accounts agent upgraded to Senior Accountant
+
+**Problem**
+- The Accounts agent in `aiagents/accounts.md` was short. It explained a few menus only. It did not know the month-end routine, controls, accounting standards or Sri Lankan tax.
+
+**What we changed**
+- Rewrote `aiagents/accounts.md` as the **Senior Accountant Agent** (same data: company, accounting, microfinance). It now covers:
+  - its limits: management decides write-offs and refunds; it proves a number before calling it wrong; it uses codes, not names;
+  - every accounting menu and report;
+  - how the system calculates money: loan statuses, the flat-interest formula, the payment split, "still owed = refundable − collected", capital-only loan balance, finance and mortgage rules, wallet approval;
+  - daily, monthly and year-end closing checklists;
+  - controls: maker–checker, approval limits, cash limits, write-off approval, and signs of fraud such as teeming and lading;
+  - SLFRS 9 expected credit loss stages (30 and 90 days), interest income and leases; charges are shown separately until the owner decides;
+  - Sri Lankan tax at the end of 2026: income tax 30%, VAT on financial services 20.5% from 2026-07-01, SSCL exemption, WHT 10% on interest paid, APIT, EPF/ETF, stamp duty, and the new Microfinance and Credit Regulatory Authority Act No. 9 of 2026;
+  - key ratios (PAR, collection efficiency, yield, cost-to-income).
+- Added the roles Chief Financial Officer and Senior Accountant.
+
+**Files**
+- `aiagents/accounts.md`
+
+**You need to do**
+- Ask your external auditor or tax adviser to read sections 6 and 7 once. Edit anything that differs for your company.
+- Confirm that the company's licence covers the savings and fixed deposit products.
+
+
+## 2026-12-30 – General agent upgraded to Help Desk
+
+**Problem**
+- The General agent in `aiagents/general.md` was very short. Staff with a new role, or with no role yet, got little help.
+
+**What we changed**
+- Rewrote `aiagents/general.md` as the **General Help Desk Agent**. It still gets company information only (no loan, customer, account or staff data). It now covers:
+  - its limits: it never guesses numbers, cannot change data, uses codes not names, and makes no money decisions;
+  - a table of all modules, what each is for and who uses it;
+  - simple meanings of business words (approved = active, released = paid off, still owed, arrears, PAR, wallet and others);
+  - rules everyone should know: Sri Lanka business date, holidays (Sunday is a working day), night job times, approvals (nobody approves their own request), no hard delete;
+  - everyday steps: reports, Action Center, wallet handover, office payment, hidden cards, password and access;
+  - how to use each Saara mode, safe working habits, and a "who to ask" table.
+
+**Files**
+- `aiagents/general.md`
+
+
+## 2026-12-30 – HR agent upgraded to Senior HR Manager
+
+**Problem**
+- The HR agent in `aiagents/hr.md` was short. It listed menus only and knew no Sri Lankan labour rules.
+- The system cut each agent's instructions at 8,000 characters, so a full HR rule book would not fit.
+
+**What we changed**
+- Rewrote `aiagents/hr.md` as the **Senior HR Manager Agent**. It now covers:
+  - its limits: it advises and management decides; staff are named by employee code only (privacy, PDPA 2022); it asks the user to confirm the law before risky steps;
+  - the HRM menus, and how this system calculates payroll and approves leave (two steps);
+  - Sri Lankan rules: 8 hours a day and 45 a week, overtime at 1.5×, annual 14 and casual 7 days of leave, maternity 84 working days, minimum wage Rs 30,000 a month from 2026-01-01, EPF 8% + 12%, ETF 3% (never taken from the worker), APIT tax-free amount Rs 150,000 a month, gratuity after 5 years, retirement age 60, and TEWA rules for ending a job;
+  - hiring and onboarding steps, the fair discipline process (show cause, inquiry, decision, appeal), an 8-step payroll checklist, performance, training, policies and record keeping.
+- More roles now use this agent: Senior HR Manager, HR Executive, HR Assistant and Payroll Officer.
+- Raised the agent instruction limit from 8,000 to 16,000 characters.
+
+**Files**
+- `aiagents/hr.md`
+- `backend/app/Services/AI/RoleAgentLibrary.php`
+
+**You need to do**
+- Have your HR manager or labour lawyer read `aiagents/hr.md` once. Edit any rule that differs from your company's contracts.
+- In **HRM → Leaves**, add the leave types (annual, casual, sick, maternity). None are set up yet.
+- Check each employee's ETF employee rate is 0%.
+
+
+## 2026-12-30 – Saara AI role agents (aiagents folder)
+
+**Problem**
+- Saara was the same for every staff member. It got the same data (loans, customers, accounts and HR) whatever the user's job was.
+- Customer portal accounts (role "Customer Portal") could call the Saara chat, which is meant for staff.
+
+**What we changed**
+- New folder **`aiagents/`** (next to `backend/` and `document/`). One Markdown file per agent, with skills, the roles it serves, and the data it may receive. Edit a file and Saara uses it on the next question.
+
+| Agent | Roles | Data it gets |
+|---|---|---|
+| System Admin | Super Admin, System Administrator, IT | all |
+| Management | MD, CEO, COO, Regional / Operations Manager, Head Office Approver | all |
+| Risk & Audit | Risk, Internal Audit | company, loans, customers, accounts |
+| Branch Manager | Branch Manager, Assistant BM, Branch Supervisor, Branch / Loan Approver | all |
+| Accounts & Cash | Finance Manager, Accountant, Cashier, Treasury, Payment / Expense Approver | company, loans, accounts |
+| Credit & Loans | Credit Manager / Officers, Loan / Field Officer, Valuation, Investigation | company, loans, customers |
+| Recovery | Recovery Manager / Officers, Field Collection Officer, Legal | company, loans, customers |
+| HR & Admin | HR, Training, Administration | company, HR |
+| Customer Service | Customer Service, Receptionist, Marketing, Investment | company, customers |
+| General | anyone else | company |
+
+- The agent is chosen from the user's **role** (the designation is used only if no role matches). Super Admin always gets the System Admin agent. A role that contains a listed name also matches (for example "Senior Accountant" → Accounts).
+- Only the data sections of the agent are built and sent. If a user asks for other data, Saara says it is not available for their role and who has it.
+- The chat (button and Saara AI page) shows the agent name and example questions for the role.
+- Customer portal accounts now get "Saara AI is for staff only." (403).
+- Privacy is unchanged: names, NIC, phone numbers and emails are still removed for every agent.
+- Checked: every staff role in the database maps to an agent; local users get the expected agent; a Field Collection Officer asking about salaries was told HR data is not available to that role.
+
+**Files**
+- `aiagents/` (new: README.md + 10 agent files)
+- `backend/app/Services/AI/RoleAgentLibrary.php` (new)
+- `backend/app/Http/Controllers/Api/AiAssistantController.php`
+- `backend/routes/api.php` (`GET /api/ai/assistant/agent`)
+- `frontend/app/components/saara/saaraChat.tsx`, `SaaraChatWidget.tsx`
+- `frontend/app/dashboard/assistant/page.tsx`
+- `document/SOFTWARE_OVERVIEW.md`
+
+**You need to do**
+- Deploy the `aiagents/` folder to the live server next to `backend/` (without it Saara works as before).
+- Check that each staff user has the right role, because the role picks the agent.
+
+## 2026-12-30 – Arrears reminders: send SMS or print letters (Company Settings)
+
+**Problem**
+- There was no way to remind customers who are behind on their loans. Staff had to find them by hand and write letters themselves.
+
+**What we changed**
+- New tab **Company Settings → Arrears reminders** (admins only).
+- **Settings** (saved once for the company):
+  - Remind when installments late ≥ N (arrears ÷ installment; default 3) and arrears at least LKR X (default 0).
+  - Do not SMS the same loan again for N days (default 7).
+  - Customer must pay within N days (the "pay by" date; default 7).
+  - The SMS text, with fill-ins such as `{{customer_name}}`, `{{loan_ref}}`, `{{arrears_amount}}`, `{{installments_late}}`, `{{pay_by_date}}`, `{{company_phone}}`.
+- **Run reminder**: pick the module (Microfinance, Finance leasing, Speed Draft, Mortgage) and branch. The list shows active loans in arrears that meet the minimums, with phone, installments late, arrears, still owed, last payment, last SMS and last letter. Tick loans, then:
+  - **Send SMS**: only when the SMS gateway is on. Asks "Yes, send now" first. Each loan is checked again before sending: no SMS when it is no longer in arrears, has no valid phone, or got an SMS in the last N days. Sent in groups of 50 with progress.
+  - **Print reminder letters / Print final letters**: only when the letter template is uploaded for the branch (Document templates → Payment Reminder Letter / Arrears Letter, and the Finance / Speed Draft / Mortgage letter types). One PDF, one letter per page, filled from the template on our server (no AI for the customer data).
+- The cards at the top show what is ready: SMS gateway on/off and each letter template.
+- Reminder and arrears letter templates can now be **filled automatically** (new letter fields: customer, address, loan number, arrears, installments late, still owed, last payment, pay by date, company details). Templates uploaded earlier are analysed the first time they are used (labels only, as for agreements).
+- Every SMS and letter is saved in the new table `arrears_reminders`. SMS also stays in the SMS report (module "Arrears Reminder").
+- Nothing here changes a loan, a payment or arrears.
+- Checked locally with a fake SMS gateway (no real SMS) and all test data rolled back:
+  - Microfinance list: 116 loans (same as SQL: active, arrears ÷ installment ≥ 3). Finance 4, Speed Draft 4, Mortgage 3.
+  - SMS: 3 sent; the same 3 again were skipped ("already sent, wait 7 days").
+  - Letters: a test template was analysed (all 7 labels mapped), and 3 letters came out as one 3-page PDF (21 spots filled).
+  - Final letter without a template gives a clear message.
+
+**Files**
+- `backend/app/Services/Reminders/ArrearsReminderService.php` (new)
+- `backend/app/Http/Controllers/Api/ArrearsReminderController.php` (new)
+- `backend/app/Models/ArrearsReminder.php` (new)
+- `backend/database/migrations/2026_12_30_150000_create_arrears_reminders_table.php` (new)
+- `backend/routes/api.php`
+- `backend/app/Services/Documents/DocumentFieldCatalogue.php` (letter fields)
+- `backend/app/Services/Documents/DocxTemplateFiller.php` (many letters in one file)
+- `backend/app/Services/Documents/DocumentTemplateAnalyzer.php`, `DocumentTemplateTypes.php`, `AgreementFieldMapper.php`
+- `frontend/app/components/settings/ArrearsRemindersPanel.tsx` (new)
+- `frontend/app/dashboard/company-settings/page.tsx`
+
+**You need to do**
+- On the live server run `php artisan migrate` (adds the `arrears_reminders` table).
+- Turn on the SMS gateway (Company Settings → SMS gateway) to send SMS.
+- Upload the letter templates (.docx) in Company Settings → Document templates. Put each label next to an empty table cell or at the end of a line (for example "Customer Name:", "Loan No:", "Arrears Amount:", "Pay before:").
+- Microsoft Word (or LibreOffice) must be on the server to make the letters PDF (same as Download Agreement).
+
 ## 2026-12-30 – Profit snapshot and hide/show widgets on the Loan & Microfinance Detailed Report
 
 **Problem**

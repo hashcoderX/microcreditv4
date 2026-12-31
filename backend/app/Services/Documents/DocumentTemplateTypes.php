@@ -124,6 +124,7 @@ class DocumentTemplateTypes
             'mf_arrears_letter' => ['mf_arrears_letter', 'arrears_letter'],
             'finance_agreement' => ['finance_agreement', 'loan_agreement'],
             'speed_draft_agreement' => ['speed_draft_agreement', 'finance_agreement', 'loan_agreement'],
+            'speed_draft_reminder_letter' => ['speed_draft_reminder_letter', 'finance_reminder_letter'],
             default => [$type],
         };
     }

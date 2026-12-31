@@ -32,6 +32,7 @@ import {
   Wallet,
   X,
   Scale,
+  BellRing,
   Printer,
 } from 'lucide-react';
 import CompanyAccountingPanel from '@/app/components/accounting/CompanyAccountingPanel';
@@ -39,10 +40,11 @@ import { refreshCompanyLogo } from '@/app/components/CompanyLogo';
 import { resolveStorageAssetUrl } from '@/lib/api';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
 import ArrearsCheckerPanel from '@/app/components/settings/ArrearsCheckerPanel';
+import ArrearsRemindersPanel from '@/app/components/settings/ArrearsRemindersPanel';
 import DeviceConnectPanel from '@/app/components/settings/DeviceConnectPanel';
 import { isSuperAdminUser, readStoredAuthUser } from '@/lib/superAdmin';
 
-type SettingsSection = 'profile' | 'accounting' | 'templates' | 'holidays' | 'penalty' | 'transfer_loans' | 'system' | 'sms' | 'whatsapp' | 'arrears_checker' | 'connect_device';
+type SettingsSection = 'profile' | 'accounting' | 'templates' | 'holidays' | 'penalty' | 'transfer_loans' | 'system' | 'sms' | 'whatsapp' | 'arrears_checker' | 'arrears_reminders' | 'connect_device';
 
 const inputClass =
   'w-full rounded-xl border border-cyan-200/80 bg-white px-3.5 py-2.5 text-sm text-black shadow-sm transition focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-200/80 placeholder:text-slate-400 [color-scheme:light]';
@@ -423,6 +425,7 @@ const SECTION_TABS: { key: SettingsSection; label: string; icon: typeof Building
   { key: 'sms', label: 'SMS gateway', icon: MessageSquare },
   { key: 'whatsapp', label: 'WhatsApp gateway', icon: MessageCircle },
   { key: 'arrears_checker', label: 'Arrears checker', icon: Scale },
+  { key: 'arrears_reminders', label: 'Arrears reminders', icon: BellRing },
   { key: 'connect_device', label: 'Connect device', icon: Printer },
 ];
 
@@ -4190,6 +4193,10 @@ export default function CompanySettingsPage() {
                 )}
 
                 {activeSection === 'arrears_checker' && isSuperAdmin && <ArrearsCheckerPanel token={token} />}
+
+                {activeSection === 'arrears_reminders' && (
+                  <ArrearsRemindersPanel token={token} companies={companies.map((company) => ({ id: company.id, name: company.name }))} />
+                )}
 
                 {activeSection === 'connect_device' && <DeviceConnectPanel companyName={selectedCompany?.name ?? companies[0]?.name ?? ''} />}
 

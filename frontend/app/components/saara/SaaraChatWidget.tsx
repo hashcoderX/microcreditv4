@@ -6,12 +6,17 @@ import { usePathname } from 'next/navigation';
 import { Headset, Maximize2, MessageSquarePlus, ShieldCheck, X } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
 import {
+  AI_MODE_PATH,
+  AgentPicker,
   AnswerContent,
   MODES,
   askSaara,
   modeLabel,
+  readAgentChoice,
   readSavedMessages,
+  saveAgentChoice,
   saveMessages,
+  useSaaraAgent,
   type ChatMessage,
   type ModeKey,
 } from './saaraChat';
@@ -35,6 +40,10 @@ export default function SaaraChatWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const loadedRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { agent, agents } = useSaaraAgent(apiBase);
+  const showAgent = agent && agent.key !== 'saara';
+  // Who answers: "auto" (Saara picks the best specialist) or one agent. Shared with the Saara AI page.
+  const [agentChoice, setAgentChoice] = useState('auto');
   const endRef = useRef<HTMLDivElement>(null);
 
   // Save only after the saved chat was loaded, so an empty list never wipes it.
@@ -58,12 +67,13 @@ export default function SaaraChatWidget() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  // The Saara AI page has its own full chat.
-  if (pathname === FULL_PAGE_PATH) return null;
+  // The Saara AI page has its own full chat, and AI Mode has its own ask bar.
+  if (pathname === FULL_PAGE_PATH || pathname === AI_MODE_PATH) return null;
 
   const openChat = () => {
     // Read the saved chat each time, so messages from the Saara AI page show here too.
     if (!loading) setMessages(readSavedMessages());
+    setAgentChoice(readAgentChoice());
     loadedRef.current = true;
     setOpen(true);
   };
@@ -86,10 +96,18 @@ export default function SaaraChatWidget() {
     setLoading(true);
 
     try {
-      const answer = await askSaara(apiBase, trimmed, mode);
+      const result = await askSaara(apiBase, trimmed, mode, agentChoice);
       setMessages((prev) => [
         ...prev,
-        { id: `a-${Date.now()}`, role: 'assistant', mode, content: answer, timestamp: new Date().toISOString() },
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          mode,
+          content: result.answer,
+          timestamp: new Date().toISOString(),
+          agentName: result.agentName,
+          agentRouted: result.agentRouted,
+        },
       ]);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Saara AI could not answer. Please try again.');
@@ -146,7 +164,9 @@ export default function SaaraChatWidget() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-white">Saara AI</p>
-              <p className="text-[11px] text-emerald-400">{loading ? 'typing…' : 'online'}</p>
+              <p className="truncate text-[11px] text-emerald-400" title={showAgent ? agent.summary : undefined}>
+                {loading ? 'typing…' : showAgent ? `${agent.name} · online` : 'online'}
+              </p>
             </div>
             {messages.length > 0 && (
               <button
@@ -180,7 +200,8 @@ export default function SaaraChatWidget() {
           </header>
 
           {/* Mode */}
-          <div role="tablist" aria-label="Assistant mode" className="flex flex-wrap gap-1 border-b border-neutral-800 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-1 border-b border-neutral-800 px-3 py-2">
+          <div role="tablist" aria-label="Assistant mode" className="flex flex-wrap gap-1">
             {MODES.map((item) => {
               const active = item.key === mode;
               return (
@@ -199,13 +220,45 @@ export default function SaaraChatWidget() {
               );
             })}
           </div>
+            <AgentPicker
+              agents={agents}
+              value={agentChoice}
+              homeKey={agent?.key}
+              className="ml-auto max-w-[170px] py-1 text-[11px]"
+              onChange={(value) => {
+                setAgentChoice(value);
+                saveAgentChoice(value);
+              }}
+            />
+          </div>
 
           {/* Conversation */}
           <div className="saara-scroll flex-1 space-y-3 overflow-y-auto px-4 py-4">
             {messages.length === 0 && !loading && (
               <div className="mx-auto mt-8 max-w-[300px] rounded-2xl border border-neutral-800 bg-[#171717] px-4 py-4 text-center text-sm text-neutral-400">
                 <p className="font-semibold text-white">Hi, I am Saara.</p>
-                <p className="mt-1">Ask me how to do something in the system, or ask for a document or a process graph.</p>
+                <p className="mt-1">
+                  {showAgent && agent.summary
+                    ? `I am your ${agent.name}: ${agent.summary}`
+                    : 'Ask me how to do something in the system, or ask for a document or a process graph.'}
+                </p>
+                {showAgent && agent.examples.length > 0 && (
+                  <div className="mt-3 space-y-1.5 text-left">
+                    {agent.examples.slice(0, 3).map((example) => (
+                      <button
+                        key={example}
+                        type="button"
+                        onClick={() => {
+                          setQuestion(example);
+                          textareaRef.current?.focus();
+                        }}
+                        className="block w-full rounded-xl border border-neutral-800 bg-[#0f0f0f] px-3 py-2 text-xs text-neutral-300 transition hover:border-emerald-700 hover:text-white"
+                      >
+                        {example}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {messages.map((message) =>
@@ -224,6 +277,7 @@ export default function SaaraChatWidget() {
                   <div className="w-full max-w-[92%] rounded-2xl rounded-bl-md border border-neutral-800 bg-[#171717] px-3.5 py-2.5 text-sm leading-relaxed text-neutral-300">
                     <AnswerContent content={message.content} id={`w-${message.id}`} />
                     <p className="mt-1.5 text-[10px] text-neutral-500">
+                      {message.agentRouted && message.agentName && <span className="text-sky-300">{message.agentName} · </span>}
                       {modeLabel(message.mode)} ·{' '}
                       {new Date(message.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                     </p>

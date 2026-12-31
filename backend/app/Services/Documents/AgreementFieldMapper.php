@@ -70,7 +70,7 @@ class AgreementFieldMapper
             $labelLines[] = ($index + 1) . ". \"{$label['label']}\" ({$where})";
         }
 
-        $system = 'You map the fill-in labels of a loan / vehicle leasing agreement template (Sri Lanka) to system data fields. '
+        $system = 'You map the fill-in labels of a loan document template (Sri Lanka: loan or leasing agreement, reminder or arrears letter) to system data fields. '
             . 'Labels may be misspelled, in Sinhala or in English. '
             . 'Choose "none" for section headings, titles, signature lines, or when no field clearly fits. Do not guess.';
 

@@ -167,6 +167,8 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     Route::patch('notifications/{notification}/important', [UserNotificationController::class, 'toggleImportant']);
     Route::patch('notifications/read-all', [UserNotificationController::class, 'markAllRead']);
     Route::delete('notifications/read', [UserNotificationController::class, 'clearRead']);
+    Route::get('ai/assistant/agent', [AiAssistantController::class, 'agent']);
+    Route::get('ai/assistant/route', [AiAssistantController::class, 'routePreview'])->middleware('throttle:120,1');
     Route::post('ai/assistant/chat', [AiAssistantController::class, 'chat']);
     // Request Loan → Documents: read name / address / NIC from an ID document on this server (no outside service).
     Route::post('documents/read-id', [\App\Http\Controllers\Api\IdDocumentReadController::class, 'read'])->middleware('throttle:30,1');
@@ -180,6 +182,13 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
     // Arrears checker (Company settings, Super Admin only – checked in the controller).
     Route::get('arrears-checker', [\App\Http\Controllers\Api\ArrearsCheckerController::class, 'index']);
     Route::post('arrears-checker/recover', [\App\Http\Controllers\Api\ArrearsCheckerController::class, 'recover']);
+
+    // Arrears reminders (Company settings, admins only – checked in the controller). Sends SMS / prints letters; never changes a loan.
+    Route::get('arrears-reminders/settings', [\App\Http\Controllers\Api\ArrearsReminderController::class, 'settings']);
+    Route::post('arrears-reminders/settings', [\App\Http\Controllers\Api\ArrearsReminderController::class, 'saveSettings']);
+    Route::get('arrears-reminders', [\App\Http\Controllers\Api\ArrearsReminderController::class, 'index']);
+    Route::post('arrears-reminders/sms', [\App\Http\Controllers\Api\ArrearsReminderController::class, 'sendSms'])->middleware('throttle:30,1');
+    Route::post('arrears-reminders/letters', [\App\Http\Controllers\Api\ArrearsReminderController::class, 'printLetters'])->middleware('throttle:30,1');
 
     Route::get('system/status', [CompanyController::class, 'getSystemStatus']);
     Route::post('system/status', [CompanyController::class, 'updateSystemStatus']);
@@ -451,6 +460,9 @@ Route::middleware(['auth:sanctum', 'system.online'])->group(function () {
 
     // Customers
     Route::get('customers/generate-code', [CustomerController::class, 'generateCode']);
+    // Import customers from image: read on this server (Tesseract), then save the rows staff checked.
+    Route::post('customers/import-image/read', [\App\Http\Controllers\Api\CustomerImageImportController::class, 'read'])->middleware('throttle:20,1');
+    Route::post('customers/import-image/save', [CustomerController::class, 'importFromImage'])->middleware('throttle:20,1');
     Route::get('customers/finance-lookup', [CustomerController::class, 'financeLookup']);
     Route::get('customers/find-by-nic', [CustomerController::class, 'findByNic']);
     Route::get('customers/finance-search', [CustomerController::class, 'financeSearch']);

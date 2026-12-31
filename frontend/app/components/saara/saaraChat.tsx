@@ -17,7 +17,128 @@ export type ChatMessage = {
   mode: ModeKey;
   content: string;
   timestamp: string;
+  /** Assistant answers: the agent that answered, and whether it was a specialist (not the user's own agent). */
+  agentName?: string;
+  agentRouted?: boolean;
 };
+
+/** The role agent of the logged-in user (from the aiagents/ folder on the server). */
+export type SaaraAgent = {
+  key: string;
+  name: string;
+  summary: string;
+  examples: string[];
+  data: string[];
+  matched_role: string | null;
+};
+
+/** A specialist agent the user can pick in the chat. */
+export type SaaraAgentOption = { key: string; name: string; summary: string; examples?: string[]; topics?: string[]; roles?: string[] };
+
+/**
+ * Loads the user's role agent and the list of specialist agents once.
+ * agent is null while loading, or when it cannot be loaded.
+ */
+export function useSaaraAgent(apiBase: string): { agent: SaaraAgent | null; agents: SaaraAgentOption[] } {
+  const [state, setState] = useState<{ agent: SaaraAgent | null; agents: SaaraAgentOption[] }>({ agent: null, agents: [] });
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+    let active = true;
+    axios
+      .get(`${apiBase}/ai/assistant/agent`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } })
+      .then((res) => {
+        if (!active) return;
+        const agents = Array.isArray(res.data?.agents) ? (res.data.agents as SaaraAgentOption[]) : [];
+        setState({ agent: (res.data?.agent as SaaraAgent) ?? null, agents });
+      })
+      .catch(() => {
+        /* the chat still works without the agent name */
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiBase]);
+  return state;
+}
+
+/* ---------- AI Mode (black full-screen agent view) ---------- */
+
+export const AI_MODE_PATH = '/dashboard/ai-mode';
+const AI_MODE_RETURN_KEY = 'ai_mode_return';
+
+/** Remember the page AI Mode was opened from, so turning it off goes back there. */
+export function rememberAiModeReturn(path: string) {
+  try {
+    if (path && path !== AI_MODE_PATH) sessionStorage.setItem(AI_MODE_RETURN_KEY, path);
+  } catch {
+    /* falls back to the dashboard */
+  }
+}
+
+export function aiModeReturnPath(): string {
+  try {
+    const path = sessionStorage.getItem(AI_MODE_RETURN_KEY) || '';
+    return path.startsWith('/dashboard') && path !== AI_MODE_PATH ? path : '/dashboard';
+  } catch {
+    return '/dashboard';
+  }
+}
+
+/* ---------- Agent choice: "auto" (Saara picks the specialist) or an agent key ---------- */
+
+const AGENT_CHOICE_KEY = 'saara_ai_agent_v1';
+
+export function readAgentChoice(): string {
+  try {
+    return localStorage.getItem(AGENT_CHOICE_KEY) || 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function saveAgentChoice(choice: string) {
+  try {
+    localStorage.setItem(AGENT_CHOICE_KEY, choice);
+  } catch {
+    // Storage blocked: the choice works for this visit only.
+  }
+}
+
+/** Dropdown to pick who answers: Auto (best specialist for the question) or one agent. */
+export function AgentPicker({
+  agents,
+  value,
+  onChange,
+  homeKey,
+  className = '',
+}: {
+  agents: SaaraAgentOption[];
+  value: string;
+  onChange: (value: string) => void;
+  homeKey?: string;
+  className?: string;
+}) {
+  if (agents.length === 0) return null;
+  const known = value === 'auto' || agents.some((item) => item.key === value);
+  return (
+    <select
+      aria-label="Choose the agent that answers"
+      title="Auto: Saara picks the best specialist for each question. Your data access stays the same for every agent."
+      value={known ? value : 'auto'}
+      onChange={(event) => onChange(event.target.value)}
+      className={`rounded-lg border border-neutral-800 bg-[#0d0d0d] px-2.5 py-1.5 text-xs font-medium text-neutral-300 focus:border-neutral-600 focus:outline-none ${className}`}
+    >
+      <option value="auto">Auto: best specialist</option>
+      {agents.map((item) => (
+        <option key={item.key} value={item.key}>
+          {item.name}
+          {item.key === homeKey ? ' (your role)' : ''}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 export const CHAT_STORAGE_KEY = 'saara_ai_chat_v1';
 export const MAX_SAVED_MESSAGES = 40;
@@ -232,17 +353,27 @@ export function saveMessages(messages: ChatMessage[]) {
   }
 }
 
-/** Ask Saara. Returns the answer text, or throws an Error with a message for the user. */
-export async function askSaara(apiBase: string, message: string, mode: ModeKey): Promise<string> {
+export type SaaraAnswer = { answer: string; agentName: string; agentRouted: boolean };
+
+/**
+ * Ask Saara. agent = "auto" or an agent key. Returns the answer and the agent that answered,
+ * or throws an Error with a message for the user.
+ */
+export async function askSaara(apiBase: string, message: string, mode: ModeKey, agent = 'auto'): Promise<SaaraAnswer> {
   const token = localStorage.getItem('token');
   if (!token) throw new Error('Not authenticated. Please login first.');
   try {
     const response = await axios.post(
       `${apiBase}/ai/assistant/chat`,
-      { message, skill: mode },
+      { message, skill: mode, agent },
       { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } }
     );
-    return String(response?.data?.answer || '').trim() || 'No answer returned.';
+    const data = response?.data ?? {};
+    return {
+      answer: String(data.answer || '').trim() || 'No answer returned.',
+      agentName: String(data.agent?.name || ''),
+      agentRouted: Boolean(data.agent_routed),
+    };
   } catch (err: unknown) {
     const backendMessage = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
     throw new Error(backendMessage || 'Saara AI could not answer. Please try again.');

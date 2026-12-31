@@ -38,7 +38,7 @@ return [
     // Claude AI (Anthropic). The key lives only in .env – never in code or git.
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
-        'model' => env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
         'timeout' => (float) env('ANTHROPIC_TIMEOUT', 120),
     ],
 

@@ -25,6 +25,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Users,
   Wallet,
   X,
@@ -33,6 +34,7 @@ import {
 import { getApiBaseUrl } from '@/lib/api';
 import { useCompanyName } from '@/app/components/CompanyNameText';
 import CompanyLogo from '@/app/components/CompanyLogo';
+import { AI_MODE_PATH, rememberAiModeReturn } from '@/app/components/saara/saaraChat';
 
 type NavLink = { label: string; href: string };
 
@@ -356,6 +358,19 @@ export default function DashboardSidebar({ children }: { children: React.ReactNo
   // Close the mobile drawer when a menu link is used.
   const closeMobile = () => setMobileOpen(false);
 
+  // AI Mode: black full-screen view of Saara's agents. Hidden when the Saara AI menu is closed for this user.
+  const aiModeOn = pathname === AI_MODE_PATH;
+  const showAiModeToggle = !hiddenWidgetKeys.has('setting_ai_assistant');
+  const toggleAiMode = () => {
+    closeMobile();
+    if (aiModeOn) {
+      router.push('/dashboard');
+      return;
+    }
+    rememberAiModeReturn(pathname);
+    router.push(AI_MODE_PATH);
+  };
+
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('auth_user');
@@ -512,6 +527,31 @@ export default function DashboardSidebar({ children }: { children: React.ReactNo
             <p className="truncate text-sm font-semibold text-slate-900">{displayName}</p>
             <p className="truncate text-xs text-slate-500">{roleName}</p>
           </div>
+        )}
+        {showAiModeToggle && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={aiModeOn}
+            onClick={toggleAiMode}
+            title={isRail ? 'AI Mode' : 'See Saara and its agents on a black screen'}
+            className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
+              aiModeOn ? 'bg-neutral-900 text-emerald-300' : 'text-slate-700 hover:bg-slate-900 hover:text-emerald-300'
+            } ${isRail ? 'justify-center px-0' : ''}`}
+          >
+            <Sparkles className="h-5 w-5 shrink-0" />
+            {!isRail && (
+              <>
+                <span>AI Mode</span>
+                <span
+                  className={`ml-auto inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${aiModeOn ? 'justify-end bg-emerald-500' : 'justify-start bg-slate-300'}`}
+                  aria-hidden="true"
+                >
+                  <span className="h-4 w-4 rounded-full bg-white shadow" />
+                </span>
+              </>
+            )}
+          </button>
         )}
         <button
           type="button"

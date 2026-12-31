@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateCustomerRequest;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\SavingsAccount;
+use App\Services\Customers\CustomerImportChecker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -190,6 +191,66 @@ class CustomerController extends Controller
             ], 401);
         }
 
+        $scope = $this->resolveNewCustomerScope($request);
+        if ($scope instanceof JsonResponse) {
+            return $scope;
+        }
+        [$resolvedTenantId, $resolvedBranchId] = $scope;
+
+        $payload = $this->normalizeNicPayload($request->validated());
+        $payload = $this->applyFullNamePayload($payload);
+        $payload = $this->attachOnboardingPayload($payload);
+        $payload = $this->applyRiskSummary($payload);
+        $payload['tenant_id'] = $resolvedTenantId;
+        $payload['branch_id'] = $resolvedBranchId;
+        $payload['created_by'] = $user->id;
+
+        $submittedCode = strtoupper(trim((string) ($payload['customer_code'] ?? '')));
+        $nic = strtoupper(trim((string) ($payload['nic_passport'] ?? '')));
+
+        $submittedCodeExists = false;
+        if ($submittedCode !== '') {
+            $submittedCodeExists = Customer::query()
+                ->whereRaw('UPPER(customer_code) = ?', [$submittedCode])
+                ->exists();
+        }
+
+        if ($submittedCode === '' || ($nic !== '' && $submittedCode === $nic) || $submittedCodeExists) {
+            $payload['customer_code'] = Customer::generateUniqueCustomerCode();
+        } else {
+            $payload['customer_code'] = $submittedCode;
+        }
+
+        try {
+            $customer = DB::transaction(function () use ($payload, $user) {
+                $customer = Customer::create($payload);
+                $this->createDefaultSavingsAccountForCustomer($customer, $user);
+                return $customer;
+            });
+
+            return response()->json($customer, 201);
+        } catch (\Exception $e) {
+            Log::error('Customer creation failed:', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'user_id' => $user ? $user->id : null,
+                'payload' => $payload
+            ]);
+            
+            return response()->json([
+                'message' => 'Failed to create customer. Please contact support if the issue persists.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Tenant and branch a new customer is saved under (same rules for the form and for image import).
+     *
+     * @return array{0: int, 1: int}|JsonResponse
+     */
+    private function resolveNewCustomerScope(Request $request): array|JsonResponse
+    {
+        $user = $request->user();
         $employee = $user->employee;
         $isAdmin = $this->isAdminUser($user);
         $requestedBranchId = (int) $request->input('branch_id', 0);
@@ -236,50 +297,116 @@ class CustomerController extends Controller
             ], 422);
         }
 
-        $payload = $this->normalizeNicPayload($request->validated());
-        $payload = $this->applyFullNamePayload($payload);
-        $payload = $this->attachOnboardingPayload($payload);
-        $payload = $this->applyRiskSummary($payload);
-        $payload['tenant_id'] = $resolvedTenantId;
-        $payload['branch_id'] = $resolvedBranchId;
-        $payload['created_by'] = $user->id;
+        return [$resolvedTenantId, $resolvedBranchId];
+    }
 
-        $submittedCode = strtoupper(trim((string) ($payload['customer_code'] ?? '')));
-        $nic = strtoupper(trim((string) ($payload['nic_passport'] ?? '')));
+    /**
+     * Customers → Import from Image, step 2: save the rows staff checked.
+     * A row is saved only with a name, a valid NIC (gives date of birth and gender) and a phone number,
+     * and only when the NIC is not registered yet. Each row is saved on its own: one bad row does not stop the rest.
+     */
+    public function importFromImage(Request $request): JsonResponse
+    {
+        $request->validate([
+            'rows' => ['required', 'array', 'min:1', 'max:200'],
+            'rows.*.name' => ['nullable', 'string', 'max:255'],
+            'rows.*.nic' => ['nullable', 'string', 'max:30'],
+            'rows.*.phone' => ['nullable', 'string', 'max:30'],
+            'rows.*.address' => ['nullable', 'string', 'max:1000'],
+        ]);
 
-        $submittedCodeExists = false;
-        if ($submittedCode !== '') {
-            $submittedCodeExists = Customer::query()
-                ->whereRaw('UPPER(customer_code) = ?', [$submittedCode])
-                ->exists();
+        $scope = $this->resolveNewCustomerScope($request);
+        if ($scope instanceof JsonResponse) {
+            return $scope;
         }
+        [$tenantId, $branchId] = $scope;
+        $user = $request->user();
 
-        if ($submittedCode === '' || ($nic !== '' && $submittedCode === $nic) || $submittedCodeExists) {
+        $results = [];
+        $savedKeys = [];
+        foreach ($request->input('rows') as $index => $row) {
+            $clean = CustomerImportChecker::clean(is_array($row) ? $row : []);
+            if ($clean['issues'] !== []) {
+                $results[] = ['index' => $index, 'status' => 'skipped', 'message' => implode(', ', $clean['issues'])];
+                continue;
+            }
+
+            $nicKey = CustomerImportChecker::nicKey($clean['nic']);
+            if (isset($savedKeys[$nicKey])) {
+                $results[] = ['index' => $index, 'status' => 'skipped', 'message' => 'Same NIC as an earlier row in this list'];
+                continue;
+            }
+            $existingCode = CustomerImportChecker::existingCustomerCode($clean['nic']);
+            if ($existingCode !== null) {
+                $results[] = ['index' => $index, 'status' => 'skipped', 'message' => 'Already registered as ' . $existingCode];
+                continue;
+            }
+
+            $payload = [
+                'full_name_with_initials' => $clean['name'],
+                'phone' => $clean['phone'],
+                'nic_passport' => $clean['nic'],
+                'date_of_birth' => $clean['birth_date'],
+                'gender' => $clean['gender'],
+                'permanent_address' => $clean['address'],
+                'additional_details' => [
+                    'contact' => ['mobile' => $clean['phone']],
+                    'residence' => ['permanent_address' => $clean['address']],
+                    'import' => [
+                        'source' => 'image',
+                        'imported_by' => $user->id,
+                        'imported_at' => now()->toIso8601String(),
+                    ],
+                ],
+            ];
+            $payload = $this->applyFullNamePayload($payload);
+            $payload['onboarding_payload'] = [
+                'step_1' => [
+                    'full_name_with_initials' => $clean['name'],
+                    'phone' => $clean['phone'],
+                    'nic_passport' => $clean['nic'],
+                    'date_of_birth' => $clean['birth_date'],
+                    'gender' => $clean['gender'],
+                ],
+                'completed_steps' => 1,
+                'source' => 'image_import',
+                'submitted_at' => now()->toIso8601String(),
+            ];
+            $payload['tenant_id'] = $tenantId;
+            $payload['branch_id'] = $branchId;
+            $payload['created_by'] = $user->id;
             $payload['customer_code'] = Customer::generateUniqueCustomerCode();
-        } else {
-            $payload['customer_code'] = $submittedCode;
+
+            try {
+                $customer = DB::transaction(function () use ($payload, $user) {
+                    $customer = Customer::create($payload);
+                    $this->createDefaultSavingsAccountForCustomer($customer, $user);
+
+                    return $customer;
+                });
+            } catch (\Illuminate\Database\QueryException $e) {
+                Log::warning('Customer image import row failed', ['row' => $index, 'user_id' => $user->id, 'error' => $e->getMessage()]);
+                $results[] = ['index' => $index, 'status' => 'skipped', 'message' => 'Could not save (already registered or a value is not allowed)'];
+                continue;
+            }
+
+            $savedKeys[$nicKey] = true;
+            $results[] = [
+                'index' => $index,
+                'status' => 'saved',
+                'customer_id' => $customer->id,
+                'customer_code' => $customer->customer_code,
+                'message' => 'Saved',
+            ];
         }
 
-        try {
-            $customer = DB::transaction(function () use ($payload, $user) {
-                $customer = Customer::create($payload);
-                $this->createDefaultSavingsAccountForCustomer($customer, $user);
-                return $customer;
-            });
+        $savedCount = count(array_filter($results, static fn ($result) => $result['status'] === 'saved'));
 
-            return response()->json($customer, 201);
-        } catch (\Exception $e) {
-            Log::error('Customer creation failed:', [
-                'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-                'user_id' => $user ? $user->id : null,
-                'payload' => $payload
-            ]);
-            
-            return response()->json([
-                'message' => 'Failed to create customer. Please contact support if the issue persists.',
-            ], 500);
-        }
+        return response()->json([
+            'saved' => $savedCount,
+            'skipped' => count($results) - $savedCount,
+            'results' => $results,
+        ], $savedCount > 0 ? 201 : 200);
     }
 
     public function show(Request $request, Customer $customer): JsonResponse

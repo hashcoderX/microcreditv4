@@ -72,6 +72,85 @@ class DocxTemplateFiller
     public function fillAt(string $docxPath, array $fills, string $outputPath): int
     {
         $dom = $this->loadDocument($docxPath);
+        $filled = $this->fillDom($dom, $fills);
+        $this->saveDocument($docxPath, $dom, $outputPath);
+
+        return $filled;
+    }
+
+    /**
+     * Fills the same template once per fill list and joins the copies into one .docx,
+     * each copy starting on a new page (for example one arrears letter per customer).
+     * All copies come from the same template, so images, styles, headers and footers are shared.
+     *
+     * @param  list<list<array{kind: string, label: string, table_no: ?int, row_no: ?int, column_no: ?int, paragraph_no: ?int, value: string}>>  $fillLists
+     * @return int number of spots filled (all copies)
+     */
+    public function fillManyAt(string $docxPath, array $fillLists, string $outputPath): int
+    {
+        if ($fillLists === []) {
+            throw new RuntimeException('Nothing to print.');
+        }
+
+        $main = null;
+        $mainBody = null;
+        $mainSection = null;
+        $filled = 0;
+        $drawingId = 100000;
+        foreach (array_values($fillLists) as $index => $fills) {
+            $dom = $this->loadDocument($docxPath);
+            $filled += $this->fillDom($dom, $fills);
+            $xpath = $this->xpath($dom);
+            $xpath->registerNamespace('wp', 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing');
+
+            if ($index === 0) {
+                $main = $dom;
+                $mainBody = $xpath->query('/w:document/w:body')->item(0);
+                if (!$mainBody instanceof DOMElement) {
+                    throw new RuntimeException('The template has no document body.');
+                }
+                $last = $mainBody->lastChild;
+                while ($last !== null && !$last instanceof DOMElement) {
+                    $last = $last->previousSibling;
+                }
+                $mainSection = ($last instanceof DOMElement && $last->localName === 'sectPr') ? $last : null;
+                continue;
+            }
+
+            // Drawing ids must be unique in one file, or Word asks to repair it.
+            foreach ($xpath->query('//wp:docPr') as $drawing) {
+                if ($drawing instanceof DOMElement) {
+                    $drawing->setAttribute('id', (string) $drawingId++);
+                }
+            }
+
+            $pageBreak = $main->createElementNS(self::W_NS, 'w:p');
+            $run = $main->createElementNS(self::W_NS, 'w:r');
+            $break = $main->createElementNS(self::W_NS, 'w:br');
+            $break->setAttributeNS(self::W_NS, 'w:type', 'page');
+            $run->appendChild($break);
+            $pageBreak->appendChild($run);
+            $mainBody->insertBefore($pageBreak, $mainSection);
+
+            $body = $xpath->query('/w:document/w:body')->item(0);
+            foreach (iterator_to_array($body?->childNodes ?? []) as $child) {
+                if ($child instanceof DOMElement && $child->localName === 'sectPr') {
+                    continue;
+                }
+                $mainBody->insertBefore($main->importNode($child, true), $mainSection);
+            }
+        }
+
+        $this->saveDocument($docxPath, $main, $outputPath);
+
+        return $filled;
+    }
+
+    /**
+     * @param  list<array{kind: string, label: string, table_no: ?int, row_no: ?int, column_no: ?int, paragraph_no: ?int, value: string}>  $fills
+     */
+    private function fillDom(DOMDocument $dom, array $fills): int
+    {
         $xpath = $this->xpath($dom);
 
         // Find every slot first, then write. Writing changes the text of a cell / paragraph.
@@ -114,17 +193,20 @@ class DocxTemplateFiller
             $filled++;
         }
 
-        if (!@copy($docxPath, $outputPath)) {
-            throw new RuntimeException('Could not create the agreement file.');
+        return $filled;
+    }
+
+    private function saveDocument(string $templatePath, DOMDocument $dom, string $outputPath): void
+    {
+        if (!@copy($templatePath, $outputPath)) {
+            throw new RuntimeException('Could not create the document file.');
         }
         $zip = new ZipArchive();
         if ($zip->open($outputPath) !== true) {
-            throw new RuntimeException('Could not open the new agreement file.');
+            throw new RuntimeException('Could not open the new document file.');
         }
         $zip->addFromString('word/document.xml', $dom->saveXML());
         $zip->close();
-
-        return $filled;
     }
 
     /** "CHASSISS NO: " → "chassiss no" (used to match the same label everywhere). */

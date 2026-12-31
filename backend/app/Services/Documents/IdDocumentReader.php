@@ -37,10 +37,19 @@ class IdDocumentReader
         return $result->successful();
     }
 
-    /** Text Tesseract reads from the image (English). Throws when the reader cannot run. */
-    public function readText(string $imagePath): string
+    /**
+     * Text Tesseract reads from the image (English). Throws when the reader cannot run.
+     * $psm = Tesseract page layout mode (null = automatic; 6 = one block, keeps table rows on one line).
+     */
+    public function readText(string $imagePath, ?int $psm = null): string
     {
-        $result = Process::timeout(60)->run([$this->binary(), $imagePath, 'stdout', '-l', 'eng']);
+        $command = [$this->binary(), $imagePath, 'stdout', '-l', 'eng'];
+        if ($psm !== null) {
+            $command[] = '--psm';
+            $command[] = (string) $psm;
+        }
+
+        $result = Process::timeout(60)->run($command);
         if (!$result->successful()) {
             throw new \RuntimeException('The document reader could not read this file.');
         }
@@ -59,24 +68,7 @@ class IdDocumentReader
         $lines = array_values(array_filter(array_map(static fn ($line) => trim(preg_replace('/\s+/', ' ', $line)), explode("\n", $text)), static fn ($line) => $line !== ''));
         $warnings = [];
 
-        // NIC numbers. OCR often reads 0 as O and 1 as I/l inside numbers: fix that only inside number-like words.
-        $candidates = [];
-        foreach (preg_split('/[^A-Za-z0-9]+/', $text) as $word) {
-            if (strlen($word) < 10 || strlen($word) > 13) {
-                continue;
-            }
-            if (preg_match_all('/\d/', $word) < 8) {
-                continue;
-            }
-            $fixed = strtoupper($word);
-            $last = substr($fixed, -1);
-            $body = strtr(substr($fixed, 0, -1), ['O' => '0', 'D' => '0', 'I' => '1', 'L' => '1', '|' => '1', 'S' => '5', 'B' => '8']);
-            $last = in_array($last, ['V', 'X'], true) ? $last : strtr($last, ['O' => '0', 'I' => '1', 'L' => '1', 'S' => '5', 'B' => '8']);
-            $fixed = $body . $last;
-            if (preg_match('/^\d{9}[VX]$/', $fixed) || preg_match('/^(19|20)\d{10}$/', $fixed)) {
-                $candidates[] = $fixed;
-            }
-        }
+        $candidates = array_map(static fn (array $token) => $token['value'], self::nicTokens($text));
         foreach (explode("\n", strtoupper($text)) as $mrzLine) {
             $mrzLine = str_replace(' ', '', trim($mrzLine));
             if (strlen($mrzLine) >= 42 && preg_match('/^[A-Z0-9<]{9}\d[A-Z]{3}\d{6}/', $mrzLine)) {
@@ -185,6 +177,35 @@ class IdDocumentReader
             'passport_no' => $passportNo,
             'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * NIC-number-like words in the text, in reading order: the word as written ("raw") and the cleaned number ("value").
+     * OCR often reads 0 as O and 1 as I/l inside numbers: that is fixed only inside number-like words.
+     *
+     * @return list<array{raw: string, value: string}>
+     */
+    public static function nicTokens(string $text): array
+    {
+        $tokens = [];
+        foreach (preg_split('/[^A-Za-z0-9]+/', $text) as $word) {
+            if (strlen($word) < 10 || strlen($word) > 13) {
+                continue;
+            }
+            if (preg_match_all('/\d/', $word) < 8) {
+                continue;
+            }
+            $fixed = strtoupper($word);
+            $last = substr($fixed, -1);
+            $body = strtr(substr($fixed, 0, -1), ['O' => '0', 'D' => '0', 'I' => '1', 'L' => '1', '|' => '1', 'S' => '5', 'B' => '8']);
+            $last = in_array($last, ['V', 'X'], true) ? $last : strtr($last, ['O' => '0', 'I' => '1', 'L' => '1', 'S' => '5', 'B' => '8']);
+            $fixed = $body . $last;
+            if (preg_match('/^\d{9}[VX]$/', $fixed) || preg_match('/^(19|20)\d{10}$/', $fixed)) {
+                $tokens[] = ['raw' => $word, 'value' => $fixed];
+            }
+        }
+
+        return $tokens;
     }
 
     /**

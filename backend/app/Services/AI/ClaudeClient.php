@@ -26,7 +26,7 @@ class ClaudeClient
 
     public function model(): string
     {
-        return (string) config('services.anthropic.model', 'claude-opus-5-5');
+        return (string) config('services.anthropic.model', 'claude-haiku-5-5');
     }
 
     /**
@@ -40,8 +40,9 @@ class ClaudeClient
      */
     public function ask(string $prompt, ?string $system = null, int $maxTokens = 16000, string $effort = 'medium', ?array $jsonSchema = null): array
     {
+        $model = $this->model();
         $params = [
-            'model' => $this->model(),
+            'model' => $model,
             'maxTokens' => $maxTokens,
             'messages' => [
                 ['role' => 'user', 'content' => $prompt],
@@ -49,10 +50,13 @@ class ClaudeClient
             'outputConfig' => $jsonSchema === null
                 ? ['effort' => $effort]
                 : ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => $jsonSchema]],
-            // If the model declines for a safety reason, the API retries on its default backup model.
-            'fallbacks' => 'default',
-            'betas' => ['server-side-fallback-2026-07-01'],
         ];
+        // If the model declines for a safety reason, the API retries on its default backup model.
+        // Haiku models have no backup model, so the option is not sent for them.
+        if (!str_starts_with($model, 'claude-haiku')) {
+            $params['fallbacks'] = 'default';
+            $params['betas'] = ['server-side-fallback-2026-07-01'];
+        }
         if ($system !== null && $system !== '') {
             $params['system'] = $system;
         }

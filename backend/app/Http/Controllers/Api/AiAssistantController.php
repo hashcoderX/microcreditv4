@@ -7,6 +7,7 @@ use App\Models\AccountingExpense;
 use App\Models\Company;
 use App\Services\AI\ClaudeClient;
 use App\Services\AI\DatabaseSchemaKnowledge;
+use App\Services\AI\RoleAgentLibrary;
 use App\Services\AI\SoftwareOverviewKnowledge;
 use Anthropic\Core\Exceptions\APIConnectionException;
 use Anthropic\Core\Exceptions\APIStatusException;
@@ -75,11 +76,56 @@ class AiAssistantController extends Controller
     /** Questions about the database itself also get the database map, in any mode. */
     private const DATABASE_QUESTION = '/\b(tables?|columns?|database|schema|relationships?|foreign keys?|er diagram|erd|sql)\b/i';
 
-    public function chat(Request $request, ClaudeClient $claude, DatabaseSchemaKnowledge $schema, SoftwareOverviewKnowledge $overview): JsonResponse
+    /** The role agent of the logged-in user (shown at the top of the chat). */
+    public function agent(Request $request, RoleAgentLibrary $agents): JsonResponse
     {
+        if ($agents->isCustomerOnly($request->user())) {
+            return response()->json(['message' => 'Saara AI is for staff only.'], 403);
+        }
+
+        // agent = the user's own role agent; agents = every specialist for the chat's agent picker.
+        return response()->json([
+            'agent' => RoleAgentLibrary::publicView($agents->forUser($request->user())),
+            'agents' => $agents->directoryList(),
+        ]);
+    }
+
+    /**
+     * Which agent would answer this question (no AI call, no data). Used by AI Mode to light up
+     * the agent while the user types.
+     */
+    public function routePreview(Request $request, RoleAgentLibrary $agents): JsonResponse
+    {
+        if ($agents->isCustomerOnly($request->user())) {
+            return response()->json(['message' => 'Saara AI is for staff only.'], 403);
+        }
+
+        $validated = $request->validate([
+            'message' => 'nullable|string|max:2000',
+            'agent' => ['nullable', 'string', 'max:40', 'regex:/^[a-z0-9-]+$/'],
+        ]);
+        $resolved = $agents->resolve($request->user(), (string) ($validated['message'] ?? ''), $validated['agent'] ?? null);
+
+        return response()->json([
+            'agent' => ['key' => $resolved['agent']['key'], 'name' => $resolved['agent']['name']],
+            'home_agent' => ['key' => $resolved['home']['key'], 'name' => $resolved['home']['name']],
+            'routed' => $resolved['routed'],
+            'choice' => $resolved['choice'],
+        ]);
+    }
+
+    public function chat(Request $request, ClaudeClient $claude, DatabaseSchemaKnowledge $schema, SoftwareOverviewKnowledge $overview, RoleAgentLibrary $agents): JsonResponse
+    {
+        // Customer portal accounts may not use the staff assistant (it receives company data).
+        if ($agents->isCustomerOnly($request->user())) {
+            return response()->json(['message' => 'Saara AI is for staff only.'], 403);
+        }
+
         $validated = $request->validate([
             'message' => 'required|string|max:2000',
             'skill' => 'nullable|string|in:' . implode(',', array_keys(self::MODE_INSTRUCTIONS)),
+            // "auto" (default) or an agent key from the aiagents/ folder, picked in the chat.
+            'agent' => ['nullable', 'string', 'max:40', 'regex:/^[a-z0-9-]+$/'],
         ]);
 
         if (!$claude->isConfigured()) {
@@ -92,6 +138,11 @@ class AiAssistantController extends Controller
         $question = (string) $validated['message'];
         $model = $claude->model();
         $user = $request->user();
+        // Role agent (aiagents/ folder). The user's own agent, or a specialist for this question
+        // (auto by topic, or picked by hand). Data is always what the user's own role may see.
+        $resolved = $agents->resolve($user, $question, $validated['agent'] ?? null);
+        $agent = $resolved['agent'];
+        $homeAgent = $resolved['home'];
 
         $expenseCreation = $this->tryCreateExpenseFromPrompt($request, $question);
         if ($expenseCreation !== null) {
@@ -103,9 +154,18 @@ class AiAssistantController extends Controller
             'id' => (int) $user->id,
             'designation_id' => $user->designation_id ? (int) $user->designation_id : null,
             'branch_id' => $user->branch_id ? (int) $user->branch_id : null,
-        ] : null, $question));
+        ] : null, $question, $agent['data']));
 
         $systemPrompt = 'You are Saara AI, the internal assistant of a microfinance company in Sri Lanka. Use only provided system_context for factual claims. If data is missing, say so clearly. Customer and employee names, NIC numbers, phone numbers and emails are removed on purpose for privacy: refer to people by their code (customer_code, employee_code, loan_code) and tell the user to open that record in the system for personal details. Never reveal secrets, API keys, tokens, or credentials. Keep responses practical and concise. ' . (self::MODE_INSTRUCTIONS[$skill] ?? self::MODE_INSTRUCTIONS['help']);
+        if ($agent['instructions'] !== '') {
+            $hidden = array_values(array_diff(RoleAgentLibrary::DATA_SECTIONS, $agent['data']));
+            $systemPrompt .= "\n\nROLE AGENT: you are Saara's " . $agent['name']
+                . ($agent['matched_role'] ? ' for a user working as ' . $agent['matched_role'] : '') . '. Follow these role instructions.'
+                . ($resolved['routed'] ? ' The user\'s own role agent is ' . $homeAgent['name'] . '; this question was given to you as the specialist. Give expert advice and steps, but the data you receive is only what the user\'s own role may see. Never ask for or reveal data outside it. If the work belongs to another role, say which role does it.' : '')
+                . ($hidden !== [] ? ' This role does not receive these data sections: ' . implode(', ', $hidden) . '. If asked for them, say they are not available for this role and name the role or report that has them.' : '')
+                . "\n\n" . $agent['instructions'];
+        }
+
         // Every mode: the software overview (features, pages, rules) from document/SOFTWARE_OVERVIEW.md.
         $overviewText = $overview->text();
         if ($overviewText !== '') {
@@ -139,6 +199,10 @@ class AiAssistantController extends Controller
             return response()->json([
                 'answer' => $answer,
                 'skill' => $skill,
+                'agent' => ['key' => $agent['key'], 'name' => $agent['name']],
+                'home_agent' => ['key' => $homeAgent['key'], 'name' => $homeAgent['name']],
+                'agent_routed' => $resolved['routed'],
+                'agent_choice' => $resolved['choice'],
                 'model' => (string) ($result['model'] ?: $model),
                 'context_snapshot' => [
                     'generated_at' => now()->toIso8601String(),
@@ -176,9 +240,11 @@ class AiAssistantController extends Controller
         }
     }
 
-    private function buildSystemContext(string $skill, ?array $authUser, string $question = ''): array
+    /** @param list<string>|null $sections data sections the role agent may receive (null = all) */
+    private function buildSystemContext(string $skill, ?array $authUser, string $question = '', ?array $sections = null): array
     {
         $branchId = (int) ($authUser['branch_id'] ?? 0);
+        $allowed = static fn (string $section): bool => $sections === null || in_array($section, $sections, true);
 
         $counts = [
             'users' => $this->tableCountIfExists('users'),
@@ -191,13 +257,15 @@ class AiAssistantController extends Controller
             'mortgages' => $this->tableCountIfExists('mortgages'),
         ];
 
-        $microfinance = $this->buildMicrofinanceContext($branchId > 0 ? $branchId : null);
-        $companyOverview = $this->buildCompanyOverviewContext($branchId > 0 ? $branchId : null, $question);
-        $accountingExpenses = $this->buildAccountingExpenseContext($branchId > 0 ? $branchId : null);
-        $customers = $this->buildCustomerContext($branchId > 0 ? $branchId : null, $question);
-        $hr = $this->buildHrContext($branchId > 0 ? $branchId : null, $question);
+        // Only the sections this role may see are built (and sent).
+        $scope = $branchId > 0 ? $branchId : null;
+        $microfinance = $allowed('microfinance') ? $this->buildMicrofinanceContext($scope) : null;
+        $companyOverview = $allowed('company') ? $this->buildCompanyOverviewContext($scope, $question) : null;
+        $accountingExpenses = $allowed('accounting') ? $this->buildAccountingExpenseContext($scope) : null;
+        $customers = $allowed('customers') ? $this->buildCustomerContext($scope, $question) : null;
+        $hr = $allowed('hr') ? $this->buildHrContext($scope, $question) : null;
 
-        return [
+        return array_filter([
             'app_name' => (string) config('app.name', 'GlobalCapital'),
             'generated_at' => now(config('app.business_timezone', 'Asia/Colombo'))->toIso8601String(),
             'timezone' => (string) config('app.business_timezone', 'Asia/Colombo'),
@@ -210,7 +278,7 @@ class AiAssistantController extends Controller
             'customers' => $customers,
             'hr' => $hr,
             'microfinance' => $microfinance,
-        ];
+        ], static fn ($value): bool => $value !== null);
     }
 
     private function buildCustomerContext(?int $branchId = null, string $question = ''): array

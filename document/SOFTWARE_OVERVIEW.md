@@ -256,6 +256,15 @@ A built-in AI helper that answers questions about the business. It uses **Claude
 - **Detail Finder** – look up a loan, customer or employee by their code.
 - **Database** – explains tables, columns and how they link, draws an ER diagram, and gives read-only report queries.
 - **What Saara knows:** this software overview (all features and pages) and the database map (same as the ER diagram).
+- **Role agents:** Saara works as a skilled senior agent for your job role (System Admin, Senior Executive, Senior Risk & Audit, Senior Branch Manager, Senior Accountant, Senior Credit Manager, Senior Recovery Manager, Senior HR Manager, Senior Customer Experience, General Help Desk). Each agent has its own skills. The agent name and example questions are shown in the chat. Agents are files in the `aiagents` folder. Customer portal accounts cannot use Saara.
+- **Specialist agents:** with the agent picker set to **Auto**, Saara sends each question to the best specialist (for example an EPF question goes to the Senior HR Manager). You can also pick one agent by hand. The answer shows which specialist answered. **Your data access never changes:** a specialist gives its skills, but only the data your own role may see.
+- **AI Mode:** an **AI Mode** switch in the side menu (above Logout) turns the screen black. It shows Saara in the middle and the 10 agents around it, as a live network.
+  - Point at an agent to see its skills, topics, example questions and roles.
+  - While you type a question, the agent that will answer lights up, with a beam from Saara.
+  - Ask from the bar at the bottom. The answer shows on the right and is saved in the Saara chat too.
+  - Use "Ask this agent" to pin one agent, or "Back to Auto".
+  - Turn the switch off (or press Esc) to go back to the page you were on.
+  - Data rules are the same as the chat: each agent gets only the data your own role may see.
 - Answers can be copied. The chat is kept in your browser and shared between the page and the button.
 
 **Privacy:** customer and staff names, NIC numbers, phone numbers and emails are **removed** before anything is sent to the AI service. People are referred to by their codes only.
@@ -276,6 +285,7 @@ Organised in tabs:
 - **SMS gateway** – send SMS on payment collection, loan release, mortgage approval, deposits and withdrawals.
 - **WhatsApp gateway** settings.
 - **Arrears checker** (Super Admin only) – find loans with wrong arrears and fix them safely.
+- **Arrears reminders** (admins) – list active loans behind on installments (minimums you set), then send a reminder SMS (when the SMS gateway is on) or print reminder / final letters from the uploaded templates (one PDF, one letter per page). Every reminder is saved; the same loan is not sent an SMS again within the days you set.
 - **System admin** – night job status, storage link, clean up, backups and system tools.
 
 ### 4.15 Widget Controls
@@ -336,7 +346,7 @@ All business dates use **Sri Lanka time** (Asia/Colombo).
 | Documents | Word (.docx) templates filled by the system, converted to PDF |
 | Graphs in Saara AI | Mermaid |
 | AI (Saara AI, agreement layout) | Claude AI by Anthropic (`ANTHROPIC_API_KEY` in `backend/.env`) |
-| Reading NIC / passport images | Tesseract, installed on our own server (images never leave the server) |
+| Reading NIC / passport images and customer list images (Register from Image) | Tesseract, installed on our own server (images never leave the server) |
 | Server | Windows with XAMPP |
 
 ---

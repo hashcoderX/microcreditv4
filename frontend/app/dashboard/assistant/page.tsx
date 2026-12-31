@@ -5,12 +5,16 @@ import Link from 'next/link';
 import { Check, ChevronLeft, ChevronRight, Copy, Headset, MessageSquarePlus, ShieldCheck } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api';
 import {
+  AgentPicker,
   AnswerContent,
   MODES,
   askSaara,
   modeLabel,
+  readAgentChoice,
   readSavedMessages,
+  saveAgentChoice,
   saveMessages,
+  useSaaraAgent,
   type ChatMessage,
   type ModeKey,
 } from '@/app/components/saara/saaraChat';
@@ -66,14 +70,20 @@ export default function SaaraAiPage() {
   const [copiedId, setCopiedId] = useState('');
   const loadedRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { agent, agents } = useSaaraAgent(apiBase);
+  const showAgent = agent && agent.key !== 'saara';
+  // Who answers: "auto" (Saara picks the best specialist) or one agent. Data access never changes.
+  const [agentChoice, setAgentChoice] = useState('auto');
   const endRef = useRef<HTMLDivElement>(null);
 
   // Load the saved chat once (this browser only).
   useEffect(() => {
     const saved = readSavedMessages();
     // Set after the saved chat is in state, so the save effect never overwrites it with [].
+    const savedChoice = readAgentChoice();
     Promise.resolve().then(() => {
       if (saved.length > 0) setMessages(saved);
+      setAgentChoice(savedChoice);
       loadedRef.current = true;
     });
   }, []);
@@ -114,15 +124,17 @@ export default function SaaraAiPage() {
     setLoading(true);
 
     try {
-      const answer = await askSaara(apiBase, trimmed, mode);
+      const result = await askSaara(apiBase, trimmed, mode, agentChoice);
       setMessages((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: 'assistant',
           mode,
-          content: answer,
+          content: result.answer,
           timestamp: new Date().toISOString(),
+          agentName: result.agentName,
+          agentRouted: result.agentRouted,
         },
       ]);
     } catch (err: unknown) {
@@ -181,6 +193,13 @@ export default function SaaraAiPage() {
             <p className="mt-1 text-sm text-neutral-400">
               Live AI support for document making, graph previewing, and finding operational details.
             </p>
+            {showAgent && (
+              <p className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-full border border-emerald-900 bg-emerald-950/40 px-3 py-1 text-xs text-emerald-300">
+                <span className="font-semibold">{agent.name}</span>
+                {agent.matched_role && <span className="text-emerald-500">for {agent.matched_role}</span>}
+                {agent.summary && <span className="text-neutral-400">· {agent.summary}</span>}
+              </p>
+            )}
           </div>
         </div>
         <Link
@@ -197,7 +216,16 @@ export default function SaaraAiPage() {
         <section className="flex min-h-[420px] flex-col rounded-2xl border border-neutral-800 bg-[#121212]">
           <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-6">
             <h2 className="text-base font-bold text-white">Ask Assistant</h2>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <AgentPicker
+                agents={agents}
+                value={agentChoice}
+                homeKey={agent?.key}
+                onChange={(value) => {
+                  setAgentChoice(value);
+                  saveAgentChoice(value);
+                }}
+              />
               {messages.length > 0 && (
                 <button
                   type="button"
@@ -250,6 +278,11 @@ export default function SaaraAiPage() {
                       <div className="mb-2 flex items-center justify-between gap-3">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
                           Saara AI · {modeLabel(message.mode)}
+                          {message.agentRouted && message.agentName && (
+                            <span className="ml-1 normal-case tracking-normal text-sky-300" title="A specialist agent answered. Your data access stayed the same.">
+                              · {message.agentName}
+                            </span>
+                          )}
                         </span>
                         <button
                           type="button"
@@ -338,6 +371,29 @@ export default function SaaraAiPage() {
               </li>
             ))}
           </ul>
+          {showAgent && agent.examples.length > 0 && (
+            <div className="border-t border-neutral-800 px-5 py-4">
+              <h3 className="text-sm font-bold text-white">For your role · {agent.name}</h3>
+              <ul className="mt-2 space-y-1.5">
+                {agent.examples.map((example) => (
+                  <li key={example}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('help');
+                        setQuestion(example);
+                        setError(null);
+                        textareaRef.current?.focus();
+                      }}
+                      className="w-full rounded-lg border border-neutral-800 px-3 py-2 text-left text-sm text-neutral-300 transition hover:border-emerald-800 hover:text-white"
+                    >
+                      {example}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </aside>
       </div>
 

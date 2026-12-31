@@ -109,13 +109,19 @@ class DocumentTemplateAnalyzer
         $path = $this->templatePath($template);
         $changed = $template->file_hash !== null && is_file($path) && hash_file('sha256', $path) !== $template->file_hash;
 
-        if ($template->analysis_status === CompanyDocumentTemplate::ANALYSIS_PENDING || $changed) {
+        // A type that could not be filled when it was uploaded (for example reminder letters before 2026-12-30)
+        // is analysed now that it can be.
+        $nowFillable = $template->analysis_status === CompanyDocumentTemplate::ANALYSIS_UNSUPPORTED
+            && DocumentFieldCatalogue::isFillable((string) $template->template_type)
+            && str_ends_with(strtolower((string) $template->file_path), '.docx');
+
+        if ($template->analysis_status === CompanyDocumentTemplate::ANALYSIS_PENDING || $changed || $nowFillable) {
             $template = $this->analyze($template);
         }
 
         if ($template->analysis_status !== CompanyDocumentTemplate::ANALYSIS_READY) {
             throw new RuntimeException(
-                'The agreement template cannot be filled: '
+                'The template cannot be filled: '
                 . ($template->analysis_message ?: 'it is not analysed.')
                 . ' Fix it in Company Settings → Document templates.'
             );

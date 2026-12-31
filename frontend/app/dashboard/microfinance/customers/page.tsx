@@ -3,15 +3,41 @@
 import ModuleTopBar from '@/app/components/ModuleTopBar';
 import { InlineSkeleton } from '@/app/components/PageSkeleton';
 import CompanyNameText from '@/app/components/CompanyNameText';
+import CustomerImageImport from '@/app/components/microfinance/CustomerImageImport';
 import axios from 'axios';
 import { getApiBaseUrl, resolveStorageAssetUrl } from '@/lib/api';
 import { addSoftwareCreditFooter } from '@/lib/softwareCredit';
 import { WidgetCloseGate } from '@/lib/useWidgetsFixed';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Bell, Download, Eye, Search, SlidersHorizontal, Users, UserPlus, UserRoundPen } from 'lucide-react';
+import {
+  Bell,
+  BriefcaseBusiness,
+  Camera,
+  Check,
+  Circle,
+  CircleCheck,
+  Download,
+  Eye,
+  FileText,
+  IdCard,
+  Images,
+  Info,
+  MapPin,
+  Phone,
+  Search,
+  SlidersHorizontal,
+  Store,
+  Upload,
+  UserRound,
+  Users,
+  UserPlus,
+  UserRoundPen,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 
 type Customer = {
   id: number;
@@ -325,6 +351,121 @@ const getDocumentCompletionScore = (customer: Customer): number => {
   return getDocumentCompletionMeta(customer).score;
 };
 
+const REG_INPUT =
+  'h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20';
+const REG_READONLY_INPUT =
+  'h-10 w-full rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600 outline-none';
+const REG_TEXTAREA =
+  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20';
+
+function RegField({
+  label,
+  required,
+  hint,
+  className = '',
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  hint?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className={`block ${className}`}>
+      <span className="mb-1 block text-[13px] font-medium text-slate-700">
+        {label}
+        {required && <span className="ml-0.5 text-rose-600">*</span>}
+      </span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+    </label>
+  );
+}
+
+function RegSection({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white">
+      <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-700">
+          <Icon className="h-4 w-4" />
+        </span>
+        <div className="min-w-0">
+          <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
+          {description && <p className="text-xs text-slate-500">{description}</p>}
+        </div>
+      </header>
+      <div className="p-5">{children}</div>
+    </section>
+  );
+}
+
+function RegFileDrop({
+  title,
+  hint,
+  accept,
+  multiple,
+  onFiles,
+}: {
+  title: string;
+  hint: string;
+  accept: string;
+  multiple?: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  return (
+    <div>
+      <p className="mb-1 text-[13px] font-medium text-slate-700">{title}</p>
+      <label className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-3 transition hover:border-emerald-400 hover:bg-emerald-50/40 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-slate-500 ring-1 ring-slate-200">
+          <Upload className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 text-sm">
+          <span className="font-medium text-emerald-700">{multiple ? 'Choose files' : 'Choose file'}</span>
+          <span className="block text-xs text-slate-500">{hint}</span>
+        </span>
+        <input
+          type="file"
+          className="sr-only"
+          accept={accept}
+          multiple={multiple}
+          onChange={(e) => {
+            onFiles(Array.from(e.target.files || []));
+            e.target.value = '';
+          }}
+        />
+      </label>
+    </div>
+  );
+}
+
+function RegFileChip({ name, removeLabel, onRemove }: { name: string; removeLabel: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-800">
+      <FileText className="h-3.5 w-3.5 shrink-0" />
+      <span className="truncate">{name}</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={removeLabel}
+        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-emerald-700 hover:bg-rose-100 hover:text-rose-600"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
 const API_BASE = getApiBaseUrl();
 const CUSTOMER_CACHE_TTL_MS = 1000 * 60 * 30;
 const CUSTOMER_CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 24;
@@ -381,6 +522,7 @@ export default function MicrofinanceCustomersPage() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const [imageImportOpen, setImageImportOpen] = useState(false);
   const [hoveredScoreDetails, setHoveredScoreDetails] = useState<{
     title: string;
     missing: string[];
@@ -885,6 +1027,25 @@ export default function MicrofinanceCustomersPage() {
     setRegisterError('');
   };
 
+  const registerPhotoPreview = useMemo(
+    () => (registerPhotoFile ? URL.createObjectURL(registerPhotoFile) : ''),
+    [registerPhotoFile]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (registerPhotoPreview) URL.revokeObjectURL(registerPhotoPreview);
+    };
+  }, [registerPhotoPreview]);
+
+  const registerRequiredChecks: Array<{ label: string; ok: boolean; step: RegisterStepId }> = [
+    { label: 'Full name with initials', ok: registerForm.full_name_with_initials.trim() !== '', step: 1 },
+    { label: 'National ID (NIC)', ok: registerForm.nic_passport.trim() !== '', step: 1 },
+    { label: 'Date of birth', ok: registerForm.date_of_birth !== '', step: 1 },
+    { label: 'Mobile number', ok: registerForm.phone.trim() !== '', step: 1 },
+    { label: 'Permanent address', ok: registerForm.permanent_address.trim() !== '', step: 2 },
+  ];
+
   const openRegisterModal = () => {
     resetRegisterForm();
     setRegisterMode('create');
@@ -1018,7 +1179,8 @@ export default function MicrofinanceCustomersPage() {
     return (
       <div
         key={`existing-${label}-${document.id}`}
-        className="mt-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+        title="Already uploaded"
       >
         <span className="truncate">{document.original_name}</span>
         <button
@@ -1483,10 +1645,13 @@ export default function MicrofinanceCustomersPage() {
   };
 
   const handleRegisterCustomer = async () => {
-    const stepError = validateRegisterStep(registerStep);
-    if (stepError) {
-      setRegisterError(stepError);
-      return;
+    for (const step of REGISTER_STEP_SEQUENCE) {
+      const stepError = validateRegisterStep(step);
+      if (stepError) {
+        setRegisterError(stepError);
+        setRegisterStep(step);
+        return;
+      }
     }
 
     const existingPaysheetNames = getExistingDocuments((document) =>
@@ -1874,6 +2039,14 @@ export default function MicrofinanceCustomersPage() {
               >
                 <UserPlus className="h-4 w-4" />
                 Register Customer
+              </button>
+              <button
+                type="button"
+                onClick={() => setImageImportOpen(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-50"
+              >
+                <Images className="h-4 w-4" />
+                Register from Image
               </button>
               <button
                 type="button"
@@ -2359,289 +2532,627 @@ export default function MicrofinanceCustomersPage() {
         )}
 
         {registerModalOpen && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 px-4 py-6">
-            <div className="mx-auto w-full max-w-7xl overflow-hidden rounded-lg border border-emerald-200 bg-white shadow-sm">
-              <div className="relative bg-emerald-500 px-6 py-5 text-white">
-                
-                <div className="relative flex items-start justify-between gap-3">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 md:p-6">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="register-customer-title"
+              className="flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 md:px-6">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                    {registerMode === 'update' ? <UserRoundPen className="h-5 w-5" /> : <UserPlus className="h-5 w-5" />}
+                  </span>
                   <div>
-                    <p className="text-[11px] uppercase tracking-[0.18em] text-white/85">Customer Onboarding</p>
-                    <h3 className="mt-1 text-2xl font-extrabold">{registerMode === 'update' ? 'Complete Customer Profile' : 'Register New Customer'}</h3>
-                    <p className="mt-1 text-sm text-white/90">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">Customer Onboarding</p>
+                    <h3 id="register-customer-title" className="text-lg font-bold text-slate-900">
+                      {registerMode === 'update' ? 'Complete Customer Profile' : 'Register New Customer'}
+                    </h3>
+                    <p className="text-sm text-slate-500">
                       {registerMode === 'update'
-                        ? 'Update existing customer details using the same step-by-step workflow.'
-                        : 'Add a customer profile directly from this workspace.'}
+                        ? 'Update the customer details below and save.'
+                        : 'Fill in the customer details below. Fields marked * are required.'}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={closeRegisterModal}
-                    className="rounded-lg border border-white/35 bg-white/20 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/30"
-                  >
-                    Close
-                  </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={closeRegisterModal}
+                  aria-label="Close form"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
 
-              <div className="space-y-4 bg-emerald-50/30 p-5 text-black md:p-6">
-                <div className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-100 bg-white p-2 md:grid-cols-4">
-                  {REGISTER_STEPS.map((step) => (
-                    <button
-                      key={step.id}
-                      type="button"
-                      onClick={() => setRegisterStep(step.id)}
-                      className={`rounded-lg px-3 py-2 text-left transition ${
- registerStep === step.id
- ? 'bg-emerald-500 text-white shadow'
- : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
- }`}
-                    >
-                      <p className="text-[11px] font-bold uppercase tracking-[0.14em]">Step {step.id}</p>
-                      <p className="text-sm font-semibold">{step.title}</p>
-                      <p className={`text-xs ${registerStep === step.id ? 'text-white/85' : 'text-emerald-700'}`}>{step.hint}</p>
-                    </button>
-                  ))}
-                </div>
-
-                {registerError && (
-                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                    {registerError}
-                  </div>
-                )}
-
-                {registerStep === 1 && (
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div className="md:col-span-2">
-                      <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Customer No</label>
-                      <div className="mt-1 flex items-center gap-2">
-                        <input className="w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.customer_code} onChange={(e) => setRegisterForm((prev) => ({ ...prev, customer_code: e.target.value }))} placeholder="Auto or manual" />
-                        <button type="button" onClick={generateCustomerCode} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">Generate</button>
-                      </div>
-                    </div>
-
-                    <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Full Name with Initials *</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.full_name_with_initials} onChange={(e) => setRegisterForm((prev) => ({ ...prev, full_name_with_initials: e.target.value }))} placeholder="K.A. Perera" /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Mobile *</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.phone} onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Second Mobile Number</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.phone_secondary} onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone_secondary: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Office Phone</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.office_phone} onChange={(e) => setRegisterForm((prev) => ({ ...prev, office_phone: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">WhatsApp Number</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.whatsapp_number} onChange={(e) => setRegisterForm((prev) => ({ ...prev, whatsapp_number: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Email</label><input type="email" className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.email} onChange={(e) => setRegisterForm((prev) => ({ ...prev, email: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Emergency Contact</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.emergency_contact} onChange={(e) => setRegisterForm((prev) => ({ ...prev, emergency_contact: e.target.value }))} /></div>
-                    <div>
-                      <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Preferred Communication Method</label>
-                      <select
-                        className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200"
-                        value={registerForm.preferred_communication_method}
-                        onChange={(e) => setRegisterForm((prev) => ({ ...prev, preferred_communication_method: e.target.value }))}
-                      >
-                        <option value="">Select method</option>
-                        <option value="Call">Call</option>
-                        <option value="SMS">SMS</option>
-                        <option value="WhatsApp">WhatsApp</option>
-                        <option value="Email">Email</option>
-                      </select>
-                    </div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Date of Birth *</label><input type="date" className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.date_of_birth} onChange={(e) => setRegisterForm((prev) => ({ ...prev, date_of_birth: e.target.value }))} /></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Gender</label><select className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.gender} onChange={(e) => setRegisterForm((prev) => ({ ...prev, gender: e.target.value }))}><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
-                    <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Marital Status</label><select className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.marital_status} onChange={(e) => setRegisterForm((prev) => ({ ...prev, marital_status: e.target.value }))}><option value="">Select</option><option value="single">Single</option><option value="married">Married</option><option value="divorced">Divorced</option><option value="widowed">Widowed</option></select></div>
-                    <div>
-                      <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Nationality</label>
-                      <select
-                        className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200"
-                        value={registerForm.nationality}
-                        onChange={(e) => setRegisterForm((prev) => ({ ...prev, nationality: e.target.value }))}
-                      >
-                        <option value="Sri Lankan">Sri Lankan</option>
-                        <option value="Indian">Indian</option>
-                        <option value="Bangladeshi">Bangladeshi</option>
-                        <option value="Pakistani">Pakistani</option>
-                        <option value="Maldivian">Maldivian</option>
-                        <option value="Other">Other</option>
-                      </select>
-                    </div>
-
-                    <div className="md:col-span-2 rounded-lg border border-emerald-100 bg-emerald-50/40 p-4">
-                      <h4 className="text-sm font-bold uppercase tracking-wide text-emerald-700">Identity</h4>
-                      <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">National ID *</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.nic_passport} onChange={(e) => handleRegisterNicChange(e.target.value)} onBlur={handleRegisterNicBlur} /></div>
-                        {registerForm.old_nic && (
-                          <div>
-                            <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Old NIC (Preview)</label>
-                            <input
-                              className="mt-1 w-full rounded-lg border border-emerald-100 bg-emerald-50/50 px-3 py-2.5 text-sm text-slate-700"
-                              value={registerForm.old_nic}
-                              readOnly
-                            />
-                          </div>
+              <div className="border-b border-slate-200 bg-slate-50 px-5 py-3 md:px-6">
+                <ol className="flex items-center gap-3">
+                  {REGISTER_STEPS.map((step, index) => {
+                    const active = registerStep === step.id;
+                    const done = registerStep > step.id;
+                    return (
+                      <li key={step.id} className="flex flex-1 items-center gap-3 last:flex-none">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (step.id > registerStep) {
+                              goNextRegisterStep();
+                            } else {
+                              setRegisterError('');
+                              setRegisterStep(step.id);
+                            }
+                          }}
+                          aria-current={active ? 'step' : undefined}
+                          className="flex items-center gap-3 text-left"
+                        >
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+                              active
+                                ? 'bg-emerald-600 text-white ring-4 ring-emerald-100'
+                                : done
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-white text-slate-500 ring-1 ring-slate-300'
+                            }`}
+                          >
+                            {done ? <Check className="h-4 w-4" /> : step.id}
+                          </span>
+                          <span className="hidden sm:block">
+                            <span className={`block text-sm font-semibold ${active ? 'text-slate-900' : 'text-slate-600'}`}>{step.title}</span>
+                            <span className="block text-xs text-slate-500">{step.hint}</span>
+                          </span>
+                        </button>
+                        {index < REGISTER_STEPS.length - 1 && (
+                          <span className={`h-0.5 flex-1 rounded ${done ? 'bg-emerald-400' : 'bg-slate-200'}`} />
                         )}
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Passport</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.passport_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, passport_no: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Driving License</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.driving_license_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, driving_license_no: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Tax Identification Number</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.tax_identification_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, tax_identification_no: e.target.value }))} /></div>
-                        <div>
-                          <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Customer Photograph</label>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700"
-                            onChange={(e) => setRegisterPhotoFile(e.target.files?.[0] || null)}
-                          />
-                          {registerPhotoFile && (
-                            <div className="mt-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-800">
-                              <span className="truncate">{registerPhotoFile.name}</span>
-                              <button
-                                type="button"
-                                className="h-5 w-5 rounded-full border border-emerald-300 text-[11px] font-bold leading-none text-emerald-700 hover:bg-emerald-100"
-                                onClick={() => setRegisterPhotoFile(null)}
-                                aria-label="Remove selected customer photograph"
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              <div className="flex-1 overflow-y-auto bg-slate-50/60">
+                <div className="grid grid-cols-1 gap-5 p-5 md:p-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+                  <div className="space-y-5">
+                    {registerError && (
+                      <div role="alert" className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">
+                        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{registerError}</span>
+                      </div>
+                    )}
+
+                    {registerStep === 1 && (
+                      <>
+                        <RegSection icon={UserRound} title="Personal Details" description="Enter the NIC first. Date of birth and gender fill in from it.">
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            <RegField label="Customer No" hint="Leave empty or press Generate.">
+                              <div className="flex gap-2">
+                                <input
+                                  className={REG_INPUT}
+                                  value={registerForm.customer_code}
+                                  onChange={(e) => setRegisterForm((prev) => ({ ...prev, customer_code: e.target.value }))}
+                                  placeholder="Auto or manual"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={generateCustomerCode}
+                                  className="h-10 shrink-0 rounded-md border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                                >
+                                  Generate
+                                </button>
+                              </div>
+                            </RegField>
+                            <RegField label="Full Name with Initials" required className="md:col-span-1 xl:col-span-2">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.full_name_with_initials}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, full_name_with_initials: e.target.value }))}
+                                placeholder="K.A. Perera"
+                              />
+                            </RegField>
+                            <RegField label="National ID (NIC)" required hint="Old (9 digits + V) or new (12 digits).">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.nic_passport}
+                                onChange={(e) => handleRegisterNicChange(e.target.value)}
+                                onBlur={handleRegisterNicBlur}
+                                placeholder="199012345678"
+                              />
+                            </RegField>
+                            {registerForm.old_nic && (
+                              <RegField label="Old NIC">
+                                <input className={REG_READONLY_INPUT} value={registerForm.old_nic} readOnly />
+                              </RegField>
+                            )}
+                            <RegField label="Date of Birth" required>
+                              <input
+                                type="date"
+                                className={REG_INPUT}
+                                value={registerForm.date_of_birth}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, date_of_birth: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Gender">
+                              <select
+                                className={REG_INPUT}
+                                value={registerForm.gender}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, gender: e.target.value }))}
                               >
-                                ×
-                              </button>
+                                <option value="male">Male</option>
+                                <option value="female">Female</option>
+                                <option value="other">Other</option>
+                              </select>
+                            </RegField>
+                            <RegField label="Marital Status">
+                              <select
+                                className={REG_INPUT}
+                                value={registerForm.marital_status}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, marital_status: e.target.value }))}
+                              >
+                                <option value="">Select</option>
+                                <option value="single">Single</option>
+                                <option value="married">Married</option>
+                                <option value="divorced">Divorced</option>
+                                <option value="widowed">Widowed</option>
+                              </select>
+                            </RegField>
+                            <RegField label="Nationality">
+                              <select
+                                className={REG_INPUT}
+                                value={registerForm.nationality}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, nationality: e.target.value }))}
+                              >
+                                <option value="">Select</option>
+                                <option value="Sri Lankan">Sri Lankan</option>
+                                <option value="Indian">Indian</option>
+                                <option value="Bangladeshi">Bangladeshi</option>
+                                <option value="Pakistani">Pakistani</option>
+                                <option value="Maldivian">Maldivian</option>
+                                <option value="Other">Other</option>
+                              </select>
+                            </RegField>
+                          </div>
+                        </RegSection>
+
+                        <RegSection icon={Phone} title="Contact Details" description="How we reach the customer.">
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            <RegField label="Mobile Number" required>
+                              <input
+                                type="tel"
+                                className={REG_INPUT}
+                                value={registerForm.phone}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone: e.target.value }))}
+                                placeholder="07XXXXXXXX"
+                              />
+                            </RegField>
+                            <RegField label="Second Mobile Number">
+                              <input
+                                type="tel"
+                                className={REG_INPUT}
+                                value={registerForm.phone_secondary}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, phone_secondary: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="WhatsApp Number">
+                              <input
+                                type="tel"
+                                className={REG_INPUT}
+                                value={registerForm.whatsapp_number}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, whatsapp_number: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Office Phone">
+                              <input
+                                type="tel"
+                                className={REG_INPUT}
+                                value={registerForm.office_phone}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, office_phone: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Email">
+                              <input
+                                type="email"
+                                className={REG_INPUT}
+                                value={registerForm.email}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, email: e.target.value }))}
+                                placeholder="name@example.com"
+                              />
+                            </RegField>
+                            <RegField label="Emergency Contact">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.emergency_contact}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, emergency_contact: e.target.value }))}
+                                placeholder="Name and phone"
+                              />
+                            </RegField>
+                            <RegField label="Preferred Communication">
+                              <select
+                                className={REG_INPUT}
+                                value={registerForm.preferred_communication_method}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, preferred_communication_method: e.target.value }))}
+                              >
+                                <option value="">Select method</option>
+                                <option value="Call">Call</option>
+                                <option value="SMS">SMS</option>
+                                <option value="WhatsApp">WhatsApp</option>
+                                <option value="Email">Email</option>
+                              </select>
+                            </RegField>
+                          </div>
+                        </RegSection>
+
+                        <RegSection icon={IdCard} title="Other Identity Documents" description="Optional. Add any other IDs the customer has.">
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <RegField label="Passport No">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.passport_no}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, passport_no: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Driving License No">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.driving_license_no}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, driving_license_no: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Tax Identification Number (TIN)">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.tax_identification_no}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, tax_identification_no: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Biometric Reference" hint="Reserved for future use.">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.biometric_reference}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, biometric_reference: e.target.value }))}
+                                placeholder="Reference"
+                              />
+                            </RegField>
+                          </div>
+                        </RegSection>
+                      </>
+                    )}
+
+                    {registerStep === 2 && (
+                      <>
+                        <RegSection icon={MapPin} title="Residence" description="Where the customer lives.">
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <RegField label="Permanent Address" required>
+                              <textarea
+                                rows={3}
+                                className={REG_TEXTAREA}
+                                value={registerForm.permanent_address}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, permanent_address: e.target.value }))}
+                                placeholder="House no, street, city"
+                              />
+                            </RegField>
+                            <div>
+                              <div className="mb-1 flex items-center justify-between gap-2">
+                                <span className="text-[13px] font-medium text-slate-700">Current Address</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setRegisterForm((prev) => ({ ...prev, current_address: prev.permanent_address }))}
+                                  disabled={!registerForm.permanent_address.trim()}
+                                  className="text-xs font-semibold text-emerald-700 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+                                >
+                                  Same as permanent
+                                </button>
+                              </div>
+                              <textarea
+                                rows={3}
+                                aria-label="Current Address"
+                                className={REG_TEXTAREA}
+                                value={registerForm.current_address}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, current_address: e.target.value }))}
+                                placeholder="Only if different from permanent address"
+                              />
                             </div>
+                          </div>
+                        </RegSection>
+
+                        <RegSection icon={BriefcaseBusiness} title="Employment" description="Job and income details.">
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            <RegField label="Employment Type">
+                              <select
+                                className={REG_INPUT}
+                                value={registerForm.employment_type}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, employment_type: e.target.value }))}
+                              >
+                                <option value="">Select</option>
+                                {EMPLOYMENT_TYPE_OPTIONS.map((option) => (
+                                  <option key={option} value={option}>{option}</option>
+                                ))}
+                              </select>
+                            </RegField>
+                            <RegField label="Employer">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.employer_name}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, employer_name: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Designation">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.designation}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, designation: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Industry">
+                              <select
+                                className={REG_INPUT}
+                                value={registerForm.industry}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, industry: e.target.value }))}
+                              >
+                                <option value="">Select industry</option>
+                                {INDUSTRY_GROUPS.map((group) => (
+                                  <optgroup key={group.category} label={group.category}>
+                                    {group.items.map((item) => (
+                                      <option key={`${group.category}-${item}`} value={item}>{item}</option>
+                                    ))}
+                                  </optgroup>
+                                ))}
+                              </select>
+                            </RegField>
+                            <RegField label="Years of Service">
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                className={REG_INPUT}
+                                value={registerForm.years_of_service}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, years_of_service: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Monthly Salary (Rs)">
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                className={REG_INPUT}
+                                value={registerForm.monthly_salary}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, monthly_salary: e.target.value }))}
+                                placeholder="0.00"
+                              />
+                            </RegField>
+                            <RegField label="Other Income">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.other_income}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, other_income: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Salary Bank">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.salary_bank}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, salary_bank: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Salary Date">
+                              <input
+                                type="date"
+                                className={REG_INPUT}
+                                value={registerForm.salary_date}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, salary_date: e.target.value }))}
+                              />
+                            </RegField>
+                          </div>
+                          <div className="mt-5 border-t border-slate-100 pt-4">
+                            <RegFileDrop
+                              title="Paysheets"
+                              hint="PDF or image. Select 3, 6 or more files together."
+                              accept=".pdf,image/*"
+                              multiple
+                              onFiles={(files) => setRegisterPaysheetFiles(files)}
+                            />
+                            {(registerPaysheetFiles.length > 0 ||
+                              getExistingDocuments((document) => document.document_type.startsWith('Paysheet')).length > 0) && (
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {registerPaysheetFiles.map((file, index) => (
+                                  <RegFileChip
+                                    key={`${file.name}-${index}`}
+                                    name={file.name}
+                                    removeLabel="Remove selected paysheet"
+                                    onRemove={() => setRegisterPaysheetFiles((prev) => prev.filter((_, fileIndex) => fileIndex !== index))}
+                                  />
+                                ))}
+                                {getExistingDocuments((document) => document.document_type.startsWith('Paysheet')).map((document) =>
+                                  renderExistingDocumentChip(document, 'paysheet')
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </RegSection>
+
+                        <RegSection icon={Store} title="Business Information" description="Fill in only if the customer runs a business.">
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <RegField label="Business Name">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.business_name}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_name: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Business Registration No">
+                              <input
+                                className={REG_INPUT}
+                                value={registerForm.business_registration_no}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_registration_no: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Business Type">
+                              <select
+                                className={REG_INPUT}
+                                value={registerForm.business_type}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_type: e.target.value }))}
+                              >
+                                <option value="">Select business type</option>
+                                {BUSINESS_TYPE_OPTIONS.map((option) => (
+                                  <option key={option} value={option}>{option}</option>
+                                ))}
+                              </select>
+                            </RegField>
+                            <RegField label="Years in Business">
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                className={REG_INPUT}
+                                value={registerForm.years_in_business}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, years_in_business: e.target.value }))}
+                              />
+                            </RegField>
+                            <RegField label="Business Address" className="md:col-span-2">
+                              <textarea
+                                rows={2}
+                                className={REG_TEXTAREA}
+                                value={registerForm.business_address}
+                                onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_address: e.target.value }))}
+                              />
+                            </RegField>
+                          </div>
+                          <div className="mt-5 border-t border-slate-100 pt-4">
+                            <RegFileDrop
+                              title="Business Documents"
+                              hint="PDF, image or Word. Select all files together."
+                              accept=".pdf,image/*,.doc,.docx"
+                              multiple
+                              onFiles={(files) => setRegisterBusinessDocumentFiles(files)}
+                            />
+                            {(registerBusinessDocumentFiles.length > 0 ||
+                              getExistingDocuments((document) => document.document_type.startsWith('Business Document')).length > 0) && (
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {registerBusinessDocumentFiles.map((file, index) => (
+                                  <RegFileChip
+                                    key={`${file.name}-${index}`}
+                                    name={file.name}
+                                    removeLabel="Remove selected business document"
+                                    onRemove={() =>
+                                      setRegisterBusinessDocumentFiles((prev) => prev.filter((_, fileIndex) => fileIndex !== index))
+                                    }
+                                  />
+                                ))}
+                                {getExistingDocuments((document) => document.document_type.startsWith('Business Document')).map((document) =>
+                                  renderExistingDocumentChip(document, 'business')
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </RegSection>
+                      </>
+                    )}
+                  </div>
+
+                  <aside className="space-y-5 lg:sticky lg:top-0 lg:self-start">
+                    <section className="rounded-lg border border-slate-200 bg-white p-4">
+                      <h4 className="text-sm font-semibold text-slate-900">Photo &amp; Signature</h4>
+                      <div className="mt-3 flex flex-col items-center">
+                        <div className="flex h-32 w-28 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+                          {registerPhotoPreview ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={registerPhotoPreview} alt="Selected customer photograph" className="h-full w-full object-cover" />
+                          ) : (
+                            <Camera className="h-8 w-8 text-slate-300" />
                           )}
                         </div>
-                        <div>
-                          <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Signature</label>
-                          <input
-                            type="file"
-                            accept="image/*,.pdf"
-                            className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700"
-                            onChange={(e) => updateRegisterDocument('Signature', e.target.files?.[0] || null)}
-                          />
+                        <div className="mt-3 flex items-center gap-2">
+                          <label className="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500/30">
+                            {registerPhotoFile ? 'Change photo' : 'Upload photo'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="sr-only"
+                              onChange={(e) => {
+                                setRegisterPhotoFile(e.target.files?.[0] || null);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          {registerPhotoFile && (
+                            <button
+                              type="button"
+                              onClick={() => setRegisterPhotoFile(null)}
+                              aria-label="Remove selected customer photograph"
+                              className="rounded-md px-2 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-4 border-t border-slate-100 pt-4">
+                        <RegFileDrop
+                          title="Signature"
+                          hint="Image or PDF"
+                          accept="image/*,.pdf"
+                          onFiles={(files) => updateRegisterDocument('Signature', files[0] || null)}
+                        />
+                        <div className="mt-2 flex flex-wrap gap-2">
                           {registerDocuments.Signature && (
-                            <div className="mt-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-800">
-                              <span className="truncate">{registerDocuments.Signature.name}</span>
-                              <button
-                                type="button"
-                                className="h-5 w-5 rounded-full border border-emerald-300 text-[11px] font-bold leading-none text-emerald-700 hover:bg-emerald-100"
-                                onClick={() => updateRegisterDocument('Signature', null)}
-                                aria-label="Remove selected signature file"
-                              >
-                                ×
-                              </button>
-                            </div>
+                            <RegFileChip
+                              name={registerDocuments.Signature.name}
+                              removeLabel="Remove selected signature file"
+                              onRemove={() => updateRegisterDocument('Signature', null)}
+                            />
                           )}
                           {getExistingDocuments((document) => document.document_type === 'Signature').map((document) =>
                             renderExistingDocumentChip(document, 'signature')
                           )}
                         </div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Biometric (Future)</label><input className="mt-1 w-full rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-200" value={registerForm.biometric_reference} onChange={(e) => setRegisterForm((prev) => ({ ...prev, biometric_reference: e.target.value }))} placeholder="Reserved / reference" /></div>
                       </div>
-                    </div>
-                  </div>
-                )}
+                    </section>
 
-                {registerStep === 2 && (
-                  <div className="space-y-4">
-                    <div className="rounded-lg border border-cyan-100 bg-cyan-50/30 p-4">
-                      <h4 className="text-sm font-bold uppercase tracking-wide text-cyan-700">Residence</h4>
-                      <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Permanent Address *</label><textarea rows={2} className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-200" value={registerForm.permanent_address} onChange={(e) => setRegisterForm((prev) => ({ ...prev, permanent_address: e.target.value }))}></textarea></div>
-                        <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Current Address</label><textarea rows={2} className="mt-1 w-full rounded-lg border border-cyan-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-200" value={registerForm.current_address} onChange={(e) => setRegisterForm((prev) => ({ ...prev, current_address: e.target.value }))}></textarea></div>
+                    <section className="rounded-lg border border-slate-200 bg-white p-4">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-sm font-semibold text-slate-900">Required Details</h4>
+                        <span className="text-xs font-semibold text-slate-500">
+                          {registerRequiredChecks.filter((check) => check.ok).length}/{registerRequiredChecks.length}
+                        </span>
                       </div>
-                    </div>
-
-                    <div className="rounded-lg border border-indigo-100 bg-indigo-50/30 p-4">
-                      <h4 className="text-sm font-bold uppercase tracking-wide text-indigo-700">Employment</h4>
-                      <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Employer</label><input className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.employer_name} onChange={(e) => setRegisterForm((prev) => ({ ...prev, employer_name: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Employment Type</label><select className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.employment_type} onChange={(e) => setRegisterForm((prev) => ({ ...prev, employment_type: e.target.value }))}><option value="">Select</option>{EMPLOYMENT_TYPE_OPTIONS.map((option) => (<option key={option} value={option}>{option}</option>))}</select></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Designation</label><input className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.designation} onChange={(e) => setRegisterForm((prev) => ({ ...prev, designation: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Industry</label><select className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.industry} onChange={(e) => setRegisterForm((prev) => ({ ...prev, industry: e.target.value }))}><option value="">Select industry</option>{INDUSTRY_GROUPS.map((group) => (<optgroup key={group.category} label={group.category}>{group.items.map((item) => (<option key={`${group.category}-${item}`} value={item}>{item}</option>))}</optgroup>))}</select></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Years of Service</label><input type="number" min="0" step="1" className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.years_of_service} onChange={(e) => setRegisterForm((prev) => ({ ...prev, years_of_service: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Monthly Salary</label><input type="number" min="0" step="0.01" className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.monthly_salary} onChange={(e) => setRegisterForm((prev) => ({ ...prev, monthly_salary: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Other Income</label><input className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.other_income} onChange={(e) => setRegisterForm((prev) => ({ ...prev, other_income: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Salary Bank</label><input className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.salary_bank} onChange={(e) => setRegisterForm((prev) => ({ ...prev, salary_bank: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Salary Date</label><input type="date" className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200" value={registerForm.salary_date} onChange={(e) => setRegisterForm((prev) => ({ ...prev, salary_date: e.target.value }))} /></div>
-                        <div className="md:col-span-2">
-                          <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Paysheets (Multiple)</label>
-                          <input
-                            type="file"
-                            multiple
-                            accept=".pdf,image/*"
-                            className="mt-1 w-full rounded-lg border border-indigo-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700"
-                            onChange={(e) => setRegisterPaysheetFiles(Array.from(e.target.files || []))}
-                          />
-                          <p className="mt-1 text-xs text-slate-500">Upload 3, 6, or any required number of paysheets.</p>
-                          {registerPaysheetFiles.length > 0 && (
-                            <div className="mt-2 rounded-lg border border-indigo-100 bg-indigo-50/40 p-2 text-xs text-indigo-700">
-                              <p className="font-semibold">Selected files: {registerPaysheetFiles.length}</p>
-                              <div className="mt-1 flex flex-wrap gap-2">
-                                {registerPaysheetFiles.map((file, index) => (
-                                  <span key={`${file.name}-${index}`} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-indigo-200 bg-white px-2 py-1">
-                                    <span className="truncate">{file.name}</span>
-                                    <button
-                                      type="button"
-                                      className="h-5 w-5 rounded-full border border-indigo-300 text-[11px] font-bold leading-none hover:bg-indigo-100"
-                                      onClick={() => setRegisterPaysheetFiles((prev) => prev.filter((_, fileIndex) => fileIndex !== index))}
-                                      aria-label="Remove selected paysheet"
-                                    >
-                                      ×
-                                    </button>
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          {getExistingDocuments((document) => document.document_type.startsWith('Paysheet')).map((document) =>
-                            renderExistingDocumentChip(document, 'paysheet')
-                          )}
-                        </div>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all"
+                          style={{
+                            width: `${Math.round(
+                              (registerRequiredChecks.filter((check) => check.ok).length / registerRequiredChecks.length) * 100
+                            )}%`,
+                          }}
+                        />
                       </div>
-                    </div>
+                      <ul className="mt-3 space-y-2">
+                        {registerRequiredChecks.map((check) => (
+                          <li key={check.label} className="flex items-center gap-2 text-sm">
+                            {check.ok ? (
+                              <CircleCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                            ) : (
+                              <Circle className="h-4 w-4 shrink-0 text-slate-300" />
+                            )}
+                            <span className={check.ok ? 'text-slate-700' : 'text-slate-500'}>{check.label}</span>
+                            <span className="ml-auto text-[11px] text-slate-400">Step {check.step}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  </aside>
+                </div>
+              </div>
 
-                    <div className="rounded-lg border border-amber-100 bg-amber-50/30 p-4">
-                      <h4 className="text-sm font-bold uppercase tracking-wide text-amber-700">Business Information</h4>
-                      <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Name</label><input className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_name} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_name: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Registration No.</label><input className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_registration_no} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_registration_no: e.target.value }))} /></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Type</label><select className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_type} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_type: e.target.value }))}><option value="">Select business type</option>{BUSINESS_TYPE_OPTIONS.map((option) => (<option key={option} value={option}>{option}</option>))}</select></div>
-                        <div><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Years in Business</label><input type="number" min="0" step="1" className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.years_in_business} onChange={(e) => setRegisterForm((prev) => ({ ...prev, years_in_business: e.target.value }))} /></div>
-                        <div className="md:col-span-2">
-                          <label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Related Documents (Multiple)</label>
-                          <input
-                            type="file"
-                            multiple
-                            accept=".pdf,image/*,.doc,.docx"
-                            className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-amber-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-amber-700"
-                            onChange={(e) => setRegisterBusinessDocumentFiles(Array.from(e.target.files || []))}
-                          />
-                          <p className="mt-1 text-xs text-slate-500">Upload all required business documents together.</p>
-                          {registerBusinessDocumentFiles.length > 0 && (
-                            <div className="mt-2 rounded-lg border border-amber-100 bg-amber-50/40 p-2 text-xs text-amber-700">
-                              <p className="font-semibold">Selected files: {registerBusinessDocumentFiles.length}</p>
-                              <div className="mt-1 flex flex-wrap gap-2">
-                                {registerBusinessDocumentFiles.map((file, index) => (
-                                  <span key={`${file.name}-${index}`} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-amber-200 bg-white px-2 py-1">
-                                    <span className="truncate">{file.name}</span>
-                                    <button
-                                      type="button"
-                                      className="h-5 w-5 rounded-full border border-amber-300 text-[11px] font-bold leading-none hover:bg-amber-100"
-                                      onClick={() =>
-                                        setRegisterBusinessDocumentFiles((prev) => prev.filter((_, fileIndex) => fileIndex !== index))
-                                      }
-                                      aria-label="Remove selected business document"
-                                    >
-                                      ×
-                                    </button>
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          {getExistingDocuments((document) => document.document_type.startsWith('Business Document')).map((document) =>
-                            renderExistingDocumentChip(document, 'business')
-                          )}
-                        </div>
-                        <div className="md:col-span-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-600">Business Address</label><textarea rows={2} className="mt-1 w-full rounded-lg border border-amber-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-200" value={registerForm.business_address} onChange={(e) => setRegisterForm((prev) => ({ ...prev, business_address: e.target.value }))}></textarea></div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex justify-end gap-2 border-t border-emerald-100 pt-4">
+              <div className="flex flex-col gap-3 border-t border-slate-200 bg-white px-5 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6">
+                <p className="text-xs text-slate-500">
+                  Step {registerStep} of {REGISTER_STEPS.length} · Fields marked <span className="text-rose-600">*</span> are required
+                </p>
+                <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={closeRegisterModal}
-                    className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+                    className="h-10 rounded-md px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100"
                   >
                     Cancel
                   </button>
@@ -2649,16 +3160,16 @@ export default function MicrofinanceCustomersPage() {
                     <button
                       type="button"
                       onClick={goPreviousRegisterStep}
-                      className="rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+                      className="h-10 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       Previous
                     </button>
                   )}
-                  {registerStep < 2 ? (
+                  {registerStep < REGISTER_STEPS.length ? (
                     <button
                       type="button"
                       onClick={goNextRegisterStep}
-                      className="rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-sm"
+                      className="h-10 rounded-md bg-emerald-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
                     >
                       Next Step
                     </button>
@@ -2667,7 +3178,7 @@ export default function MicrofinanceCustomersPage() {
                       type="button"
                       onClick={handleRegisterCustomer}
                       disabled={registerSaving}
-                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-60"
+                      className="inline-flex h-10 items-center gap-2 rounded-md bg-emerald-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
                     >
                       <UserPlus className="h-4 w-4" />
                       {registerSaving
@@ -2684,6 +3195,14 @@ export default function MicrofinanceCustomersPage() {
             </div>
           </div>
         )}
+
+        <CustomerImageImport
+          open={imageImportOpen}
+          apiBase={API_BASE}
+          headers={headers}
+          onClose={() => setImageImportOpen(false)}
+          onSaved={() => void loadCustomers()}
+        />
 
         {hoveredScoreDetails && (
           <div className="pointer-events-none fixed right-6 top-24 z-[220] w-80 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-xl">
