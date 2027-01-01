@@ -11,6 +11,49 @@ Each update says:
 
 ---
 
+## 2027-01-01 – Loan & Microfinance Detailed Report checked
+
+**Problem**
+- A client said the report's figures differ from the real figures.
+
+**What we found**
+- **The report adds up correctly.** For 282 issued loans, every total matches a direct database check to the cent:
+  - loans, loan amount, refundable, collected, capital, interest and penalty;
+  - still owed (Rs 13,238,079.40) and arrears (Rs 4,333,409.49), which also match the dashboard.
+- **"Collected in the period" was easy to misread.**
+  - When dates were picked, the filter used "Loan date" by default. The figure then counted only money from loans *given* in those dates.
+  - December 2026 showed Rs 422,890. The money actually received in December was Rs 2,458,130.
+- **False penalty from back-entered payments (needs your decision).**
+  - Old payments were entered in Sep–Oct 2026 while the old 5% penalty setting was on. The 0% rule started only on 2026-12-01.
+  - The system took "penalty" first from these old payments: 450 payments, 99 loans, Rs 984,887.47.
+  - 58 of the 60 paid-off loans with penalty paid exactly their contract amount, so this was installment money, not extra penalty.
+  - Effects:
+    - capital collected is too low by Rs 617,728;
+    - interest is too low by Rs 367,160;
+    - "Profit earned" is too high by Rs 617,728;
+    - "Profit to come" is too high by Rs 163,960;
+    - capital owed (loan balance) on 39 active loans is too high by Rs 371,387.
+  - Still owed, arrears and total collected are **not** affected.
+- **Other items to check (need your decision):**
+  - 9 possible double payments (same loan, date and amount): Rs 12,000.
+  - RL-TDM-DL-001-L0053 (Rs 2,200 short) and RL-TDM-DL-002-L0101 (Rs 1,350 short) are marked paid off. Capital is paid; the unpaid part is interest.
+  - RL-TDM-DL-001-L0040 was paid Rs 1,538.46 more than its contract.
+  - DL-L0049 and DL-L0050 (active) have no loan balance saved.
+
+**What we changed**
+- The date filter now defaults to **Payment date (money received)**, so "in the period" figures match the money received.
+- With "Loan date", the cards, chart and export now say "(loans given in these dates)".
+- No data was changed.
+
+**Files**
+- `frontend/app/dashboard/microfinance/reports/loan-detail/page.tsx`
+
+**You need to do**
+- Decide whether to correct the false penalty split (a repair command with backup, dry run first).
+- Check the 9 possible double payments against the receipt books.
+
+---
+
 ## 2026-12-31 – Register customers from images
 
 **Problem**

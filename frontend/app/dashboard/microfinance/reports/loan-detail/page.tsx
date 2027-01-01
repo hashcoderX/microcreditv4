@@ -189,7 +189,7 @@ export default function LoanDetailReportPage() {
   const [singleDate, setSingleDate] = useState(() => localDateString());
   const [fromDate, setFromDate] = useState(() => `${localDateString().slice(0, 8)}01`);
   const [toDate, setToDate] = useState(() => localDateString());
-  const [dateBasis, setDateBasis] = useState<DateBasis>('loan_date');
+  const [dateBasis, setDateBasis] = useState<DateBasis>('payment_date');
   const [officer, setOfficer] = useState('');
   const [status, setStatus] = useState<StatusKey>('issued');
   const [reload, setReload] = useState(0);
@@ -201,6 +201,8 @@ export default function LoanDetailReportPage() {
   const dateFrom = dateMode === 'single' ? singleDate : dateMode === 'range' ? fromDate : '';
   const dateTo = dateMode === 'single' ? singleDate : dateMode === 'range' ? toDate : '';
   const hasDate = dateFrom !== '' || dateTo !== '';
+  // Loan-date basis: the period figures cover only loans given in these dates (not all money received).
+  const periodLabel = dateBasis === 'loan_date' ? ' (loans given in these dates)' : '';
   const requestKey = `${branchId ?? ''}|${dateFrom}|${dateTo}|${dateBasis}|${officer}|${status}|${reload}`;
   const [result, setResult] = useState<{ key: string; data: ReportResponse | null; error: string } | null>(null);
 
@@ -421,7 +423,7 @@ export default function LoanDetailReportPage() {
     'Collected',
     'Profit Earned',
     'Profit To Come',
-    ...(hasDate ? ['In Period'] : []),
+    ...(hasDate ? [dateBasis === 'loan_date' ? 'In Period (loans given)' : 'In Period'] : []),
     'Still Owed',
     'Arrears',
     'Last Paid',
@@ -572,8 +574,8 @@ export default function LoanDetailReportPage() {
               <div>
                 <label className={labelClass}>Date Applies To</label>
                 <select value={dateBasis} onChange={(e) => { setDateBasis(e.target.value as DateBasis); resetPage(); }} className={inputClass}>
+                  <option value="payment_date">Payment date (money received)</option>
                   <option value="loan_date">Loan date (loans given)</option>
-                  <option value="payment_date">Payment date (loans that paid)</option>
                 </select>
               </div>
             )}
@@ -608,7 +610,7 @@ export default function LoanDetailReportPage() {
                 setSingleDate(localDateString());
                 setFromDate(`${localDateString().slice(0, 8)}01`);
                 setToDate(localDateString());
-                setDateBasis('loan_date');
+                setDateBasis('payment_date');
                 setOfficer('');
                 setStatus('issued');
                 setSelectedProducts([]);
@@ -638,7 +640,7 @@ export default function LoanDetailReportPage() {
                   tone: 'text-emerald-700',
                 },
                 ...(hasDate
-                  ? [{ name: 'card_in_period', label: 'Collected in the period', value: `LKR ${money(summary.inPeriod)}`, note: dateMode === 'single' ? formatDate(singleDate) : `${formatDate(fromDate)} – ${formatDate(toDate)}`, tone: 'text-emerald-800' }]
+                  ? [{ name: 'card_in_period', label: `Collected in the period${periodLabel}`, value: `LKR ${money(summary.inPeriod)}`, note: `${dateMode === 'single' ? formatDate(singleDate) : `${formatDate(fromDate)} – ${formatDate(toDate)}`}${dateBasis === 'loan_date' ? ' · for all money received, choose Payment date' : ''}`, tone: 'text-emerald-800' }]
                   : []),
                 { name: 'card_owed', label: 'Still owed (active)', value: `LKR ${money(summary.owed)}`, note: 'Refundable − collected', tone: 'text-cyan-800' },
                 { name: 'card_arrears', label: 'Arrears (active)', value: `LKR ${money(summary.arrears)}`, note: 'Behind on installments', tone: 'text-rose-700' },
@@ -689,7 +691,7 @@ export default function LoanDetailReportPage() {
                     ...(hasDate
                       ? [{
                           name: 'profit_in_period',
-                          label: 'Profit in the period',
+                          label: `Profit in the period${periodLabel}`,
                           value: profitInPeriod,
                           note: `Interest ${money(summary.interestInPeriod)} · Penalty ${money(summary.penaltyInPeriod)}`,
                           tone: 'text-emerald-800',
@@ -762,7 +764,7 @@ export default function LoanDetailReportPage() {
                   </HideableWidget>
                   {hasDate && (
                     <HideableWidget name="chart_daily_profit" label="daily profit chart" hidden={hiddenWidgets} onHide={hideWidget} className="lg:col-span-2">
-                      <ChartCard title="Daily profit" note="Interest + penalty collected each day in the chosen dates (follows the ticked products)">
+                      <ChartCard title="Daily profit" note={`Interest + penalty collected each day in the chosen dates${dateBasis === 'loan_date' ? ', from loans given in these dates only' : ''} (follows the ticked products)`}>
                         <TimeColumns
                           points={dailyProfit}
                           formatKey={(key) => formatDate(key)}
